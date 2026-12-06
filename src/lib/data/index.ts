@@ -338,6 +338,7 @@ export type CardCampaign = PrototypeCampaign & {
 	/** False for prototype preview cards with no page behind them. */
 	hasPage: boolean;
 	status?: string;
+	reviewNote?: string;
 };
 
 function toCard(c: LiveCampaign): CardCampaign {
@@ -367,6 +368,12 @@ export async function loadMyCampaigns(): Promise<CardCampaign[]> {
 export type NewCampaign = live.NewCampaignInput;
 
 /**
+ * The campaign a failed submit left behind, so pressing Submit again finishes
+ * it rather than starting a second one. Kept for this visit only.
+ */
+let pendingDraft: { userId: string; draft: live.CampaignDraft } | null = null;
+
+/**
  * Live: create the campaign as a draft and submit it for review.
  * Prototype: save it in this browser, published immediately, as before.
  */
@@ -393,7 +400,11 @@ export async function createCampaign(
 		const db = supabase();
 		const user = await live.currentUser(db);
 		if (!user) return { slug: '', reviewPending: true, error: 'Sign in again to submit.' };
-		const created = await live.createCampaign(db, user.id, input);
+		const resume = pendingDraft?.userId === user.id ? pendingDraft.draft : null;
+		const created = await live.createCampaign(db, user.id, input, resume, (draft) => {
+			pendingDraft = { userId: user.id, draft };
+		});
+		pendingDraft = null;
 		return { slug: created.slug, reviewPending: true, error: '' };
 	} catch (err) {
 		return { slug: '', reviewPending: true, error: friendlyMessage(err) };

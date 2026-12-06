@@ -149,6 +149,8 @@ export type LiveCampaign = PrototypeCampaign & {
 	id: string;
 	status: string;
 	attestedCents: number;
+	/** Host view only: what the reviewer wrote when they declined or paused it. */
+	reviewNote?: string;
 };
 
 export type ReportView = PrototypeReport & {

@@ -46,7 +46,7 @@
 		rejected: {
 			label: 'Not approved',
 			tone: 'disputed',
-			note: 'ChipIn could not approve this campaign. Check your email for the reason.'
+			note: 'ChipIn could not approve this campaign yet. The reviewer’s reason is below.'
 		},
 		paused: {
 			label: 'Paused',
@@ -148,6 +148,9 @@
 							<StatusChip label={statusOf(c).label} tone={statusOf(c).tone} />
 						</div>
 						<p class="note">{statusOf(c).note}</p>
+						{#if c.reviewNote}
+							<p class="review-note"><strong>Reviewer’s note:</strong> {c.reviewNote}</p>
+						{/if}
 						<p class="money">
 							<strong>{formatGoal(c.received * 100)}</strong> marked received of {formatGoal(
 								c.goal * 100
@@ -183,6 +186,15 @@
 
 	h1 {
 		margin: 0;
+	}
+
+	.review-note {
+		margin: 0;
+		padding: var(--space-3) var(--space-4);
+		border-left: 3px solid var(--gold-deep);
+		border-radius: var(--radius-sm);
+		background: var(--gold-tint);
+		overflow-wrap: anywhere;
 	}
 
 	.head {
