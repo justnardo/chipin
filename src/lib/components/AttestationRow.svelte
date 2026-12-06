@@ -32,18 +32,37 @@
 		recipientBankId?: string;
 		/** Live backend: "not found" can only be reopened by a ChipIn reviewer. */
 		live?: boolean;
-		/** Resolves to an error message when the command was refused, or '' on success. */
-		onattest: (action: HostAction) => string | Promise<string>;
+		/**
+		 * Resolves to an error message when the command was refused, or '' on success.
+		 * `key` is the idempotency key; it repeats when the host retries the same command.
+		 */
+		onattest: (action: HostAction, key: string) => string | Promise<string>;
 	} = $props();
 
 	/** True while a command is with the server; blocks a second tap from doubling it. */
 	let busy = $state(false);
 
+	/**
+	 * The key of a command that has not yet succeeded. If "Mark received" saved but
+	 * the answer never came back, the host's retry must reuse this key so the
+	 * database recognises it instead of recording the money a second time. A
+	 * different command (another amount, another entry) gets a fresh key.
+	 */
+	let pending: { signature: string; key: string } | null = null;
+
 	async function send(action: HostAction): Promise<string> {
 		if (busy) return '';
+		const signature = JSON.stringify(action);
+		if (!pending || pending.signature !== signature) {
+			pending = { signature, key: crypto.randomUUID() };
+		}
 		busy = true;
 		try {
-			return await onattest(action);
+			const error = await onattest(action, pending.key);
+			if (!error) pending = null;
+			return error;
+		} catch {
+			return 'Could not reach ChipIn. Check your connection and try again.';
 		} finally {
 			busy = false;
 		}

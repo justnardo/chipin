@@ -64,7 +64,8 @@ const INPUT: live.DonorReportInput = {
 	source: 'screenshot',
 	extracted: { amountCents: 9500, recipientTail: '5678' },
 	editedFields: ['reportInput'],
-	submitKey: 'submit-key-0001'
+	submitKey: 'submit-key-0001',
+	statusToken: 'browser-made-token-browser-made-01'
 };
 
 const SUBMITTED = {
@@ -86,8 +87,16 @@ describe('submitReport', () => {
 			p_source: 'screenshot',
 			p_edited_fields: ['amount'],
 			p_with_screenshot: false,
-			p_extracted: { amount_cents: 9500, recipient_tail: '5678' }
+			p_extracted: { amount_cents: 9500, recipient_tail: '5678' },
+			p_status_token: 'browser-made-token-browser-made-01'
 		});
+	});
+
+	it('makes status tokens the database accepts', () => {
+		const a = live.newStatusToken();
+		const b = live.newStatusToken();
+		expect(a).toMatch(/^[A-Za-z0-9_-]{32}$/);
+		expect(a).not.toBe(b);
 	});
 
 	it('uploads the screenshot into the path it was given, then finalizes it', async () => {
@@ -138,6 +147,17 @@ describe('runHostAction', () => {
 		const keys = records.map((c) => (c.args as { p_idempotency_key: string }).p_idempotency_key);
 		expect(new Set(keys).size).toBe(2);
 		expect(records[0].args).toMatchObject({ p_report_id: 'r1', p_amount_cents: 9500 });
+	});
+
+	it('reuses the key it is given, so a retried command is recognised', async () => {
+		const { db, calls } = fakeDb();
+		const action = { kind: 'record', amountCents: 9500, method: 'amount_date' } as const;
+		await live.runHostAction(db, 'r1', action, 'same-key-0001');
+		await live.runHostAction(db, 'r1', action, 'same-key-0001');
+		const keys = calls
+			.filter((c) => c.name === 'host_mark_received')
+			.map((c) => (c.args as { p_idempotency_key: string }).p_idempotency_key);
+		expect(keys).toEqual(['same-key-0001', 'same-key-0001']);
 	});
 
 	it('sends a default reason for "not found", since the database requires one', async () => {

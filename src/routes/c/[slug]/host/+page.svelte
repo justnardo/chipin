@@ -77,12 +77,13 @@
 			.reduce((sum, r) => sum + unmatchedCents(r), 0)
 	);
 
-	async function handleAction(id: string, action: HostAction): Promise<string> {
+	async function handleAction(id: string, action: HostAction, key: string): Promise<string> {
 		if (!campaign) return 'Campaign not found.';
-		const result = await runHostAction(campaign, id, action);
+		const result = await runHostAction(campaign, id, action, key);
 		if (result.error) return result.error;
 		if (result.reports) reports = result.reports;
-		// Refresh the public total the server now holds.
+		// Refresh the public total the server now holds (and the list, if the
+		// post-save refresh failed).
 		if (live) void load(campaign.slug);
 		return '';
 	}
@@ -200,7 +201,7 @@
 											token: report.statusToken
 										})
 									: ''}
-								onattest={(action) => handleAction(report.id, action)}
+								onattest={(action, key) => handleAction(report.id, action, key)}
 							/>
 						</div>
 					{/each}

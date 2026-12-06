@@ -14,7 +14,13 @@
 	import { accountTail, type ReceivingAccount } from '$lib/prototype/campaigns';
 	import { screenshotContributed, type ExtractedReceipt } from '$lib/prototype/receipt';
 	import { dollarsToCents, formatBsd, type ReportSource } from '$lib/prototype/reports';
-	import { dataMode, loadContribution, submitDonorReport, type CampaignView } from '$lib/data';
+	import {
+		dataMode,
+		loadContribution,
+		newStatusToken,
+		submitDonorReport,
+		type CampaignView
+	} from '$lib/data';
 
 	const live = dataMode === 'live';
 
@@ -44,8 +50,13 @@
 	let screenshot = $state<File | null>(null);
 	let screenshotError = $state('');
 	let submitting = $state(false);
-	/** One per visit to the report step; a retried tap reuses it so nothing files twice. */
-	let submitKey = $state(crypto.randomUUID());
+	/**
+	 * Made once per visit. A retried "Submit" sends the same pair, so if the first
+	 * attempt saved but its answer was lost, the donor gets the same report and the
+	 * same status link back instead of a refusal and no link.
+	 */
+	const submitKey = crypto.randomUUID();
+	const statusToken = newStatusToken();
 	let senderBankId = $state('');
 	let reportSource = $state<ReportSource>('manual');
 	/** Values the screenshot supplied, so we can tell what the donor then changed. */
@@ -192,10 +203,6 @@
 			error = 'Choose the date you sent the transfer.';
 			return;
 		}
-		if (live && !senderBankId) {
-			error = 'Choose the bank or wallet you sent from.';
-			return;
-		}
 		error = '';
 		submitting = true;
 		try {
@@ -213,6 +220,7 @@
 				receipt: reportSource === 'screenshot' ? receipt : null,
 				editedFields,
 				submitKey,
+				statusToken,
 				screenshot: live ? screenshot : null
 			});
 			screenshotError = result.screenshotError ?? '';

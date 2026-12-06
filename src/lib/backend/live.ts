@@ -39,6 +39,15 @@ function newKey(): string {
 	return crypto.randomUUID();
 }
 
+/** 24 random bytes as base64url: a 32-character status-link token. */
+export function newStatusToken(): string {
+	const bytes = new Uint8Array(24);
+	crypto.getRandomValues(bytes);
+	let binary = '';
+	for (const b of bytes) binary += String.fromCharCode(b);
+	return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
 async function call<T>(db: Db, fn: string, args: Record<string, unknown>): Promise<T> {
 	const { data, error } = await db.rpc(fn, args);
 	if (error) throw toChipInError(error);
@@ -107,8 +116,14 @@ export type DonorReportInput = {
 	/** What the screenshot reader produced BEFORE the donor edited anything. */
 	extracted: ExtractedForServer;
 	editedFields: string[];
-	/** One key per tap of "Send report", so a retry never files twice. */
+	/** One key per report attempt, so a retry never files twice. */
 	submitKey: string;
+	/**
+	 * The donor's status-link token, made in the browser before the first try.
+	 * If the response is lost, retrying with the same key and token returns the
+	 * same report and the donor still gets their link.
+	 */
+	statusToken: string;
 };
 
 export type SubmittedReport = {
@@ -166,7 +181,8 @@ export async function submitReport(
 			confidence: x.confidence
 		},
 		p_edited_fields: editedFieldsToServer(input.editedFields),
-		p_with_screenshot: screenshot !== null
+		p_with_screenshot: screenshot !== null,
+		p_status_token: input.statusToken
 	});
 
 	let screenshotError: string | null = null;
@@ -291,12 +307,17 @@ export async function fetchHostReports(db: Db, campaign: LiveCampaign): Promise<
 /** Default reason when the prototype UI's "Not found" button sends none. */
 const NOT_FOUND_DEFAULT = 'Checked my statement for this account and could not find this transfer.';
 
+/**
+ * Run one host command. `key` must stay the same when the host retries the
+ * same command after an unclear failure: the database deduplicates on it, so
+ * a "Mark received" whose response was lost is not recorded twice.
+ */
 export async function runHostAction(
 	db: Db,
 	reportId: string,
-	action: HostAction & { reason?: string }
+	action: HostAction & { reason?: string },
+	key: string = newKey()
 ): Promise<void> {
-	const key = newKey();
 	switch (action.kind) {
 		case 'record':
 			await call(db, 'host_mark_received', {

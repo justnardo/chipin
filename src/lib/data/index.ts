@@ -104,6 +104,8 @@ export type DonorReportForm = {
 	editedFields: string[];
 	/** Generate once per form view so a retried tap does not file twice. */
 	submitKey: string;
+	/** Generate with submitKey; reused on retry so the donor still gets their link. */
+	statusToken: string;
 	screenshot: File | null;
 };
 
@@ -161,7 +163,8 @@ export async function submitDonorReport(form: DonorReportForm): Promise<DonorRep
 					}
 				: {},
 			editedFields: form.editedFields,
-			submitKey: form.submitKey
+			submitKey: form.submitKey,
+			statusToken: form.statusToken
 		},
 		form.screenshot
 	);
@@ -266,10 +269,19 @@ export async function loadHostCampaign(slug: string): Promise<HostCampaignResult
 	return { state: 'ok', campaign: fromLive(campaign), reports };
 }
 
+/**
+ * Run a host command, then refresh the list.
+ *
+ * The write and the refresh fail separately on purpose. If the write saved
+ * but the refresh failed, reporting "failed" would invite a retry, and a
+ * retried "Mark received" counts the money twice. `key` should stay the same
+ * across retries of the same command (AttestationRow does this).
+ */
 export async function runHostAction(
 	campaign: CampaignView,
 	reportId: string,
-	action: proto.HostAction
+	action: proto.HostAction,
+	key?: string
 ): Promise<{ error: string; reports: ReportView[] | null }> {
 	if (!liveMode) {
 		const updated = proto.applyHostAction(reportId, action);
@@ -277,15 +289,21 @@ export async function runHostAction(
 			? { error: '', reports: proto.loadReports(campaign.slug) }
 			: { error: prototypeRefusal(action), reports: null };
 	}
+	const db = supabase();
 	try {
-		const db = supabase();
-		await live.runHostAction(db, reportId, action);
-		const reports = await live.fetchHostReports(db, campaign as LiveCampaign);
-		return { error: '', reports };
+		await live.runHostAction(db, reportId, action, key);
 	} catch (err) {
 		return { error: friendlyMessage(err), reports: null };
 	}
+	try {
+		return { error: '', reports: await live.fetchHostReports(db, campaign as LiveCampaign) };
+	} catch {
+		// Saved; only the refresh failed. The caller reloads.
+		return { error: '', reports: null };
+	}
 }
+
+export { newStatusToken } from '$lib/backend/live';
 
 function prototypeRefusal(action: proto.HostAction): string {
 	switch (action.kind) {
