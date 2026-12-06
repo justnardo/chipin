@@ -12,19 +12,39 @@
 		donorStatusTone,
 		formatBsd,
 		formatDay,
-		getReportByToken,
 		ledger,
 		matchedCents,
 		matchingMethodLabel,
-		replyToClarification,
-		revokeStatusLink,
-		unmatchedCents,
-		type PrototypeReport
+		unmatchedCents
 	} from '$lib/prototype/reports';
+	import {
+		dataMode,
+		donorAttachScreenshot,
+		donorReply,
+		donorRevoke,
+		loadDonorReport,
+		type ReportView
+	} from '$lib/data';
 
-	const campaignMeta = $derived(getCampaign(page.params.slug ?? ''));
+	const live = dataMode === 'live';
 
-	let report = $state<PrototypeReport | null>(null);
+	let report = $state<ReportView | null>(null);
+
+	/** Title and host for the header: from the report itself when live. */
+	const campaignMeta = $derived.by(() => {
+		const slug = page.params.slug ?? '';
+		if (!live) return getCampaign(slug);
+		return report
+			? {
+					slug: report.campaignSlug,
+					title: report.campaignTitle ?? 'Your campaign',
+					hostName: report.hostName ?? 'the campaign host'
+				}
+			: null;
+	});
+
+	let attaching = $state(false);
+	let attachError = $state('');
 	let loaded = $state(false);
 	let reply = $state('');
 	let error = $state('');
@@ -34,8 +54,12 @@
 
 	const token = $derived(page.params.token ?? '');
 
-	function refresh() {
-		report = token ? getReportByToken(token) : null;
+	async function refresh() {
+		try {
+			report = token ? await loadDonorReport(token) : null;
+		} catch {
+			report = null;
+		}
 		loaded = true;
 	}
 
@@ -57,12 +81,12 @@
 		}
 	}
 
-	function submitReply(event: Event) {
+	async function submitReply(event: Event) {
 		event.preventDefault();
 		if (!token) return;
-		const updated = replyToClarification(token, reply);
+		const { report: updated, error: refusal } = await donorReply(token, reply);
 		if (!updated) {
-			error = 'Write a short reply so the host can keep matching.';
+			error = refusal;
 			return;
 		}
 		error = '';
@@ -71,27 +95,42 @@
 		report = updated;
 	}
 
-	function revoke() {
-		if (!token) return;
-		const updated = revokeStatusLink(token);
-		report = updated;
+	async function revoke() {
+		if (!token || !report) return;
+		const ok = await donorRevoke(token);
+		if (ok) report = { ...report, revoked: true };
 		confirmingRevoke = false;
 		notice = 'This status link no longer opens the report.';
+	}
+
+	async function attach(event: Event) {
+		const input = event.currentTarget as HTMLInputElement;
+		const file = input.files?.[0];
+		if (!file || !token) return;
+		attaching = true;
+		attachError = await donorAttachScreenshot(token, file);
+		attaching = false;
+		input.value = '';
+		if (!attachError) {
+			notice = 'Screenshot sent to the host.';
+			await refresh();
+		}
 	}
 </script>
 
 <svelte:head>
-	<title>Your report status | ChipIn prototype</title>
-	<meta
-		name="description"
-		content="Prototype donor status link for a ChipIn transfer report. Session-only fictional data."
-	/>
+	<title>Your report status | ChipIn</title>
+	<meta name="description" content="Private status link for a ChipIn transfer report." />
 	<meta name="robots" content="noindex,nofollow" />
 </svelte:head>
 
 <div class="prototype-banner">
 	<strong>Donor status link</strong>
-	<span>Prototype only. Anyone using this browser can open this link and view the report.</span>
+	{#if live}
+		<span>Private. Anyone you forward this link to can see this report.</span>
+	{:else}
+		<span>Prototype only. Anyone using this browser can open this link and view the report.</span>
+	{/if}
 </div>
 
 <SiteHeader showStartAction={false} />
@@ -103,10 +142,17 @@
 		<section class="card">
 			<StatusChip label="Link not found" tone="disputed" />
 			<h1>We could not open this status link</h1>
-			<p>
-				It may be from another device or browser, or the report was never created here. Run the
-				chip-in prototype again to get a fresh link.
-			</p>
+			{#if live}
+				<p>
+					The link may be mistyped, turned off, or expired. Status links last 180 days. If you need
+					help, contact the campaign host.
+				</p>
+			{:else}
+				<p>
+					It may be from another device or browser, or the report was never created here. Run the
+					chip-in prototype again to get a fresh link.
+				</p>
+			{/if}
 			<a
 				class="primary"
 				href={campaignMeta
@@ -235,6 +281,9 @@
 					The host could not find this transfer. If you still sent it, open a new report from the
 					campaign or wait for moderation options in a later build.
 				</p>
+				{#if report.notFoundReason}
+					<p class="outcome subtle">Host's note: {report.notFoundReason}</p>
+				{/if}
 			{:else}
 				<p class="outcome">
 					You're all set for now — the host can see your report. Public progress moves only when
@@ -243,6 +292,27 @@
 				{#if report.clarificationReply}
 					<p class="outcome subtle">Your last reply: {report.clarificationReply}</p>
 				{/if}
+			{/if}
+
+			{#if live && !report.screenshotAttached && (report.status === 'submitted' || report.status === 'clarification_requested')}
+				<div class="attach">
+					<p class="outcome subtle">
+						Add a screenshot from your banking app to help the host find your transfer. Only the
+						host sees it; ChipIn deletes it 30 days after they decide.
+					</p>
+					<label class="ghost attach-button">
+						{attaching ? 'Sending…' : 'Add screenshot'}
+						<input
+							type="file"
+							accept="image/png,image/jpeg,image/webp"
+							onchange={attach}
+							disabled={attaching}
+						/>
+					</label>
+					{#if attachError}
+						<p class="error" role="alert">{attachError}</p>
+					{/if}
+				</div>
 			{/if}
 
 			{#if notice}
@@ -284,8 +354,13 @@
 			</div>
 
 			<p class="warn">
-				Forwarding warning: anyone with this link can view this report's donor-facing status in this
-				prototype session.
+				{#if live}
+					Forwarding warning: anyone with this link can view this report's status and reply to the
+					host as you.
+				{:else}
+					Forwarding warning: anyone with this link can view this report's donor-facing status in
+					this prototype session.
+				{/if}
 			</p>
 		</section>
 	{/if}
@@ -294,6 +369,25 @@
 <SiteFooter />
 
 <style>
+	.attach {
+		display: grid;
+		gap: var(--space-2);
+		margin-block: var(--space-4);
+	}
+
+	.attach-button {
+		position: relative;
+		justify-self: start;
+		cursor: pointer;
+	}
+
+	.attach-button input {
+		position: absolute;
+		inset: 0;
+		opacity: 0;
+		cursor: pointer;
+	}
+
 	.prototype-banner {
 		display: flex;
 		flex-wrap: wrap;

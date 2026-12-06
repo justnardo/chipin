@@ -16,6 +16,15 @@
 	import BrandMark from './BrandMark.svelte';
 	import { CAMPAIGN_ISLANDS, PROTOTYPE_CATALOGUE, islandsPresent } from '$lib/prototype/campaigns';
 	import { PROTOTYPE_PHOTO_DISCLOSURE } from '$lib/prototype/photos';
+	import { liveMode } from '$lib/backend/config';
+
+	/**
+	 * The prototype line says campaigns and totals are fictional, which is false
+	 * on the live site. Live keeps the photo attribution and drops that claim.
+	 */
+	const disclosure = liveMode
+		? 'Stock photography: Nassau preschool children via Wikimedia Commons; other scenes are illustrative and are not pictures of the campaigns they appear on.'
+		: PROTOTYPE_PHOTO_DISCLOSURE;
 
 	const islands = islandsPresent(PROTOTYPE_CATALOGUE);
 
@@ -68,7 +77,7 @@
 		</div>
 
 		<div class="legal">
-			<p class="disclosure">{PROTOTYPE_PHOTO_DISCLOSURE}</p>
+			<p class="disclosure">{disclosure}</p>
 			<p class="artwork">Artwork © Traceline Bahamas Ltd.</p>
 		</div>
 	</div>

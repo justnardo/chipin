@@ -4,6 +4,7 @@ import {
 	extractBank,
 	extractDate,
 	extractReceipt,
+	extractRecipientTail,
 	extractReference,
 	extractionSummary,
 	screenshotContributed,
@@ -183,5 +184,33 @@ describe('extractionSummary', () => {
 	it('flags a thin read as weak so the UI asks for a manual check', () => {
 		const summary = extractionSummary(extractReceipt('Amount $20.00'));
 		expect(summary.weak).toBe(true);
+	});
+});
+
+describe('extractRecipientTail', () => {
+	it('reads a masked recipient account', () => {
+		expect(extractRecipientTail(toLines('To  Account ****5678'))?.value).toBe('5678');
+	});
+
+	it('reads "account ending" phrasing', () => {
+		expect(extractRecipientTail(toLines('Sent to account ending in 9012'))?.value).toBe('9012');
+	});
+
+	it('reads the account on the line below the recipient name', () => {
+		const lines = toLines('To  Rainbow Community Centre\nAccount  ****3344');
+		expect(extractRecipientTail(lines)?.value).toBe('3344');
+	});
+
+	it("never takes the donor's own account from a From line", () => {
+		expect(extractRecipientTail(toLines('From  Chequing ****4821'))).toBeNull();
+	});
+
+	it('ignores the amount and balance lines', () => {
+		const lines = toLines(RBC_SCREENSHOT);
+		expect(extractRecipientTail(lines)).toBeNull();
+	});
+
+	it('reads a full account number by its last four digits', () => {
+		expect(extractRecipientTail(toLines('Beneficiary account 0000 1234 5678'))?.value).toBe('5678');
 	});
 });

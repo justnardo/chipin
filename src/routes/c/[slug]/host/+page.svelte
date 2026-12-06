@@ -8,34 +8,64 @@
 	import ProgressCoinBar from '$lib/components/ProgressCoinBar.svelte';
 	import SupportWall from '$lib/components/SupportWall.svelte';
 	import UpdateFeed from '$lib/components/UpdateFeed.svelte';
-	import { getCampaign, type PrototypeCampaign } from '$lib/prototype/campaigns';
+	import HostSignIn from '$lib/components/HostSignIn.svelte';
+	import ScreenshotChecks from '$lib/components/ScreenshotChecks.svelte';
 	import {
-		applyHostAction,
 		campaignAttestedCents,
 		formatBsd,
-		loadReports,
 		unmatchedCents,
-		type HostAction,
-		type PrototypeReport
+		type HostAction
 	} from '$lib/prototype/reports';
+	import {
+		dataMode,
+		hostSignOut,
+		loadHostCampaign,
+		runHostAction,
+		type CampaignView,
+		type ReportView
+	} from '$lib/data';
 
-	let campaign = $state<PrototypeCampaign | null>(null);
-	let reports = $state<PrototypeReport[]>([]);
+	const live = dataMode === 'live';
+
+	let campaign = $state<CampaignView | null>(null);
+	let reports = $state<ReportView[]>([]);
+	let access = $state<'loading' | 'ok' | 'signed_out' | 'not_yours' | 'missing' | 'error'>(
+		'loading'
+	);
 
 	const slug = $derived(page.params.slug ?? '');
 
+	async function load(wanted: string) {
+		try {
+			const result = await loadHostCampaign(wanted);
+			if (wanted !== slug) return;
+			access = result.state;
+			campaign = result.state === 'ok' ? result.campaign : null;
+			reports = result.state === 'ok' ? result.reports : [];
+		} catch {
+			access = 'error';
+		}
+	}
+
 	$effect(() => {
 		if (!browser) return;
-		// Resolve into a local first: reading `campaign` back here would make this effect
-		// depend on state it writes, and it would re-run until Svelte bails out.
-		const found = getCampaign(slug);
-		campaign = found;
-		reports = found ? loadReports(found.slug) : [];
+		access = 'loading';
+		void load(slug);
 	});
 
-	const baselineReceivedCents = $derived(campaign?.slug === 'rainbow' ? 524_000 : 0);
+	async function signOut() {
+		await hostSignOut();
+		campaign = null;
+		reports = [];
+		access = 'signed_out';
+	}
 
-	const receivedCents = $derived(baselineReceivedCents + campaignAttestedCents(reports));
+	const baselineReceivedCents = $derived(!live && campaign?.slug === 'rainbow' ? 524_000 : 0);
+
+	/** Live: the server's attested total. Prototype: summed from this browser's reports. */
+	const receivedCents = $derived(
+		live ? (campaign?.attestedCents ?? 0) : baselineReceivedCents + campaignAttestedCents(reports)
+	);
 	const pendingCount = $derived(
 		reports.filter((r) => r.status === 'submitted' || r.status === 'clarification_requested').length
 	);
@@ -47,42 +77,29 @@
 			.reduce((sum, r) => sum + unmatchedCents(r), 0)
 	);
 
-	/** Why the store refused a command, in the host's language. */
-	function refusalMessage(action: HostAction): string {
-		switch (action.kind) {
-			case 'not_found':
-				return 'Withdraw the amounts recorded below first — this report still counts money toward the total.';
-			case 'void':
-			case 'correct':
-				return 'That entry has already been withdrawn.';
-			case 'record':
-				return 'Enter an amount greater than zero.';
-			case 'clarify':
-				return 'Write a short question for the donor.';
-		}
-	}
-
-	function handleAction(id: string, action: HostAction): string {
-		if (!campaign) return 'Campaign not found in this browser.';
-		const updated = applyHostAction(id, action);
-		if (!updated) return refusalMessage(action);
-		reports = loadReports(campaign.slug);
+	async function handleAction(id: string, action: HostAction): Promise<string> {
+		if (!campaign) return 'Campaign not found.';
+		const result = await runHostAction(campaign, id, action);
+		if (result.error) return result.error;
+		if (result.reports) reports = result.reports;
+		// Refresh the public total the server now holds.
+		if (live) void load(campaign.slug);
 		return '';
 	}
 </script>
 
 <svelte:head>
 	<title>Host dashboard | {campaign?.title ?? 'Campaign'}</title>
-	<meta
-		name="description"
-		content="Prototype ChipIn host attestation view using fictional browser-session reports."
-	/>
+	<meta name="description" content="ChipIn host dashboard: review reported transfers." />
+	<meta name="robots" content="noindex,nofollow" />
 </svelte:head>
 
-<div class="prototype-banner">
-	<strong>Host prototype</strong>
-	<span>Reports live in this browser on this device. Nothing is saved to a server.</span>
-</div>
+{#if !live}
+	<div class="prototype-banner">
+		<strong>Host prototype</strong>
+		<span>Reports live in this browser on this device. Nothing is saved to a server.</span>
+	</div>
+{/if}
 
 <SiteHeader
 	links={campaign
@@ -95,13 +112,35 @@
 />
 
 <main class="shell">
-	{#if !campaign}
+	{#if access === 'loading'}
+		<p class="lede" role="status">Loading…</p>
+	{:else if access === 'signed_out'}
+		<HostSignIn onsignedin={() => load(slug)} />
+	{:else if access === 'error'}
 		<section class="empty">
-			<p>Campaign not found in this browser.</p>
-			<a class="primary" href={resolve('/start')}>Start a campaign</a>
+			<p>Could not load your dashboard. Check your connection and reload.</p>
+		</section>
+	{:else if access === 'not_yours'}
+		<section class="empty">
+			<p>You are signed in, but this campaign is not on your account.</p>
+			<button type="button" class="ghost" onclick={signOut}>Sign in with a different email</button>
+		</section>
+	{:else if !campaign}
+		<section class="empty">
+			{#if live}
+				<p>Campaign not found.</p>
+			{:else}
+				<p>Campaign not found in this browser.</p>
+				<a class="primary" href={resolve('/start')}>Start a campaign</a>
+			{/if}
 		</section>
 	{:else}
-		<p class="eyebrow">Host dashboard</p>
+		<div class="host-bar">
+			<p class="eyebrow">Host dashboard</p>
+			{#if live}
+				<button type="button" class="text-button" onclick={signOut}>Sign out</button>
+			{/if}
+		</div>
 		<h1>{campaign.title}</h1>
 		<p class="lede">
 			Mark what actually arrived in your bank. Only amounts you mark received count toward public
@@ -130,25 +169,40 @@
 			<h2 id="inbox-heading">Reported transfers</h2>
 			{#if reports.length === 0}
 				<div class="empty">
-					<p>No reports in this browser yet.</p>
-					<a class="primary" href={resolve('/c/[slug]/chip-in', { slug: campaign.slug })}
-						>Run the chip-in prototype</a
-					>
+					{#if live}
+						<p>No reports yet. Share your campaign link to get started.</p>
+					{:else}
+						<p>No reports in this browser yet.</p>
+						<a class="primary" href={resolve('/c/[slug]/chip-in', { slug: campaign.slug })}
+							>Run the chip-in prototype</a
+						>
+					{/if}
 				</div>
 			{:else}
 				<div class="list">
 					{#each reports as report (report.id)}
-						<AttestationRow
-							{report}
-							recipientBankId={report.recipientBankId ||
-								campaign.receivingAccounts[0]?.bankId ||
-								'other'}
-							statusHref={resolve('/c/[slug]/status/[token]', {
-								slug: campaign.slug,
-								token: report.statusToken
-							})}
-							onattest={(action) => handleAction(report.id, action)}
-						/>
+						<div class="report">
+							{#if live}
+								{#if report.donorName}
+									<p class="donor">From {report.donorName}</p>
+								{/if}
+								<ScreenshotChecks {report} />
+							{/if}
+							<AttestationRow
+								{report}
+								{live}
+								recipientBankId={report.recipientBankId ||
+									campaign.receivingAccounts[0]?.bankId ||
+									'other'}
+								statusHref={report.statusToken
+									? resolve('/c/[slug]/status/[token]', {
+											slug: campaign.slug,
+											token: report.statusToken
+										})
+									: ''}
+								onattest={(action) => handleAction(report.id, action)}
+							/>
+						</div>
 					{/each}
 				</div>
 			{/if}
@@ -162,6 +216,42 @@
 <SiteFooter />
 
 <style>
+	.host-bar {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: var(--space-3);
+	}
+
+	.text-button {
+		padding: 0;
+		border: 0;
+		color: var(--aqua-deep);
+		background: none;
+		font: inherit;
+		font-size: var(--text-sm);
+		text-decoration: underline;
+		text-underline-offset: 3px;
+		cursor: pointer;
+		transition: color var(--dur-fast) var(--ease);
+	}
+
+	.text-button:hover {
+		color: var(--aqua-press);
+	}
+
+	.report {
+		display: grid;
+		gap: var(--space-2);
+	}
+
+	.donor {
+		margin: 0;
+		color: var(--ink-60);
+		font-size: var(--text-sm);
+		font-weight: 700;
+	}
+
 	.prototype-banner {
 		display: flex;
 		flex-wrap: wrap;

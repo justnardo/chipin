@@ -1,8 +1,8 @@
 # ChipIn backend (Supabase)
 
 Status: database, security rules and screenshot pipeline written and tested against Postgres 16
-(December 6, 2026). Not yet applied to a live Supabase project, and the SvelteKit app is still on
-its `localStorage` prototype layer. Wiring the app to this backend is the next step.
+(December 6, 2026). The app is wired to it behind two build-time variables (see "App wiring"
+below). Not yet applied to a live Supabase project.
 
 ## Decisions recorded for this build
 
@@ -129,18 +129,26 @@ npm test
 
 ## Still open before real money flows
 
-**Next build step: wire the app to this backend**
+**App wiring (done on `app-supabase-wiring`)**
 
-- Add `@supabase/supabase-js` and swap `src/lib/prototype/*` for a data layer that calls these
-  functions.
-- Move from `adapter-static` to `adapter-vercel`, so the reveal and report routes can send
+The app switches to the live backend when `PUBLIC_SUPABASE_URL` and
+`PUBLIC_SUPABASE_PUBLISHABLE_KEY` are set at build time (see `.env.example`). Without them it stays
+the localStorage demo. Pages call `src/lib/data`, which picks the right side.
+
+- Wired: campaign page (server total), chip-in flow (gated account reveal, report and screenshot
+  upload), donor status page (reply, revoke, add a screenshot later), host dashboard (email-code
+  sign-in, screenshot and checks panel, all record/void/correct/clarify/not-found actions).
+- The screenshot reader now also reads the receiving account's last 4 digits.
+
+**Still to wire**
+
+- Start-a-campaign page and campaign cards on home/discover (still demo-only). Until then, create
+  live campaigns in the SQL editor and approve with `admin_set_campaign_status`.
+- Move from `adapter-static` to `adapter-vercel` so the reveal and report routes can send
   `Cache-Control: private, no-store` and rate-limit per IP. The database can't see IPs.
-- Host sign-in screen (email code), host dashboard on `host_list_reports`, signed screenshot URLs
-  (60 seconds).
-- Screenshot reader: also read the **receiving account's last 4 digits**. The `recipient` check
-  depends on it and the reader doesn't do this yet.
 - Host review screen re-reads the stored screenshot in the host's browser and compares (see
   known limit above).
+- A reason box for "Not found" (a default reason is sent for now).
 
 **Gates that still stand (from the README)**
 

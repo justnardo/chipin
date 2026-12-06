@@ -32,6 +32,13 @@ export type ExtractedReceipt = {
 	transferDate: ExtractedField<string> | null;
 	reference: ExtractedField<string> | null;
 	bankId: ExtractedField<string> | null;
+	/**
+	 * Last 4 digits of the account the money went TO, when the screenshot shows
+	 * one ("To ****5678", "Account ending 5678"). Lets the host see at a glance
+	 * whether the transfer was aimed at one of their accounts. A hint, like
+	 * everything else here.
+	 */
+	recipientTail: ExtractedField<string> | null;
 	/** Every line we read, kept client-side only for the "what did you read?" panel. */
 	lines: string[];
 };
@@ -216,6 +223,38 @@ export function extractBank(lines: string[]): ExtractedField<string> | null {
 	return null;
 }
 
+const RECIPIENT_LABEL =
+	/\b(?:to|recipient|beneficiary|payee|credit(?:ed)?\s+to|sent\s+to|paid\s+to|account\s+ending|acct|a\/c)\b/i;
+/** Lines about the donor's own account or balance, never the recipient. */
+const NOT_RECIPIENT = /\b(?:from|debit(?:ed)?|available|balance|reference|ref|confirmation|fee)\b/i;
+/** A masked or full account number at the end of a line: ****5678, x5678, 0000 1234 5678. */
+const TRAILING_ACCOUNT = /(?:[*•x#.]{1,}\s*|ending\s+(?:in\s+)?|\b)(\d[\d -]{2,}\d)\s*$/i;
+
+function trailingTail(line: string): string | null {
+	const match = line.match(TRAILING_ACCOUNT);
+	if (!match) return null;
+	const digits = match[1].replace(/\D/g, '');
+	// Four or more digits that are not a plausible amount or year on their own.
+	if (digits.length < 4 || /[.,]\d{2}\s*$/.test(line)) return null;
+	return digits.slice(-4);
+}
+
+export function extractRecipientTail(lines: string[]): ExtractedField<string> | null {
+	for (let i = 0; i < lines.length; i++) {
+		const line = lines[i];
+		if (!RECIPIENT_LABEL.test(line) || NOT_RECIPIENT.test(line)) continue;
+		const here = trailingTail(line);
+		if (here) return { value: here, source: line, confidence: 0.7 };
+		// "To  Rainbow Community Centre" with the account on the next line.
+		const next = lines[i + 1];
+		if (next && !NOT_RECIPIENT.test(next) && /account|acct|a\/c|\*{2,}|ending/i.test(next)) {
+			const below = trailingTail(next);
+			if (below) return { value: below, source: `${line} / ${next}`, confidence: 0.6 };
+		}
+	}
+	return null;
+}
+
 /** Split raw OCR output into trimmed, non-empty lines. */
 export function toLines(rawText: string): string[] {
 	return rawText
@@ -235,6 +274,7 @@ export function extractReceipt(rawText: string): ExtractedReceipt {
 		transferDate: extractDate(lines),
 		reference: extractReference(lines),
 		bankId: extractBank(lines),
+		recipientTail: extractRecipientTail(lines),
 		lines
 	};
 }
@@ -252,7 +292,9 @@ export function screenshotContributed(
 	receipt: ExtractedReceipt,
 	senderAlreadyChosen: boolean
 ): boolean {
-	if (receipt.amountCents || receipt.transferDate || receipt.reference) return true;
+	if (receipt.amountCents || receipt.transferDate || receipt.reference || receipt.recipientTail) {
+		return true;
+	}
 	return Boolean(receipt.bankId) && !senderAlreadyChosen;
 }
 
