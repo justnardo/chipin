@@ -360,4 +360,16 @@ select t.throws($$select public.finalize_proof('x', 'image/png', 1, repeat('ab',
 	'permission denied', 'only Edge Functions can finalize screenshots');
 reset role;
 
+-- ---------------------------------------------------------------------------
+-- Cleanup job secret lives in the vault; only the service role can check it
+-- ---------------------------------------------------------------------------
+insert into vault.decrypted_secrets values ('chipin_cron_secret', repeat('s3cr3t', 8));
+set role service_role;
+select t.ok(public.cron_secret_ok(repeat('s3cr3t', 8)), 'cleanup job accepts the vault secret');
+select t.ok(not public.cron_secret_ok('wrong-secret-wrong-secret-wrong-secret'), 'cleanup job rejects anything else');
+reset role;
+set role anon;
+select t.throws($$select public.cron_secret_ok('x')$$, 'permission denied', 'the public cannot probe the cleanup secret');
+reset role;
+
 select t.ok(true, 'ALL TESTS PASSED');

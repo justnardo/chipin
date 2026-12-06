@@ -89,6 +89,26 @@ one file, into the one path they were given, within 30 minutes. Only that campai
 admin can view it. Changing a receiving account pauses a live campaign until it is reviewed again.
 Status-link tokens are stored only as SHA-256 hashes.
 
+## Live project
+
+Created 2026-12-06: **`chipin`** (`zjwzkqrrzobrvhgjbgww`), First Glance Bahamas organization,
+East US. Migrations were applied through the Supabase connector, so the project's migration
+history names differ from the files here (the functions file went in as three parts):
+
+| Repo file                            | Applied as                                                                         |
+| ------------------------------------ | ---------------------------------------------------------------------------------- |
+| `20261206000001_core_schema.sql`     | `20261206200657_core_schema`                                                       |
+| `20261206000002_functions.sql`       | `…200747_functions_part1…`, `…200829_functions_part2…`, `…200930_functions_part3…` |
+| `20261206000003_security.sql`        | `20261206201003_security_rls_storage`                                              |
+| `20261206000004_pin_search_path.sql` | `20261206201037_pin_search_path`                                                   |
+
+Before using `supabase db push` against this project, run `npx supabase db pull` (or
+`supabase migration repair`) so the CLI does not try to apply these files a second time.
+
+Security advisor after setup: the remaining notices are intentional. "RLS enabled, no policy" on
+reports, events, ledger and proofs means no direct table access at all; the "security definer
+callable" warnings are the app's API functions, each of which checks its caller.
+
 ## Applying it to the new Supabase project
 
 1. **Create the project** in the Supabase dashboard: name `chipin`, region **East US (North
@@ -99,16 +119,29 @@ Status-link tokens are stored only as SHA-256 hashes.
    npx supabase link --project-ref <project-ref>
    npx supabase db push
    ```
-3. **Deploy the functions and set their secrets:**
+3. **Deploy the functions** (both handle their own authorisation, so JWT checks are off):
    ```sh
-   npx supabase functions deploy finalize-proof
+   npx supabase functions deploy finalize-proof --no-verify-jwt
    npx supabase functions deploy purge-proofs --no-verify-jwt
-   npx supabase secrets set ALLOWED_ORIGINS=https://chipin242.com,http://localhost:5173
-   npx supabase secrets set CRON_SECRET=<a random 48-character string>
    ```
-4. **Schedule the purge.** Dashboard → Integrations → Cron → new job, daily at 03:17 Nassau time,
-   HTTP POST to `https://<project-ref>.supabase.co/functions/v1/purge-proofs` with header
-   `Authorization: Bearer <CRON_SECRET>`.
+   `finalize-proof` accepts browser calls from chipin242.com, localhost and this project's
+   Vercel previews by default. Set `ALLOWED_ORIGINS` (comma-separated) only to change that.
+4. **Daily screenshot cleanup.** Run once in the SQL editor. The secret is generated inside the
+   database and never displayed or copied anywhere:
+   ```sql
+   create extension if not exists pg_cron;
+   create extension if not exists pg_net;
+   select vault.create_secret(encode(extensions.gen_random_bytes(32), 'hex'), 'chipin_cron_secret');
+   select cron.schedule('chipin-purge-proofs', '17 8 * * *', $job$
+     select net.http_post(
+       url := 'https://<project-ref>.supabase.co/functions/v1/purge-proofs',
+       headers := jsonb_build_object('Content-Type', 'application/json', 'Authorization',
+         'Bearer ' || (select decrypted_secret from vault.decrypted_secrets
+                       where name = 'chipin_cron_secret')),
+       body := '{}'::jsonb);
+   $job$);
+   ```
+   (08:17 UTC is 03:17 in Nassau.)
 5. **Email codes.** Auth → Providers → Email: enabled, "Confirm email" on. Auth → Email Templates
    → Magic Link: put `{{ .Token }}` in the body so hosts get a 6-digit code rather than a link.
    Set up custom SMTP (e.g. Resend) before the pilot, because Supabase's built-in sender is heavily

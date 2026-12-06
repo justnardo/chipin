@@ -10,6 +10,8 @@ create role service_role nologin bypassrls;
 create schema extensions;
 create schema auth;
 create schema storage;
+create schema vault;
+create table vault.decrypted_secrets (name text primary key, decrypted_secret text);
 
 grant usage on schema public, auth, storage, extensions to anon, authenticated, service_role;
 
