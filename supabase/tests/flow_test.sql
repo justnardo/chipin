@@ -166,6 +166,20 @@ select t.ok(t.get('path') like t.get('campaign') || '/' || t.get('report') || '/
 
 select t.throws($$select public.submit_report('rainbow-centre', 10000, 10000, current_date, 'rbc',
 	t.get('account')::uuid, 'submit-key-0001')$$, 'duplicate_submission', 'double-tap does not file a second report');
+-- Retry after a lost response: same key + same browser-made token -> same report.
+select t.put('retry1', public.submit_report('rainbow-centre', 300, 300,
+	(now() at time zone 'America/Nassau')::date, 'rbc', t.get('account')::uuid, 'submit-key-retry',
+	p_status_token => 'retry-token-retry-token-retry-token-01')::text);
+select t.put('retry2', public.submit_report('rainbow-centre', 300, 300,
+	(now() at time zone 'America/Nassau')::date, 'rbc', t.get('account')::uuid, 'submit-key-retry',
+	p_status_token => 'retry-token-retry-token-retry-token-01')::text);
+select t.ok((t.get('retry1')::jsonb ->> 'report_id') = (t.get('retry2')::jsonb ->> 'report_id'),
+	'retrying a lost submission returns the same report, not a second one');
+select t.ok(public.get_report_status('retry-token-retry-token-retry-token-01') is not null,
+	'the browser-made status link works');
+select t.throws($$select public.submit_report('rainbow-centre', 300, 300, current_date, 'rbc',
+	t.get('account')::uuid, 'submit-key-retry', p_status_token => 'someone-else-token-someone-else-token')$$,
+	'duplicate_submission', 'reusing a submit key with a different token is refused');
 select t.throws($$select public.submit_report('rainbow-centre', 10000, 10000, current_date + 3, 'rbc',
 	t.get('account')::uuid, 'submit-key-0002')$$, 'bad_transfer_date', 'future transfer dates are refused');
 select t.throws($$select * from public.transfer_reports$$, 'permission denied', 'public cannot read reports');
@@ -202,7 +216,8 @@ select t.throws($$select public.host_mark_received(t.get('report')::uuid, 10000,
 select t.ok((select count(*) from storage.objects) = 0, 'host 2 cannot see host 1''s screenshots');
 
 select t.login('11111111-1111-1111-1111-111111111111');
-select t.put('view', (public.host_list_reports(t.get('campaign')::uuid) -> 0)::text);
+select t.ok(jsonb_array_length(public.host_list_reports(t.get('campaign')::uuid)) >= 1, 'host 1 can list their reports');
+select t.put('view', public.host_get_report(t.get('report')::uuid)::text);
 select t.ok(t.check_result(t.get('view')::jsonb, 'screenshot') = 'pass', 'check: screenshot attached and processed');
 select t.ok(t.check_result(t.get('view')::jsonb, 'amount') = 'warn', 'check: screenshot amount differs from reported -> warn');
 select t.ok(t.check_result(t.get('view')::jsonb, 'recipient') = 'pass', 'check: sent to the host''s account ending 5678');
@@ -294,7 +309,7 @@ select t.put('submission3', public.submit_report('rainbow-centre', 700, 700,
 reset role;
 set role authenticated;
 select t.login('11111111-1111-1111-1111-111111111111');
-select t.ok(jsonb_array_length(public.host_list_reports(t.get('campaign')::uuid)) = 3,
+select t.ok(jsonb_array_length(public.host_list_reports(t.get('campaign')::uuid)) = 4,
 	'host list still loads after a report with an impossible screenshot date');
 select t.ok(not (public.host_get_report((t.get('submission3')::jsonb ->> 'report_id')::uuid) -> 'extracted') ? 'transfer_date',
 	'impossible screenshot date is dropped at submission');
