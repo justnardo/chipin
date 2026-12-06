@@ -365,3 +365,154 @@ export async function screenshotUrl(db: Db, storagePath: string): Promise<string
 	if (error || !data) return null;
 	return data.signedUrl;
 }
+
+// ---------------------------------------------------------------------------
+// Campaign creation (host) and review (admin)
+// ---------------------------------------------------------------------------
+
+export type NewCampaignInput = {
+	title: string;
+	story: string;
+	goalCents: number;
+	category: CampaignRow['category'];
+	island: CampaignRow['island'];
+	location: string;
+	hostDisplayName: string;
+	coverImage: string;
+	coverImageWide: string;
+	coverAlt: string;
+	accounts: {
+		bankId: string;
+		accountName: string;
+		accountNumber: string;
+		branch: string;
+		handle: string;
+	}[];
+};
+
+/** URL-safe slug from a title, plus a short random tail so two "Help Ms. Rolle" pages never collide. */
+export function makeSlug(title: string): string {
+	const base = title
+		.toLowerCase()
+		.normalize('NFKD')
+		.replace(/[̀-ͯ]/g, '')
+		.replace(/[^a-z0-9]+/g, '-')
+		.replace(/^-+|-+$/g, '')
+		.slice(0, 48)
+		.replace(/-+$/g, '');
+	const tail = Array.from(crypto.getRandomValues(new Uint8Array(3)), (b) =>
+		(b % 36).toString(36)
+	).join('');
+	return `${base || 'campaign'}-${tail}`;
+}
+
+/**
+ * Create a draft, attach its receiving accounts, and submit it for review.
+ * The database forces new campaigns to draft and to the caller as host, so a
+ * tampered client cannot publish directly or create one for someone else.
+ */
+export async function createCampaign(
+	db: Db,
+	userId: string,
+	input: NewCampaignInput
+): Promise<{ id: string; slug: string }> {
+	let created: { id: string; slug: string } | null = null;
+	for (let attempt = 0; attempt < 3 && !created; attempt++) {
+		const { data, error } = await db
+			.from('campaigns')
+			.insert({
+				slug: makeSlug(input.title),
+				host_id: userId,
+				title: input.title,
+				story: input.story,
+				goal_cents: input.goalCents,
+				category: input.category,
+				island: input.island,
+				location: input.location,
+				host_display_name: input.hostDisplayName,
+				cover_image: input.coverImage,
+				cover_image_wide: input.coverImageWide,
+				cover_alt: input.coverAlt
+			})
+			.select('id, slug')
+			.single();
+		if (!error && data) {
+			created = data as { id: string; slug: string };
+			break;
+		}
+		// 23505: slug already taken. Try another tail; anything else is real.
+		if (error && (error as { code?: string }).code !== '23505') throw toChipInError(error);
+	}
+	if (!created) throw new ChipInError('slug_taken', 'Could not create the campaign. Try again.');
+
+	const { error: accountsError } = await db.from('receiving_accounts').insert(
+		input.accounts.map((a, position) => ({
+			campaign_id: created!.id,
+			position,
+			bank_id: a.bankId,
+			account_name: a.accountName,
+			account_number: a.accountNumber,
+			branch: a.branch,
+			handle: a.handle
+		}))
+	);
+	if (accountsError) throw toChipInError(accountsError);
+
+	await call(db, 'host_submit_campaign', { p_campaign_id: created.id });
+	return created;
+}
+
+export async function fetchMyCampaigns(db: Db, userId: string): Promise<LiveCampaign[]> {
+	const { data, error } = await db
+		.from('campaigns')
+		.select(CAMPAIGN_COLUMNS)
+		.eq('host_id', userId)
+		.order('created_at', { ascending: false });
+	if (error) throw toChipInError(error);
+	return ((data ?? []) as unknown as CampaignRow[]).map((row) => mapCampaign(row));
+}
+
+export async function amIAdmin(db: Db): Promise<boolean> {
+	const { data, error } = await db.rpc('is_admin');
+	return !error && data === true;
+}
+
+/** Campaigns waiting on a reviewer, with the accounts the reviewer must check. */
+export async function fetchReviewQueue(db: Db): Promise<LiveCampaign[]> {
+	const { data, error } = await db
+		.from('campaigns')
+		.select(CAMPAIGN_COLUMNS)
+		.in('status', ['submitted', 'under_review', 'paused'])
+		.order('updated_at', { ascending: true });
+	if (error) throw toChipInError(error);
+	const rows = (data ?? []) as unknown as CampaignRow[];
+	if (rows.length === 0) return [];
+	const { data: accounts, error: accountsError } = await db
+		.from('receiving_accounts')
+		.select('id, campaign_id, bank_id, account_name, account_number, branch, handle, tail')
+		.in(
+			'campaign_id',
+			rows.map((r) => r.id)
+		)
+		.is('retired_at', null)
+		.order('position');
+	if (accountsError) throw toChipInError(accountsError);
+	const byCampaign = new Map<string, AccountJson[]>();
+	for (const a of (accounts ?? []) as (AccountJson & { campaign_id: string })[]) {
+		byCampaign.set(a.campaign_id, [...(byCampaign.get(a.campaign_id) ?? []), a]);
+	}
+	return rows.map((row) => mapCampaign(row, (byCampaign.get(row.id) ?? []).map(mapAccount)));
+}
+
+export async function reviewCampaign(
+	db: Db,
+	campaignId: string,
+	to: 'active' | 'rejected' | 'under_review',
+	reason: string
+): Promise<void> {
+	await call(db, 'admin_set_campaign_status', {
+		p_campaign_id: campaignId,
+		p_to: to,
+		p_reason: reason
+	});
+}

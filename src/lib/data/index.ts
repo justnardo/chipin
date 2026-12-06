@@ -18,7 +18,9 @@ import * as live from '$lib/backend/live';
 import type { LiveCampaign, ReportView } from '$lib/backend/mappers';
 import {
 	accountTail,
+	catalogueCards,
 	getCampaign,
+	saveCampaign,
 	usableAccounts,
 	type PrototypeCampaign,
 	type ReceivingAccount
@@ -323,4 +325,100 @@ function prototypeRefusal(action: proto.HostAction): string {
 export async function screenshotLink(storagePath: string): Promise<string | null> {
 	if (!liveMode) return null;
 	return live.screenshotUrl(supabase(), storagePath);
+}
+
+// ---------------------------------------------------------------------------
+// Campaign lists, creation and review
+// ---------------------------------------------------------------------------
+
+/** What a campaign card needs. Money in whole currency units, as the cards expect. */
+export type CardCampaign = PrototypeCampaign & {
+	received: number;
+	goal: number;
+	/** False for prototype preview cards with no page behind them. */
+	hasPage: boolean;
+	status?: string;
+};
+
+function toCard(c: LiveCampaign): CardCampaign {
+	return {
+		...c,
+		received: c.attestedCents / 100,
+		goal: c.goalCents / 100,
+		hasPage: true
+	};
+}
+
+/** Campaigns for the home and Discover grids. */
+export async function loadListedCampaigns(): Promise<CardCampaign[]> {
+	if (!liveMode) return catalogueCards();
+	return (await live.fetchListedCampaigns(supabase())).map(toCard);
+}
+
+/** The signed-in host's own campaigns, any status. Empty when signed out or in the prototype. */
+export async function loadMyCampaigns(): Promise<CardCampaign[]> {
+	if (!liveMode) return [];
+	const db = supabase();
+	const user = await live.currentUser(db);
+	if (!user) return [];
+	return (await live.fetchMyCampaigns(db, user.id)).map(toCard);
+}
+
+export type NewCampaign = live.NewCampaignInput;
+
+/**
+ * Live: create the campaign as a draft and submit it for review.
+ * Prototype: save it in this browser, published immediately, as before.
+ */
+export async function createCampaign(
+	input: NewCampaign
+): Promise<{ slug: string; reviewPending: boolean; error: string }> {
+	if (!liveMode) {
+		const saved = saveCampaign({
+			title: input.title,
+			hostName: input.hostDisplayName,
+			location: input.location,
+			island: input.island,
+			category: input.category,
+			story: input.story,
+			goalCents: input.goalCents,
+			coverImage: input.coverImage,
+			coverImageWide: input.coverImageWide,
+			coverAlt: input.coverAlt,
+			receivingAccounts: input.accounts
+		});
+		return { slug: saved.slug, reviewPending: false, error: '' };
+	}
+	try {
+		const db = supabase();
+		const user = await live.currentUser(db);
+		if (!user) return { slug: '', reviewPending: true, error: 'Sign in again to submit.' };
+		const created = await live.createCampaign(db, user.id, input);
+		return { slug: created.slug, reviewPending: true, error: '' };
+	} catch (err) {
+		return { slug: '', reviewPending: true, error: friendlyMessage(err) };
+	}
+}
+
+export async function isAdmin(): Promise<boolean> {
+	if (!liveMode) return false;
+	return live.amIAdmin(supabase());
+}
+
+export async function loadReviewQueue(): Promise<CampaignView[]> {
+	if (!liveMode) return [];
+	return (await live.fetchReviewQueue(supabase())).map(fromLive);
+}
+
+export async function reviewCampaign(
+	campaignId: string,
+	to: 'active' | 'rejected' | 'under_review',
+	reason: string
+): Promise<string> {
+	try {
+		await live.reviewCampaign(supabase(), campaignId, to, reason);
+		return '';
+	} catch (err) {
+		return friendlyMessage(err);
+	}
 }
