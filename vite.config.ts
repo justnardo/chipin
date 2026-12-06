@@ -56,6 +56,6 @@ export default defineConfig({
 	test: {
 		expect: { requireAssertions: true },
 		environment: 'jsdom',
-		include: ['src/**/*.{test,spec}.{js,ts}']
+		include: ['src/**/*.{test,spec}.{js,ts}', 'supabase/functions/**/*.{test,spec}.ts']
 	}
 });

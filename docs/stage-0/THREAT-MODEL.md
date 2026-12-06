@@ -178,6 +178,14 @@ deliberately avoids creating a proof-storage surface at all:
 If proof upload/storage is ever added, it re-enters the full T5 control set above and must not
 reuse this path's assumptions.
 
+**Update 2026-12-06:** proof upload was added so hosts can see the screenshot during review (owner
+decision; see [BACKEND.md](../BACKEND.md)). T5 controls in place: private bucket, one
+pre-authorised path per upload valid for 30 minutes, no overwrite or delete through the API,
+type identified from the file bytes (JPEG/PNG/WebP only), 8 MB cap, GPS/device metadata stripped
+before any host sees the file, host-only short-lived reads, deletion 30 days after decision.
+Not yet in place: malware scanning, and re-encoding pixel data. OCR still runs on the donor's
+device and still pre-fills only; nothing it reads is ever labelled verified.
+
 ## Security release checklist (testable)
 
 Mandatory before controlled-pilot intake (master §12.10; refine with pilot caps):

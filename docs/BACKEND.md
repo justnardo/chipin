@@ -1,0 +1,156 @@
+# ChipIn backend (Supabase)
+
+Status: database, security rules and screenshot pipeline written and tested against Postgres 16
+(December 6, 2026). Not yet applied to a live Supabase project, and the SvelteKit app is still on
+its `localStorage` prototype layer. Wiring the app to this backend is the next step.
+
+## Decisions recorded for this build
+
+| Date       | Decision                                                                                                                                                     | Owner |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----- |
+| 2026-12-06 | Donors upload their payment screenshot so the host can see it during review (reverses the earlier "client-side only, never uploaded" design).                | Nardo |
+| 2026-12-06 | The host sees **checks with ✓ / ⚠ flags**, never a "verified" badge. Nothing counts toward the total until the host confirms against their own bank account. | Nardo |
+| 2026-12-06 | Screenshots are deleted **30 days after the host's first decision** on the report. The report record stays.                                                  | Nardo |
+| 2026-12-06 | Hosts sign in with an **email one-time code**. Donors have no account; they get a private status link.                                                       | Nardo |
+| 2026-12-06 | ChipIn gets its **own Supabase project**, separate from LightWatch and client work.                                                                          | Nardo |
+
+## The transfer flow
+
+```
+Donor                                   ChipIn                                    Host
+-----                                   ------                                    ----
+Opens "Chip in" on a live campaign ──▶  reveal_receiving_accounts(slug)
+                                        (bank details only inside the flow,
+                                         never on the public page or previews)
+Copies details, sends from own bank app
+Uploads screenshot; phone reads it  ──▶ submit_report(...) ──▶ report + status link
+  and pre-fills amount/date/ref/acct      + one upload slot (30 min)
+Browser uploads the image into slot ──▶ storage: transfer-proofs/<campaign>/<report>/<id>
+Browser calls finalize-proof         ──▶ checks it is a real JPEG/PNG/WebP ≤ 8 MB,
+                                         hashes it, strips GPS/device metadata
+                                                                          ──▶ host_list_reports(campaign)
+                                                                              sees screenshot + checks
+                                         ◀── host_request_clarification   ◀── "Which amount is right?"
+Answers from status link             ──▶ donor_reply_clarification
+                                                                          ◀── checks own bank statement
+                                         ◀── host_mark_received(amount)   ◀── "Found $95"
+Status link shows what the host found    public total += $95
+                                         30 days later: purge-proofs deletes the screenshot
+```
+
+## Screenshot checks the host sees
+
+Each check is `pass`, `warn` or `unknown`. There is deliberately no overall verdict.
+
+| Check                | ✓ when                                                                   | ⚠ when                                                                    |
+| -------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------- |
+| Payment screenshot   | Uploaded and processed                                                   | Scanned but never uploaded, or still processing                           |
+| Amount               | Amount read from the screenshot equals what the donor reported           | They differ                                                               |
+| Sent to your account | Last 4 digits on the screenshot match the account the donor picked       | They match a different account of yours, or none of yours                 |
+| Date                 | Screenshot date matches and falls between campaign launch and the report | Before launch, after the report, or screenshot date differs               |
+| Reference number     | Not on any other report from the same bank                               | Same reference already used: likely duplicate                             |
+| Screenshot reused    | Image never attached to another report                                   | Exact same image already used on another report                           |
+| Donor edits          | Donor kept what the screenshot reader filled in                          | Donor changed amount / date / reference / bank / account after reading it |
+
+**Known limit:** the screenshot is read on the donor's phone, so a determined fraudster could
+send a doctored image and matching doctored reading. Two things cover this. First, the host
+review screen should read the stored screenshot again **in the host's own browser** and compare
+(frontend task below). Second, the host only marks money received when it is in their own
+account. The checks make the host faster, but the host's bank statement is what confirms a
+transfer.
+
+## What is in `supabase/`
+
+| Path                                  | What it does                                                                                            |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `migrations/…01_core_schema.sql`      | Tables, enums, append-only triggers, attested-total trigger                                             |
+| `migrations/…02_functions.sql`        | Every donor, host and admin action; screenshot checks; business-day timers; screenshot lifecycle        |
+| `migrations/…03_security.sql`         | Row-level security, minimal grants per role, private `transfer-proofs` bucket and its upload/read rules |
+| `functions/finalize-proof`            | Edge Function: validates, hashes and strips metadata from each uploaded screenshot                      |
+| `functions/purge-proofs`              | Edge Function: daily deletion of screenshots past 30 days                                               |
+| `functions/_shared/strip_metadata.ts` | Pure byte-level metadata stripping for JPEG / PNG / WebP (unit tested with real EXIF/GPS images)        |
+| `tests/flow_test.sql`, `tests/run.sh` | 68-check end-to-end test, including attacks between hosts and from anonymous users                      |
+
+### Tables
+
+`hosts`, `admins`, `bank_channels`, `public_holidays`, `campaigns`, `campaign_events`,
+`receiving_accounts`, `transfer_reports`, `report_events`, `transfer_matches`, `report_proofs`,
+`campaign_updates`, `support_messages`.
+
+### Security model in one paragraph
+
+Client roles start with zero access. Anonymous visitors can read public campaigns, updates and
+support notes, post a support note, and call the donor functions. Hosts can manage only their own
+campaigns and accounts and call host functions, which re-check ownership. Reports, events, ledger
+rows and screenshot records have **no** direct table access for anyone; every change goes through
+a function that checks the transition, writes an event and only then updates the status. Events
+and ledger rows can't be edited or deleted, even by the database owner. A donor can upload exactly
+one file, into the one path they were given, within 30 minutes. Only that campaign's host or an
+admin can view it. Changing a receiving account pauses a live campaign until it is reviewed again.
+Status-link tokens are stored only as SHA-256 hashes.
+
+## Applying it to the new Supabase project
+
+1. **Create the project** in the Supabase dashboard: name `chipin`, region **East US (North
+   Virginia)**, which is the closest to Nassau. Save the database password in your password manager.
+2. **Link and push** from the repo root:
+   ```sh
+   npx supabase init            # only if supabase/config.toml does not exist yet; keeps migrations/
+   npx supabase link --project-ref <project-ref>
+   npx supabase db push
+   ```
+3. **Deploy the functions and set their secrets:**
+   ```sh
+   npx supabase functions deploy finalize-proof
+   npx supabase functions deploy purge-proofs --no-verify-jwt
+   npx supabase secrets set ALLOWED_ORIGINS=https://chipin242.com,http://localhost:5173
+   npx supabase secrets set CRON_SECRET=<a random 48-character string>
+   ```
+4. **Schedule the purge.** Dashboard → Integrations → Cron → new job, daily at 03:17 Nassau time,
+   HTTP POST to `https://<project-ref>.supabase.co/functions/v1/purge-proofs` with header
+   `Authorization: Bearer <CRON_SECRET>`.
+5. **Email codes.** Auth → Providers → Email: enabled, "Confirm email" on. Auth → Email Templates
+   → Magic Link: put `{{ .Token }}` in the body so hosts get a 6-digit code rather than a link.
+   Set up custom SMTP (e.g. Resend) before the pilot, because Supabase's built-in sender is heavily
+   rate limited.
+6. **Make yourself admin.** After signing in once, in the SQL editor:
+   `insert into public.admins (user_id) select id from auth.users where email = '<your email>';`
+7. **Public holidays.** Fill `public.public_holidays` for 2027 so reminder timers skip them.
+
+## Running the tests
+
+```sh
+# SQL: needs a local Postgres 16 (any socket/port)
+PGHOST=/tmp PGPORT=54329 supabase/tests/run.sh
+
+# Metadata stripping (part of the normal suite)
+npm test
+```
+
+## Still open before real money flows
+
+**Next build step: wire the app to this backend**
+
+- Add `@supabase/supabase-js` and swap `src/lib/prototype/*` for a data layer that calls these
+  functions.
+- Move from `adapter-static` to `adapter-vercel`, so the reveal and report routes can send
+  `Cache-Control: private, no-store` and rate-limit per IP. The database can't see IPs.
+- Host sign-in screen (email code), host dashboard on `host_list_reports`, signed screenshot URLs
+  (60 seconds).
+- Screenshot reader: also read the **receiving account's last 4 digits**. The `recipient` check
+  depends on it and the reader doesn't do this yet.
+- Host review screen re-reads the stored screenshot in the host's browser and compares (see
+  known limit above).
+
+**Gates that still stand (from the README)**
+
+- Receiving-account disclosure (Option B) needs your sign-off in `THREAT-MODEL.md` before real
+  account numbers go in.
+- Bank/channel evidence matrix: still untested. ChipIn reference codes stay off until it lands.
+  The screenshot flow doesn't depend on them.
+- Step-up sign-in before a host can withdraw an attested amount (marked TODO in
+  `host_void_match`).
+- Reminder emails at `next_action_at` (timers are stored but nothing sends yet).
+- Malware scanning of uploads. Only real image bytes are accepted and metadata is stripped, but
+  pixel data is not re-encoded.
+- Legal review of the 30-day retention and the status-link lifetime (180 days, proposed).
