@@ -32,7 +32,8 @@ const MESSAGES: Record<string, string> = {
 	amount_unchanged: 'The corrected amount is the same as before.',
 	needs_receiving_account: 'Add at least one account where donors can send money.',
 	locked_after_review: 'The link and goal are fixed once a campaign has been reviewed.',
-	not_allowed: 'Your account cannot do that.'
+	not_allowed: 'Your account cannot do that.',
+	slug_taken: 'Could not create the campaign. Try again.'
 };
 
 const GENERIC = 'Something went wrong. Check your connection and try again.';

@@ -15,6 +15,7 @@
 	import { resolve } from '$app/paths';
 	import BrandMark from '$lib/components/BrandMark.svelte';
 	import Button from '$lib/components/Button.svelte';
+	import { liveMode } from '$lib/backend/config';
 	import type { Snippet } from 'svelte';
 
 	let {
@@ -122,6 +123,9 @@
 
 		<nav class="desktop-nav" aria-label="Primary">
 			<a href={resolve('/discover')}>Discover</a>
+			{#if liveMode}
+				<a href={resolve('/host')}>Your campaigns</a>
+			{/if}
 			{#each links as link (link.href)}
 				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- caller resolves -->
 				<a href={link.href}>{link.label}</a>
@@ -171,6 +175,9 @@
 		<nav aria-label="All pages">
 			<a href={resolve('/discover')} onclick={close}>Discover campaigns</a>
 			<a href={resolve('/start')} onclick={close}>Start a campaign</a>
+			{#if liveMode}
+				<a href={resolve('/host')} onclick={close}>Your campaigns</a>
+			{/if}
 			{#each links as link (link.href)}
 				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- caller resolves -->
 				<a href={link.href} onclick={close}>{link.label}</a>

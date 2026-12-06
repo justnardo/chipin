@@ -6,11 +6,8 @@
 	import FilterPills from '$lib/components/FilterPills.svelte';
 	import SiteFooter from '$lib/components/SiteFooter.svelte';
 	import SiteHeader from '$lib/components/SiteHeader.svelte';
-	import {
-		catalogueCards,
-		listSessionCampaigns,
-		type PrototypeCampaign
-	} from '$lib/prototype/campaigns';
+	import { listSessionCampaigns, type PrototypeCampaign } from '$lib/prototype/campaigns';
+	import { dataMode, loadListedCampaigns, type CardCampaign } from '$lib/data';
 	import { PROTOTYPE_PHOTO_DISCLOSURE } from '$lib/prototype/photos';
 	import { campaignAttestedCents, loadReports } from '$lib/prototype/reports';
 
@@ -21,31 +18,60 @@
 	 * card that only this page knew about would still be advertised in the
 	 * footer's island column.
 	 */
-	const featured = catalogueCards().map((entry) => ({
-		slug: entry.slug,
-		title: entry.title,
-		category: entry.category,
-		location: entry.location,
-		image: entry.coverImage,
-		imageAlt: entry.coverAlt,
-		// Already in currency units — `catalogueCards` is where cents are divided,
-		// shared with the home grid so the two cannot disagree.
-		received: entry.received,
-		goal: entry.goal,
-		// Only Rainbow resolves to a route; the rest are preview cards, so they
-		// deliberately get no link rather than a link to nowhere.
-		href: entry.hasPage ? resolve('/c/[slug]', { slug: entry.slug }) : undefined
-	}));
+	const live = dataMode === 'live';
 
-	const categoryNames = [...new Set(featured.map((c) => c.category))].sort();
-	const categoryOptions = [
+	type Card = {
+		slug: string;
+		title: string;
+		category: string;
+		location: string;
+		image: string;
+		imageAlt: string;
+		received: number;
+		goal: number;
+		href: string | undefined;
+	};
+
+	function toCard(entry: CardCampaign): Card {
+		return {
+			slug: entry.slug,
+			title: entry.title,
+			category: entry.category,
+			location: entry.location,
+			image: entry.coverImage,
+			imageAlt: entry.coverAlt,
+			// Already in currency units — `catalogueCards` is where cents are divided,
+			// shared with the home grid so the two cannot disagree.
+			received: entry.received,
+			goal: entry.goal,
+			// Only Rainbow resolves to a route; the rest are preview cards, so they
+			// deliberately get no link rather than a link to nowhere.
+			href: entry.hasPage ? resolve('/c/[slug]', { slug: entry.slug }) : undefined
+		};
+	}
+
+	/** Live: approved campaigns from the database. Prototype: the demo catalogue. */
+	let featured = $state<Card[]>([]);
+	let loaded = $state(false);
+	let loadError = $state(false);
+
+	$effect(() => {
+		if (!browser) return;
+		loadListedCampaigns()
+			.then((list) => (featured = list.map(toCard)))
+			.catch(() => (loadError = true))
+			.finally(() => (loaded = true));
+	});
+
+	const categoryNames = $derived([...new Set(featured.map((c) => c.category))].sort());
+	const categoryOptions = $derived([
 		{ value: 'All', label: 'All campaigns', count: featured.length },
 		...categoryNames.map((category) => ({
 			value: category,
 			label: category,
 			count: featured.filter((c) => c.category === category).length
 		}))
-	];
+	]);
 
 	let activeCategory = $state('All');
 
@@ -58,7 +84,7 @@
 	);
 
 	$effect(() => {
-		if (!browser) return;
+		if (!browser || live) return;
 		mine = listSessionCampaigns().map((campaign) => {
 			const reports = loadReports(campaign.slug);
 			const received = campaignAttestedCents(reports) / 100;
@@ -102,7 +128,15 @@
 				the disclosure is what stops a picture of a preschool being read as
 				evidence for the fundraiser printed under it.
 			-->
-			<p class="disclosure">{PROTOTYPE_PHOTO_DISCLOSURE}</p>
+			{#if live}
+				<p class="disclosure">
+					Cover photos may be illustrative. ChipIn reviews every campaign and its bank details
+					before it appears here, but a host-marked total is the host's record, not a bank
+					confirmation.
+				</p>
+			{:else}
+				<p class="disclosure">{PROTOTYPE_PHOTO_DISCLOSURE}</p>
+			{/if}
 		</div>
 	</section>
 
@@ -135,10 +169,12 @@
 	<section class="shell section" id="featured" aria-labelledby="featured-heading">
 		<div class="section-head">
 			<div>
-				<p class="eyebrow">Featured</p>
+				<p class="eyebrow">{live ? 'Open now' : 'Featured'}</p>
 				<h2 id="featured-heading">Campaigns to explore</h2>
 			</div>
-			<p>Rainbow is the full interactive demo. The rest preview the discovery layout.</p>
+			{#if !live}
+				<p>Rainbow is the full interactive demo. The rest preview the discovery layout.</p>
+			{/if}
 		</div>
 
 		<div class="filter-row">
@@ -153,7 +189,17 @@
 			</p>
 		</div>
 
-		{#if filtered.length === 0}
+		{#if !loaded}
+			<p class="showing" role="status">Loading campaigns…</p>
+		{:else if loadError}
+			<div class="empty">
+				<p>Could not load campaigns. Check your connection and reload.</p>
+			</div>
+		{:else if featured.length === 0}
+			<div class="empty">
+				<p>No campaigns are open yet. Be the first to start one.</p>
+			</div>
+		{:else if filtered.length === 0}
 			<div class="empty">
 				<p>No campaigns in this category yet.</p>
 			</div>

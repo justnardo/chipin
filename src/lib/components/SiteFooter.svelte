@@ -26,7 +26,13 @@
 		? 'Stock photography: Nassau preschool children via Wikimedia Commons; other scenes are illustrative and are not pictures of the campaigns they appear on.'
 		: PROTOTYPE_PHOTO_DISCLOSURE;
 
-	const islands = islandsPresent(PROTOTYPE_CATALOGUE);
+	// Live: every island is open for campaigns, so list them all rather than
+	// the islands the fictional catalogue happens to use.
+	const islands = liveMode
+		? (Object.keys(CAMPAIGN_ISLANDS) as (keyof typeof CAMPAIGN_ISLANDS)[]).filter(
+				(id) => id !== 'other'
+			)
+		: islandsPresent(PROTOTYPE_CATALOGUE);
 
 	/**
 	 * `StickyChipInBar` is fixed to the bottom edge below 760px and would sit

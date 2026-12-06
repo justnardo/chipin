@@ -237,6 +237,13 @@ export async function sendSignInCode(db: Db, email: string): Promise<void> {
 		options: { shouldCreateUser: true }
 	});
 	if (error) {
+		const e = error as { status?: number; code?: string };
+		if (e.status === 429 || e.code === 'over_email_send_rate_limit') {
+			throw new ChipInError(
+				'too_many_codes',
+				'Too many sign-in codes have been sent just now. Wait a little while, then try again.'
+			);
+		}
 		throw new ChipInError('sign_in_failed', 'We could not send a code to that email. Try again.');
 	}
 }
@@ -364,4 +371,274 @@ export async function screenshotUrl(db: Db, storagePath: string): Promise<string
 	const { data, error } = await db.storage.from(PROOF_BUCKET).createSignedUrl(storagePath, 60);
 	if (error || !data) return null;
 	return data.signedUrl;
+}
+
+// ---------------------------------------------------------------------------
+// Campaign creation (host) and review (admin)
+// ---------------------------------------------------------------------------
+
+export type NewCampaignInput = {
+	title: string;
+	story: string;
+	goalCents: number;
+	category: CampaignRow['category'];
+	island: CampaignRow['island'];
+	location: string;
+	hostDisplayName: string;
+	coverImage: string;
+	coverImageWide: string;
+	coverAlt: string;
+	accounts: {
+		bankId: string;
+		accountName: string;
+		accountNumber: string;
+		branch: string;
+		handle: string;
+	}[];
+};
+
+/** URL-safe slug from a title, plus a short random tail so two "Help Ms. Rolle" pages never collide. */
+export function makeSlug(title: string): string {
+	const base = title
+		.toLowerCase()
+		.normalize('NFKD')
+		.replace(/[̀-ͯ]/g, '')
+		.replace(/[^a-z0-9]+/g, '-')
+		.replace(/^-+|-+$/g, '')
+		.slice(0, 48)
+		.replace(/-+$/g, '');
+	const tail = Array.from(crypto.getRandomValues(new Uint8Array(3)), (b) =>
+		(b % 36).toString(36)
+	).join('');
+	return `${base || 'campaign'}-${tail}`;
+}
+
+/**
+ * Create a draft, attach its receiving accounts, and submit it for review.
+ * The database forces new campaigns to draft and to the caller as host, so a
+ * tampered client cannot publish directly or create one for someone else.
+ */
+/** A campaign row that was created but may not have been submitted yet. */
+export type CampaignDraft = { id: string; slug: string; title: string };
+
+function campaignFields(input: NewCampaignInput) {
+	return {
+		title: input.title,
+		story: input.story,
+		goal_cents: input.goalCents,
+		category: input.category,
+		island: input.island,
+		location: input.location,
+		host_display_name: input.hostDisplayName,
+		cover_image: input.coverImage,
+		cover_image_wide: input.coverImageWide,
+		cover_alt: input.coverAlt
+	};
+}
+
+function accountRows(campaignId: string, input: NewCampaignInput) {
+	return input.accounts.map((a, position) => ({
+		campaign_id: campaignId,
+		position,
+		bank_id: a.bankId,
+		account_name: a.accountName,
+		account_number: a.accountNumber,
+		branch: a.branch,
+		handle: a.handle
+	}));
+}
+
+const ACCOUNT_KEYS = ['bank_id', 'account_name', 'account_number', 'branch', 'handle'] as const;
+
+function sameAccounts(a: Record<string, unknown>[], b: Record<string, unknown>[]): boolean {
+	const key = (rows: Record<string, unknown>[]) =>
+		JSON.stringify(rows.map((r) => ACCOUNT_KEYS.map((k) => r[k] ?? '')));
+	return key(a) === key(b);
+}
+
+async function insertDraft(
+	db: Db,
+	userId: string,
+	input: NewCampaignInput
+): Promise<CampaignDraft> {
+	for (let attempt = 0; attempt < 3; attempt++) {
+		const { data, error } = await db
+			.from('campaigns')
+			.insert({ slug: makeSlug(input.title), host_id: userId, ...campaignFields(input) })
+			.select('id, slug')
+			.single();
+		if (!error && data) {
+			const row = data as { id: string; slug: string };
+			return { id: row.id, slug: row.slug, title: input.title };
+		}
+		// 23505: slug already taken. Try another tail; anything else is real.
+		if (error && (error as { code?: string }).code !== '23505') throw toChipInError(error);
+	}
+	throw new ChipInError('slug_taken', 'Could not create the campaign. Try again.');
+}
+
+/** Bring an unsubmitted draft up to date with what the host has now. */
+async function refreshDraft(
+	db: Db,
+	draft: CampaignDraft,
+	input: NewCampaignInput,
+	status: string
+): Promise<CampaignDraft> {
+	const fields = campaignFields(input);
+	// A reviewed campaign keeps its address; only a draft gets a new one.
+	if (status === 'draft' && input.title !== draft.title) {
+		const slug = makeSlug(input.title);
+		const { error } = await db
+			.from('campaigns')
+			.update({ ...fields, slug })
+			.eq('id', draft.id);
+		if (!error) return { id: draft.id, slug, title: input.title };
+		if ((error as { code?: string }).code !== '23505') throw toChipInError(error);
+	}
+	const { error } = await db.from('campaigns').update(fields).eq('id', draft.id);
+	if (error) throw toChipInError(error);
+	return { ...draft, title: input.title };
+}
+
+/** Make the draft's live receiving accounts match the form, touching nothing if they already do. */
+async function syncAccounts(db: Db, campaignId: string, input: NewCampaignInput): Promise<void> {
+	const wanted = accountRows(campaignId, input);
+	const { data, error } = await db
+		.from('receiving_accounts')
+		.select('id, bank_id, account_name, account_number, branch, handle')
+		.eq('campaign_id', campaignId)
+		.is('retired_at', null)
+		.order('position', { ascending: true });
+	if (error) throw toChipInError(error);
+	const current = (data ?? []) as { id: string }[];
+	if (current.length > 0 && sameAccounts(current, wanted)) return;
+	if (current.length > 0) {
+		const { error: retireError } = await db
+			.from('receiving_accounts')
+			.update({ retired_at: new Date().toISOString() })
+			.in(
+				'id',
+				current.map((r) => r.id)
+			);
+		if (retireError) throw toChipInError(retireError);
+	}
+	const { error: insertError } = await db.from('receiving_accounts').insert(wanted);
+	if (insertError) throw toChipInError(insertError);
+}
+
+/**
+ * Create a campaign, add where donors send money, and submit it for review.
+ * ChipIn reviews every campaign before it can be seen; the database refuses
+ * anything else. Pass back the draft from a failed attempt (handed to
+ * `onDraft` as soon as it exists) and a retry finishes that campaign instead
+ * of creating a second one. If the earlier submit went through but its
+ * answer was lost, the retry sees that and stops.
+ */
+export async function createCampaign(
+	db: Db,
+	userId: string,
+	input: NewCampaignInput,
+	draft: CampaignDraft | null = null,
+	onDraft: (draft: CampaignDraft) => void = () => {}
+): Promise<{ id: string; slug: string }> {
+	let current = draft;
+	if (current) {
+		const { data, error } = await db
+			.from('campaigns')
+			.select('status')
+			.eq('id', current.id)
+			.maybeSingle();
+		if (error) throw toChipInError(error);
+		const status = (data as { status?: string } | null)?.status;
+		if (!status) {
+			current = null; // gone; start again
+		} else if (status !== 'draft' && status !== 'rejected') {
+			return { id: current.id, slug: current.slug }; // already submitted
+		} else {
+			current = await refreshDraft(db, current, input, status);
+			onDraft(current);
+		}
+	}
+	if (!current) {
+		current = await insertDraft(db, userId, input);
+		onDraft(current);
+	}
+	await syncAccounts(db, current.id, input);
+	await call(db, 'host_submit_campaign', { p_campaign_id: current.id });
+	return { id: current.id, slug: current.slug };
+}
+
+export async function fetchMyCampaigns(db: Db, userId: string): Promise<LiveCampaign[]> {
+	const { data, error } = await db
+		.from('campaigns')
+		.select(CAMPAIGN_COLUMNS)
+		.eq('host_id', userId)
+		.order('created_at', { ascending: false });
+	if (error) throw toChipInError(error);
+	const campaigns = ((data ?? []) as unknown as CampaignRow[]).map((row) => mapCampaign(row));
+	const flagged = campaigns.filter((c) => c.status === 'rejected' || c.status === 'paused');
+	if (flagged.length === 0) return campaigns;
+	// The reviewer's reason is the newest ChipIn (admin) decision that put the
+	// campaign in the state it is in now.
+	const { data: events, error: eventsError } = await db
+		.from('campaign_events')
+		.select('campaign_id, to_status, reason, created_at')
+		.in(
+			'campaign_id',
+			flagged.map((c) => c.id)
+		)
+		.eq('actor_kind', 'admin')
+		.order('created_at', { ascending: false });
+	if (eventsError) return campaigns; // the list still helps without notes
+	const notes = new Map<string, string>();
+	for (const e of (events ?? []) as { campaign_id: string; to_status: string; reason: string }[]) {
+		const c = flagged.find((f) => f.id === e.campaign_id);
+		if (c && !notes.has(c.id) && e.to_status === c.status && e.reason) notes.set(c.id, e.reason);
+	}
+	return campaigns.map((c) => (notes.has(c.id) ? { ...c, reviewNote: notes.get(c.id) } : c));
+}
+
+export async function amIAdmin(db: Db): Promise<boolean> {
+	const { data, error } = await db.rpc('is_admin');
+	return !error && data === true;
+}
+
+/** Campaigns waiting on a reviewer, with the accounts the reviewer must check. */
+export async function fetchReviewQueue(db: Db): Promise<LiveCampaign[]> {
+	const { data, error } = await db
+		.from('campaigns')
+		.select(CAMPAIGN_COLUMNS)
+		.in('status', ['submitted', 'under_review', 'paused'])
+		.order('updated_at', { ascending: true });
+	if (error) throw toChipInError(error);
+	const rows = (data ?? []) as unknown as CampaignRow[];
+	if (rows.length === 0) return [];
+	const { data: accounts, error: accountsError } = await db
+		.from('receiving_accounts')
+		.select('id, campaign_id, bank_id, account_name, account_number, branch, handle, tail')
+		.in(
+			'campaign_id',
+			rows.map((r) => r.id)
+		)
+		.is('retired_at', null)
+		.order('position');
+	if (accountsError) throw toChipInError(accountsError);
+	const byCampaign = new Map<string, AccountJson[]>();
+	for (const a of (accounts ?? []) as (AccountJson & { campaign_id: string })[]) {
+		byCampaign.set(a.campaign_id, [...(byCampaign.get(a.campaign_id) ?? []), a]);
+	}
+	return rows.map((row) => mapCampaign(row, (byCampaign.get(row.id) ?? []).map(mapAccount)));
+}
+
+export async function reviewCampaign(
+	db: Db,
+	campaignId: string,
+	to: 'active' | 'rejected' | 'under_review',
+	reason: string
+): Promise<void> {
+	await call(db, 'admin_set_campaign_status', {
+		p_campaign_id: campaignId,
+		p_to: to,
+		p_reason: reason
+	});
 }

@@ -17,6 +17,7 @@
 	 * `PROTOTYPE_CATALOGUE` rather than from strings copied out of the mockup, and
 	 * the island filter is built from the islands that actually have a campaign.
 	 */
+	import { browser } from '$app/environment';
 	import { resolve } from '$app/paths';
 	import Button from '$lib/components/Button.svelte';
 	import CampaignCard from '$lib/components/CampaignCard.svelte';
@@ -31,9 +32,16 @@
 		campaignIsland,
 		catalogueCards,
 		islandsPresent,
-		type CampaignIsland,
-		type CatalogueEntry
+		type CampaignIsland
 	} from '$lib/prototype/campaigns';
+	import { dataMode, loadListedCampaigns, type CardCampaign } from '$lib/data';
+
+	/**
+	 * Live mode: the grid is real, approved campaigns from the database, and the
+	 * fictional activity feed and "is any of this real?" copy give way to the
+	 * true versions. The prototype keeps its catalogue untouched.
+	 */
+	const live = dataMode === 'live';
 	import { PROTOTYPE_PHOTO_DISCLOSURE, photoAlt, photoSize, photoSrc } from '$lib/prototype/photos';
 
 	type Filter = 'all' | CampaignIsland;
@@ -44,20 +52,29 @@
 	 * too large. The conversion happens once in `catalogueCards`, which discover
 	 * shares, so the two grids cannot drift apart again.
 	 */
-	const cards = catalogueCards();
+	let cards = $state<CardCampaign[]>(live ? [] : catalogueCards());
+	let cardsLoaded = $state(!live);
 
-	const islands = islandsPresent(cards);
+	$effect(() => {
+		if (!browser || !live) return;
+		loadListedCampaigns()
+			.then((list) => (cards = list))
+			.catch(() => (cards = []))
+			.finally(() => (cardsLoaded = true));
+	});
+
+	const islands = $derived(islandsPresent(cards));
 
 	let islandFilter = $state<Filter>('all');
 
-	const islandOptions: readonly { value: Filter; label: string; count: number }[] = [
+	const islandOptions: readonly { value: Filter; label: string; count: number }[] = $derived([
 		{ value: 'all', label: 'All islands', count: cards.length },
 		...islands.map((id) => ({
 			value: id,
 			label: CAMPAIGN_ISLANDS[id],
 			count: cards.filter((entry) => campaignIsland(entry) === id).length
 		}))
-	];
+	]);
 
 	const shown = $derived(
 		cards.filter((entry) => islandFilter === 'all' || campaignIsland(entry) === islandFilter)
@@ -68,7 +85,8 @@
 	 * point at a route that does not exist, so the link is tied to the flag
 	 * rather than assumed from the slug.
 	 */
-	function hrefFor(entry: CatalogueEntry): string | undefined {
+	function hrefFor(entry: CardCampaign): string | undefined {
+		if (live) return resolve('/c/[slug]', { slug: entry.slug });
 		return entry.hasPage ? resolve('/c/rainbow') : undefined;
 	}
 
@@ -131,8 +149,9 @@
 		{
 			id: 'cost',
 			question: 'What does it cost?',
-			answer:
-				'Nothing for personal campaigns in this prototype. ChipIn is not a payment processor, so there is no per-transaction fee taken out of a gift. What it costs to run a live version is still open, and will be published before intake opens.'
+			answer: live
+				? 'Nothing for personal campaigns. ChipIn is not a payment processor, so no fee is taken out of a gift: your money goes straight from your bank to the host.'
+				: 'Nothing for personal campaigns in this prototype. ChipIn is not a payment processor, so there is no per-transaction fee taken out of a gift. What it costs to run a live version is still open, and will be published before intake opens.'
 		},
 		{
 			id: 'islands',
@@ -140,12 +159,19 @@
 			answer:
 				'Any of them. A host on any island can start a campaign — the filter above only lists the islands that happen to have one right now, so an empty pill never sends you to a dead end.'
 		},
-		{
-			id: 'real',
-			question: 'Is any of this real?',
-			answer:
-				'No. Every campaign, host, and figure on this site is fictional prototype content, and the photographs are illustrative rather than pictures of these campaigns. Nothing here is a live fundraiser, and no money can be sent to any of it.'
-		}
+		live
+			? {
+					id: 'real',
+					question: 'How do I know a campaign is genuine?',
+					answer:
+						'ChipIn reviews every campaign and the accounts donors send to before it appears here, and pauses a campaign if its bank details change. That lowers the risk; it does not remove it. Give to people and causes you can check, and never send money to an account that someone gives you outside the campaign page.'
+				}
+			: {
+					id: 'real',
+					question: 'Is any of this real?',
+					answer:
+						'No. Every campaign, host, and figure on this site is fictional prototype content, and the photographs are illustrative rather than pictures of these campaigns. Nothing here is a live fundraiser, and no money can be sent to any of it.'
+				}
 	];
 
 	/**
@@ -210,7 +236,9 @@
 					<Button href={resolve('/discover')}>Browse campaigns</Button>
 					<Button variant="secondary" href={resolve('/start')}>Start a campaign</Button>
 				</div>
-				<p class="disclosure hero-disclosure">{PROTOTYPE_PHOTO_DISCLOSURE}</p>
+				<p class="disclosure hero-disclosure">
+					{live ? 'Illustrative photography.' : PROTOTYPE_PHOTO_DISCLOSURE}
+				</p>
 			</div>
 		</div>
 	</section>
@@ -229,10 +257,17 @@
 				<p class="eyebrow">See what neighbours are building</p>
 				<h2 id="campaigns-heading">A reason to chip in is never far away.</h2>
 			</div>
-			<p>
-				Six prototype campaigns from across The Bahamas. Filter by island to see what is happening
-				where you are, and what each host has marked received so far.
-			</p>
+			{#if live}
+				<p>
+					Open campaigns from across The Bahamas. Filter by island to see what is happening where
+					you are, and what each host has marked received so far.
+				</p>
+			{:else}
+				<p>
+					Six prototype campaigns from across The Bahamas. Filter by island to see what is happening
+					where you are, and what each host has marked received so far.
+				</p>
+			{/if}
 		</div>
 
 		<FilterPills
@@ -257,13 +292,21 @@
 			{/each}
 		</div>
 
-		{#if shown.length === 0}
-			<p class="empty">No prototype campaign is filed under that island yet.</p>
+		{#if !cardsLoaded}
+			<p class="empty" role="status">Loading campaigns…</p>
+		{:else if live && cards.length === 0}
+			<p class="empty">No campaigns are open yet. Be the first to start one.</p>
+		{:else if shown.length === 0}
+			<p class="empty">No campaign is filed under that island yet.</p>
 		{/if}
 
 		<p class="disclosure campaigns-note">
-			Prototype campaigns. Hosts, goals, and totals are fictional examples, and a host-marked total
-			is not a bank confirmation.
+			{#if live}
+				A host-marked total is the host's own record of what arrived, not a bank confirmation.
+			{:else}
+				Prototype campaigns. Hosts, goals, and totals are fictional examples, and a host-marked
+				total is not a bank confirmation.
+			{/if}
 		</p>
 	</section>
 
@@ -376,40 +419,42 @@
 		</div>
 	</section>
 
-	<section class="band section-tight" id="happening" aria-labelledby="happening-heading">
-		<div class="shell">
-			<div class="section-head">
-				<div>
-					<p class="eyebrow">Prototype activity</p>
-					<h2 id="happening-heading">What is happening across the islands.</h2>
+	{#if !live}
+		<section class="band section-tight" id="happening" aria-labelledby="happening-heading">
+			<div class="shell">
+				<div class="section-head">
+					<div>
+						<p class="eyebrow">Prototype activity</p>
+						<h2 id="happening-heading">What is happening across the islands.</h2>
+					</div>
+					<p class="disclosure happening-note">
+						Fictional examples of the activity stream. These are not real contributions, and nothing
+						here is verified or matched.
+					</p>
 				</div>
-				<p class="disclosure happening-note">
-					Fictional examples of the activity stream. These are not real contributions, and nothing
-					here is verified or matched.
-				</p>
-			</div>
 
-			<ul class="live-list">
-				{#each activity as row (row.entry.slug)}
-					<li class="live-row">
-						<img
-							src={row.entry.coverImage}
-							alt=""
-							width="935"
-							height="935"
-							loading="lazy"
-							aria-hidden="true"
-						/>
-						<div>
-							<h3>{row.entry.title}</h3>
-							<p>{CAMPAIGN_ISLANDS[campaignIsland(row.entry)]} · {row.act}</p>
-						</div>
-						<span class="money live-amt">{row.amount}</span>
-					</li>
-				{/each}
-			</ul>
-		</div>
-	</section>
+				<ul class="live-list">
+					{#each activity as row (row.entry.slug)}
+						<li class="live-row">
+							<img
+								src={row.entry.coverImage}
+								alt=""
+								width="935"
+								height="935"
+								loading="lazy"
+								aria-hidden="true"
+							/>
+							<div>
+								<h3>{row.entry.title}</h3>
+								<p>{CAMPAIGN_ISLANDS[campaignIsland(row.entry)]} · {row.act}</p>
+							</div>
+							<span class="money live-amt">{row.amount}</span>
+						</li>
+					{/each}
+				</ul>
+			</div>
+		</section>
+	{/if}
 
 	<section class="band-dark start-cta" aria-label="Start a campaign">
 		<div class="shell start-cta-inner">
