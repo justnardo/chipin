@@ -8,37 +8,43 @@
 	import StickyChipInBar from '$lib/components/StickyChipInBar.svelte';
 	import SupportWall from '$lib/components/SupportWall.svelte';
 	import UpdateFeed from '$lib/components/UpdateFeed.svelte';
-	import {
-		coverBand,
-		formatGoal,
-		getCampaign,
-		type PrototypeCampaign
-	} from '$lib/prototype/campaigns';
+	import { COVER_PRESETS, coverBand, formatGoal } from '$lib/prototype/campaigns';
 	import { PHOTO_BAND, PROTOTYPE_PHOTO_DISCLOSURE } from '$lib/prototype/photos';
-	import { campaignAttestedCents, loadReports } from '$lib/prototype/reports';
+	import { dataMode, loadCampaign, type CampaignView } from '$lib/data';
+
+	const live = dataMode === 'live';
+
+	/** Stock photography needs its disclosure; a host's own photo does not. */
+	const stockCover = $derived(!live || COVER_PRESETS.some((p) => p.image === campaign?.coverImage));
 	import Button from '$lib/components/Button.svelte';
 	import SiteFooter from '$lib/components/SiteFooter.svelte';
 
-	let campaign = $state<PrototypeCampaign | null>(null);
+	let campaign = $state<CampaignView | null>(null);
 	let loaded = $state(false);
 	let shareNote = $state('');
 	let receivedCents = $state(0);
-	let supporters = $state(0);
+	/** Null when the backend keeps the report count private (live mode). */
+	let supporters = $state<number | null>(0);
 
 	const slug = $derived(page.params.slug ?? '');
 
 	$effect(() => {
 		if (!browser) return;
-		// Resolve into a local first: reading `campaign` back here would make this effect
-		// depend on state it writes, and it would re-run until Svelte bails out.
-		const found = getCampaign(slug);
-		campaign = found;
-		if (found) {
-			const reports = loadReports(found.slug);
-			receivedCents = campaignAttestedCents(reports);
-			supporters = reports.length;
-		}
-		loaded = true;
+		const wanted = slug;
+		loaded = false;
+		loadCampaign(wanted)
+			.then((found) => {
+				if (wanted !== slug) return;
+				campaign = found;
+				receivedCents = found?.attestedCents ?? 0;
+				supporters = found?.reportCount ?? null;
+			})
+			.catch(() => {
+				campaign = null;
+			})
+			.finally(() => {
+				loaded = true;
+			});
 	});
 
 	async function shareCampaign() {
@@ -78,12 +84,19 @@
 	/>
 </svelte:head>
 
-<div class="prototype-banner">
-	<strong>Your campaign page</strong>
-	<span
-		>Saved in this browser on this device. Links work in any tab here, but not on another phone.</span
-	>
-</div>
+{#if !live}
+	<div class="prototype-banner">
+		<strong>Your campaign page</strong>
+		<span
+			>Saved in this browser on this device. Links work in any tab here, but not on another phone.</span
+		>
+	</div>
+{:else if campaign && campaign.status !== 'active' && campaign.status !== 'goal_met'}
+	<div class="prototype-banner">
+		<strong>Not taking contributions</strong>
+		<span>Do not send money to this campaign until this notice is gone.</span>
+	</div>
+{/if}
 
 <SiteHeader />
 
@@ -93,8 +106,13 @@
 	{:else if !campaign}
 		<section class="missing">
 			<h1>Campaign not found</h1>
-			<p>This prototype page may be from another device or browser.</p>
-			<Button href={resolve('/start')}>Start a campaign</Button>
+			{#if live}
+				<p>Check the link you were sent.</p>
+				<Button href={resolve('/discover')}>Browse campaigns</Button>
+			{:else}
+				<p>This prototype page may be from another device or browser.</p>
+				<Button href={resolve('/start')}>Start a campaign</Button>
+			{/if}
 		</section>
 	{:else}
 		<figure class="cover">
@@ -104,7 +122,11 @@
 				width={PHOTO_BAND.width}
 				height={PHOTO_BAND.height}
 			/>
-			<figcaption>{PROTOTYPE_PHOTO_DISCLOSURE}</figcaption>
+			{#if !live}
+				<figcaption>{PROTOTYPE_PHOTO_DISCLOSURE}</figcaption>
+			{:else if stockCover}
+				<figcaption>Illustrative photo. It is not a picture of this campaign.</figcaption>
+			{/if}
 		</figure>
 
 		<section class="hero">
@@ -134,10 +156,12 @@
 				<p class="amount">{formatGoal(receivedCents)}</p>
 				<ProgressCoinBar received={receivedCents / 100} goal={campaign.goalCents / 100} />
 				<div class="stat-row">
-					<div>
-						<strong>{supporters}</strong>
-						<span>chipped in</span>
-					</div>
+					{#if supporters !== null}
+						<div>
+							<strong>{supporters}</strong>
+							<span>chipped in</span>
+						</div>
+					{/if}
 					<div>
 						<strong>{formatGoal(campaign.goalCents)}</strong>
 						<span>goal</span>

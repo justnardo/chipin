@@ -11,18 +11,25 @@
 	import StatusChip from '$lib/components/StatusChip.svelte';
 	import BankMark from '$lib/components/BankMark.svelte';
 	import { getBank, resolveRail, settlementWindow } from '$lib/prototype/banks';
-	import {
-		accountTail,
-		getCampaign,
-		usableAccounts,
-		type PrototypeCampaign
-	} from '$lib/prototype/campaigns';
+	import { accountTail, type ReceivingAccount } from '$lib/prototype/campaigns';
 	import { screenshotContributed, type ExtractedReceipt } from '$lib/prototype/receipt';
-	import { addReport, dollarsToCents, formatBsd, type ReportSource } from '$lib/prototype/reports';
+	import { dollarsToCents, formatBsd, type ReportSource } from '$lib/prototype/reports';
+	import {
+		dataMode,
+		loadContribution,
+		newStatusToken,
+		submitDonorReport,
+		type CampaignView
+	} from '$lib/data';
+
+	const live = dataMode === 'live';
 
 	type Step = 'pledge' | 'transfer' | 'report' | 'done';
 
-	let campaign = $state<PrototypeCampaign | null>(null);
+	let campaign = $state<CampaignView | null>(null);
+	let accounts = $state<ReceivingAccount[]>([]);
+	let loaded = $state(false);
+	let loadError = $state('');
 	let step = $state<Step>('pledge');
 	const suggestedAmounts = [25, 50, 100, 200];
 
@@ -36,6 +43,20 @@
 	let submittedId = $state('');
 	let statusHref = $state('');
 	let selectedSuggestion = $state<number | 'custom'>(50);
+	let donorName = $state('');
+	/** Raw scanner output, kept so the host's checks compare against the unedited reading. */
+	let receipt = $state<ExtractedReceipt | null>(null);
+	/** The screenshot itself. Sent to the host only in live mode. */
+	let screenshot = $state<File | null>(null);
+	let screenshotError = $state('');
+	let submitting = $state(false);
+	/**
+	 * Made once per visit. A retried "Submit" sends the same pair, so if the first
+	 * attempt saved but its answer was lost, the donor gets the same report and the
+	 * same status link back instead of a refusal and no link.
+	 */
+	const submitKey = crypto.randomUUID();
+	const statusToken = newStatusToken();
 	let senderBankId = $state('');
 	let reportSource = $state<ReportSource>('manual');
 	/** Values the screenshot supplied, so we can tell what the donor then changed. */
@@ -44,7 +65,6 @@
 	/** Which of the host's accounts the donor is sending to. */
 	let accountIndex = $state(0);
 
-	const accounts = $derived(campaign ? usableAccounts(campaign) : []);
 	const selectedAccount = $derived(accounts[accountIndex] ?? accounts[0] ?? null);
 
 	const senderBank = $derived(senderBankId ? getBank(senderBankId) : null);
@@ -86,7 +106,8 @@
 			.map(([key]) => key)
 	);
 
-	function applyExtraction(receipt: ExtractedReceipt) {
+	function applyExtraction(read: ExtractedReceipt) {
+		const receipt = read;
 		const next: Record<string, string> = {};
 
 		if (receipt.amountCents) {
@@ -111,6 +132,7 @@
 
 		prefilled = next;
 		if (contributed) reportSource = 'screenshot';
+		setReceipt(read);
 	}
 
 	const slug = $derived(page.params.slug ?? '');
@@ -118,10 +140,27 @@
 		campaign ? resolve('/c/[slug]', { slug: campaign.slug }) : resolve('/')
 	);
 
+	function setReceipt(read: ExtractedReceipt) {
+		receipt = read;
+	}
+
 	$effect(() => {
 		if (!browser) return;
-		void slug;
-		campaign = getCampaign(slug);
+		const wanted = slug;
+		loaded = false;
+		loadError = '';
+		loadContribution(wanted)
+			.then((result) => {
+				if (wanted !== slug) return;
+				campaign = result?.campaign ?? null;
+				accounts = result?.accounts ?? [];
+			})
+			.catch(() => {
+				loadError = 'Could not load this campaign. Check your connection and reload.';
+			})
+			.finally(() => {
+				loaded = true;
+			});
 	});
 
 	function pickAmount(amount: number) {
@@ -152,9 +191,9 @@
 		step = 'report';
 	}
 
-	function submitReport(event: Event) {
+	async function submitReport(event: Event) {
 		event.preventDefault();
-		if (!campaign) return;
+		if (!campaign || submitting) return;
 		const cents = dollarsToCents(reportInput);
 		if (cents === null) {
 			error = 'Enter the amount you sent.';
@@ -165,25 +204,40 @@
 			return;
 		}
 		error = '';
-		const report = addReport({
-			campaignSlug: campaign.slug,
-			pledgeCents,
-			reportedCents: cents,
-			transferDate,
-			bankReference: bankReference.trim(),
-			contact: contact.trim(),
-			senderBankId,
-			recipientBankId: selectedAccount?.bankId ?? '',
-			recipientTail: selectedAccount ? accountTail(selectedAccount) : '',
-			source: reportSource,
-			editedFields
-		});
-		submittedId = report.id;
-		statusHref = resolve('/c/[slug]/status/[token]', {
-			slug: campaign.slug,
-			token: report.statusToken
-		});
-		step = 'done';
+		submitting = true;
+		try {
+			const result = await submitDonorReport({
+				campaign,
+				account: selectedAccount,
+				pledgeCents,
+				reportedCents: cents,
+				transferDate,
+				senderBankId,
+				bankReference: bankReference.trim(),
+				contact: contact.trim(),
+				donorName: donorName.trim(),
+				source: reportSource,
+				receipt: reportSource === 'screenshot' ? receipt : null,
+				editedFields,
+				submitKey,
+				statusToken,
+				screenshot: live ? screenshot : null
+			});
+			screenshotError = result.screenshotError ?? '';
+			submittedId = result.statusToken.slice(0, 8);
+			statusHref = resolve('/c/[slug]/status/[token]', {
+				slug: campaign.slug,
+				token: result.statusToken
+			});
+			step = 'done';
+		} catch (err) {
+			error =
+				err instanceof Error && err.name === 'ChipInError'
+					? err.message
+					: 'Your report did not send. Check your connection and try again.';
+		} finally {
+			submitting = false;
+		}
 	}
 </script>
 
@@ -191,23 +245,47 @@
 	<title>Chip in | {campaign?.title ?? 'Campaign'}</title>
 	<meta
 		name="description"
-		content="Prototype ChipIn contribution flow using fictional data. No money moves through ChipIn."
+		content="Report a transfer you sent to a ChipIn campaign. No money moves through ChipIn."
 	/>
+	<meta name="robots" content="noindex" />
 </svelte:head>
 
-<div class="prototype-banner">
-	<strong>Product prototype</strong>
-	<span>Fictional flow only. No money can be sent through ChipIn.</span>
-</div>
+{#if !live}
+	<div class="prototype-banner">
+		<strong>Product prototype</strong>
+		<span>Fictional flow only. No money can be sent through ChipIn.</span>
+	</div>
+{/if}
 
 <SiteHeader links={[{ label: 'Back to campaign', href: campaignHref }]} showStartAction={false} />
 
 <main class="shell">
-	{#if !campaign}
+	{#if !loaded}
+		<p class="lede" role="status">Loading campaign…</p>
+	{:else if loadError}
+		<section class="card">
+			<h2>Could not load this campaign</h2>
+			<p>{loadError}</p>
+		</section>
+	{:else if !campaign}
 		<section class="card">
 			<h2>Campaign not found</h2>
-			<p>Start a campaign in this browser, then chip in from that page.</p>
-			<a class="primary" href={resolve('/start')}>Start a campaign</a>
+			{#if live}
+				<p>Check the link you were sent, or browse live campaigns.</p>
+				<a class="primary" href={resolve('/discover')}>Browse campaigns</a>
+			{:else}
+				<p>Start a campaign in this browser, then chip in from that page.</p>
+				<a class="primary" href={resolve('/start')}>Start a campaign</a>
+			{/if}
+		</section>
+	{:else if live && campaign.status !== 'active'}
+		<section class="card">
+			<h2>{campaign.title}</h2>
+			<p>
+				This campaign is not taking contributions right now. Do not send money to any account you
+				were given for it until the page says it is open again.
+			</p>
+			<a class="ghost" href={campaignHref}>Back to campaign</a>
 		</section>
 	{:else}
 		<p class="eyebrow">Chip in</p>
@@ -381,7 +459,7 @@
 			</section>
 		{:else if step === 'report'}
 			<section class="stack">
-				<ReceiptScanner onextract={applyExtraction} />
+				<ReceiptScanner onextract={applyExtraction} onfile={(file) => (screenshot = file)} {live} />
 
 				<form class="card" onsubmit={submitReport}>
 					<h2>Report what you sent</h2>
@@ -405,6 +483,12 @@
 						<input type="text" bind:value={bankReference} placeholder="If your bank showed one" />
 					</Field>
 					<Field
+						label="Your name (optional)"
+						hint="Only the host sees this. Leave it blank to stay anonymous."
+					>
+						<input type="text" bind:value={donorName} maxlength="80" autocomplete="name" />
+					</Field>
+					<Field
 						label="Contact for follow-up (optional)"
 						hint="Only the host sees this, and only if they need to ask you something."
 					>
@@ -413,7 +497,9 @@
 					{#if error}
 						<p class="error" role="alert">{error}</p>
 					{/if}
-					<button type="submit" class="primary">Submit report</button>
+					<button type="submit" class="primary" disabled={submitting}>
+						{submitting ? 'Sending…' : 'Submit report'}
+					</button>
 				</form>
 			</section>
 		{:else}
@@ -425,6 +511,12 @@
 						dollarsToCents(reportInput) ?? pledgeCents
 					)}. Public progress only moves when the host marks what arrived.
 				</p>
+				{#if screenshotError}
+					<p class="error" role="alert">
+						{screenshotError} Your report still went through. You can add the screenshot from your status
+						link.
+					</p>
+				{/if}
 				{#if window_ && senderBank}
 					<p class="status-note">
 						<strong>{window_.label}.</strong>
@@ -432,18 +524,28 @@
 						that time before following up.
 					</p>
 				{/if}
-				<p class="status-note">
-					Keep your private status link. In a live product this would be emailed or texted; here it
-					stays in this browser on this device.
-				</p>
+				{#if live}
+					<p class="status-note">
+						<strong>Save your private status link now.</strong> It is the only way to see what the host
+						found or answer their questions, and ChipIn cannot show it to you again. Bookmark it or send
+						it to yourself on WhatsApp.
+					</p>
+				{:else}
+					<p class="status-note">
+						Keep your private status link. In a live product this would be emailed or texted; here
+						it stays in this browser on this device.
+					</p>
+				{/if}
 				<div class="done-actions">
 					{#if statusHref}
 						<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- statusHref comes from resolve() -->
 						<a class="primary" href={statusHref}>Open your status link</a>
 					{/if}
-					<a class="ghost" href={resolve('/c/[slug]/host', { slug: campaign.slug })}>
-						Open host view (prototype)
-					</a>
+					{#if !live}
+						<a class="ghost" href={resolve('/c/[slug]/host', { slug: campaign.slug })}>
+							Open host view (prototype)
+						</a>
+					{/if}
 					<a class="ghost" href={campaignHref}>Back to campaign</a>
 				</div>
 			</section>
