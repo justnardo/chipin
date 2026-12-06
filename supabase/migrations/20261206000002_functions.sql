@@ -65,6 +65,21 @@ language sql stable as $$
 	select (now() at time zone 'America/Nassau')::date;
 $$;
 
+-- A real calendar date from untrusted text, or null. The pattern alone lets
+-- '2026-99-99' through, and casting that later raises, which would break the
+-- host's whole report list for one bad submission.
+create function private.safe_date(p_text text) returns date
+language plpgsql immutable as $$
+begin
+	if p_text is null or p_text !~ '^\d{4}-\d{2}-\d{2}$' then
+		return null;
+	end if;
+	return p_text::date;
+exception when others then
+	return null;
+end;
+$$;
+
 create function private.hash_token(p_token text) returns bytea
 language sql immutable set search_path = '' as $$
 	select extensions.digest(p_token, 'sha256');
@@ -295,8 +310,8 @@ begin
 
 	-- 4. Date makes sense
 	start_day := coalesce(c.published_at, c.created_at) at time zone 'America/Nassau';
-	if jsonb_typeof(x -> 'transfer_date') = 'string' and (x ->> 'transfer_date') ~ '^\d{4}-\d{2}-\d{2}$' then
-		x_date := (x ->> 'transfer_date')::date;
+	if jsonb_typeof(x -> 'transfer_date') = 'string' then
+		x_date := private.safe_date(x ->> 'transfer_date');
 	end if;
 	if r.transfer_date < start_day then
 		checks := checks || private.chk('date', 'warn', 'Date',
@@ -556,8 +571,9 @@ begin
 			'amount_cents', case when jsonb_typeof(p_extracted -> 'amount_cents') = 'number'
 				and (p_extracted ->> 'amount_cents')::numeric between 1 and 100000000
 				then to_jsonb((p_extracted ->> 'amount_cents')::numeric::bigint) end,
-			'transfer_date', case when (p_extracted ->> 'transfer_date') ~ '^\d{4}-\d{2}-\d{2}$'
-				then p_extracted -> 'transfer_date' end,
+			'transfer_date', case when jsonb_typeof(p_extracted -> 'transfer_date') = 'string'
+				and private.safe_date(p_extracted ->> 'transfer_date') is not null
+				then to_jsonb(private.safe_date(p_extracted ->> 'transfer_date')::text) end,
 			'reference', case when jsonb_typeof(p_extracted -> 'reference') = 'string'
 				then to_jsonb(left(p_extracted ->> 'reference', 80)) end,
 			'bank_id', case when jsonb_typeof(p_extracted -> 'bank_id') = 'string'
@@ -1188,6 +1204,8 @@ language sql stable security definer set search_path = '' as $$
 $$;
 
 -- Used by the storage select policy: may the caller view this screenshot?
+-- Only once finalize-proof has checked the bytes and stripped location/device
+-- metadata. Before that the stored object is the donor's original file.
 create function public.can_view_proof(p_path text) returns boolean
 language sql stable security definer set search_path = '' as $$
 	select exists (
@@ -1195,6 +1213,9 @@ language sql stable security definer set search_path = '' as $$
 		join public.transfer_reports r on r.id = p.report_id
 		join public.campaigns c on c.id = r.campaign_id
 		where p.storage_path = p_path
+			and p.uploaded_at is not null
+			and p.sha256 is not null
+			and p.rejected_reason is null
 			and p.purged_at is null
 			and (c.host_id = auth.uid() or public.is_admin())
 	);

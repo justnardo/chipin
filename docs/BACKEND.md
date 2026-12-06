@@ -69,7 +69,7 @@ transfer.
 | `functions/finalize-proof`            | Edge Function: validates, hashes and strips metadata from each uploaded screenshot                      |
 | `functions/purge-proofs`              | Edge Function: daily deletion of screenshots past 30 days                                               |
 | `functions/_shared/strip_metadata.ts` | Pure byte-level metadata stripping for JPEG / PNG / WebP (unit tested with real EXIF/GPS images)        |
-| `tests/flow_test.sql`, `tests/run.sh` | 68-check end-to-end test, including attacks between hosts and from anonymous users                      |
+| `tests/flow_test.sql`, `tests/run.sh` | 72-check end-to-end test (incl. a concurrency test), attacks between hosts and anonymous users          |
 
 ### Tables
 

@@ -181,6 +181,11 @@ select t.throws($$insert into storage.objects (bucket_id, name) values ('transfe
 select t.ok((select count(*) from storage.objects) = 0, 'public cannot list uploaded screenshots');
 
 reset role;
+set role authenticated;
+select t.login('11111111-1111-1111-1111-111111111111');
+select t.ok((select count(*) from storage.objects where name = t.get('path')) = 0,
+	'host cannot read the original file before metadata is stripped');
+reset role;
 set role service_role;
 select public.finalize_proof(t.get('path'), 'image/png', 182000, repeat('ab', 32));
 reset role;
@@ -277,6 +282,22 @@ select t.ok(t.check_result(public.host_get_report((t.get('submission2')::jsonb -
 	'same bank reference on a second report -> warn');
 select t.ok(t.check_result(public.host_get_report((t.get('submission2')::jsonb ->> 'report_id')::uuid), 'screenshot') = 'unknown',
 	'typed-in report shows no screenshot');
+
+-- ---------------------------------------------------------------------------
+-- A malformed date from the screenshot reader cannot break the host's list
+-- ---------------------------------------------------------------------------
+reset role;
+set role anon;
+select t.put('submission3', public.submit_report('rainbow-centre', 700, 700,
+	(now() at time zone 'America/Nassau')::date, 'rbc', t.get('account')::uuid, 'submit-key-0005',
+	p_source => 'screenshot', p_extracted => '{"transfer_date": "2026-99-99", "amount_cents": 700}')::text);
+reset role;
+set role authenticated;
+select t.login('11111111-1111-1111-1111-111111111111');
+select t.ok(jsonb_array_length(public.host_list_reports(t.get('campaign')::uuid)) = 3,
+	'host list still loads after a report with an impossible screenshot date');
+select t.ok(not (public.host_get_report((t.get('submission3')::jsonb ->> 'report_id')::uuid) -> 'extracted') ? 'transfer_date',
+	'impossible screenshot date is dropped at submission');
 
 -- ---------------------------------------------------------------------------
 -- Changing where money goes pauses the campaign

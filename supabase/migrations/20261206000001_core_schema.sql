@@ -415,24 +415,33 @@ create trigger receiving_accounts_guard
 -- ---------------------------------------------------------------------------
 
 -- Keep campaigns.attested_cents equal to the sum of active matches.
-create function public.refresh_attested_total() returns trigger
+--
+-- Applied as a delta, never recomputed with sum(): two hosts' commands on
+-- different reports of the same campaign can run at once, and a sum taken in
+-- one transaction cannot see the other's uncommitted row, so a recompute can
+-- overwrite the total with a short figure. `attested_cents = attested_cents + x`
+-- re-reads the row after waiting for its lock, so concurrent deltas all land.
+-- Matches only ever insert as active or flip active -> voided (guarded above),
+-- so these two cases are the whole story.
+create function public.apply_attested_delta() returns trigger
 language plpgsql security definer set search_path = public as $$
-declare
-	cid uuid := coalesce(new.campaign_id, old.campaign_id);
 begin
-	update public.campaigns c
-	set attested_cents = coalesce((
-			select sum(m.amount_cents) from public.transfer_matches m
-			where m.campaign_id = cid and m.status = 'active'), 0),
-		updated_at = now()
-	where c.id = cid;
+	if tg_op = 'INSERT' and new.status = 'active' then
+		update public.campaigns
+		set attested_cents = attested_cents + new.amount_cents
+		where id = new.campaign_id;
+	elsif tg_op = 'UPDATE' and old.status = 'active' and new.status = 'voided' then
+		update public.campaigns
+		set attested_cents = attested_cents - old.amount_cents
+		where id = old.campaign_id;
+	end if;
 	return null;
 end;
 $$;
 
 create trigger transfer_matches_total
 	after insert or update on public.transfer_matches
-	for each row execute function public.refresh_attested_total();
+	for each row execute function public.apply_attested_delta();
 
 create function public.touch_updated_at() returns trigger
 language plpgsql as $$
