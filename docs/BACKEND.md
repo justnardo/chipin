@@ -119,16 +119,29 @@ callable" warnings are the app's API functions, each of which checks its caller.
    npx supabase link --project-ref <project-ref>
    npx supabase db push
    ```
-3. **Deploy the functions and set their secrets:**
+3. **Deploy the functions** (both handle their own authorisation, so JWT checks are off):
    ```sh
-   npx supabase functions deploy finalize-proof
+   npx supabase functions deploy finalize-proof --no-verify-jwt
    npx supabase functions deploy purge-proofs --no-verify-jwt
-   npx supabase secrets set ALLOWED_ORIGINS=https://chipin242.com,http://localhost:5173
-   npx supabase secrets set CRON_SECRET=<a random 48-character string>
    ```
-4. **Schedule the purge.** Dashboard → Integrations → Cron → new job, daily at 03:17 Nassau time,
-   HTTP POST to `https://<project-ref>.supabase.co/functions/v1/purge-proofs` with header
-   `Authorization: Bearer <CRON_SECRET>`.
+   `finalize-proof` accepts browser calls from chipin242.com, localhost and this project's
+   Vercel previews by default. Set `ALLOWED_ORIGINS` (comma-separated) only to change that.
+4. **Daily screenshot cleanup.** Run once in the SQL editor. The secret is generated inside the
+   database and never displayed or copied anywhere:
+   ```sql
+   create extension if not exists pg_cron;
+   create extension if not exists pg_net;
+   select vault.create_secret(encode(extensions.gen_random_bytes(32), 'hex'), 'chipin_cron_secret');
+   select cron.schedule('chipin-purge-proofs', '17 8 * * *', $job$
+     select net.http_post(
+       url := 'https://<project-ref>.supabase.co/functions/v1/purge-proofs',
+       headers := jsonb_build_object('Content-Type', 'application/json', 'Authorization',
+         'Bearer ' || (select decrypted_secret from vault.decrypted_secrets
+                       where name = 'chipin_cron_secret')),
+       body := '{}'::jsonb);
+   $job$);
+   ```
+   (08:17 UTC is 03:17 in Nassau.)
 5. **Email codes.** Auth → Providers → Email: enabled, "Confirm email" on. Auth → Email Templates
    → Magic Link: put `{{ .Token }}` in the body so hosts get a 6-digit code rather than a link.
    Set up custom SMTP (e.g. Resend) before the pilot, because Supabase's built-in sender is heavily

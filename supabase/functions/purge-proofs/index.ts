@@ -6,8 +6,10 @@
  * Upload slots never used, and rejected uploads, are cleaned up too. The report
  * keeps an emptied proof row so the host can still see a screenshot existed.
  *
- * Run daily from Supabase Cron (see docs/BACKEND.md). Requires the CRON_SECRET
- * bearer token; it is not callable by app users.
+ * Run daily by a pg_cron job (see docs/BACKEND.md). The caller must present the
+ * secret stored in Supabase Vault as `chipin_cron_secret`; the check happens in
+ * the database (public.cron_secret_ok), so the secret is never an environment
+ * variable someone has to copy around. Not callable by app users.
  */
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
@@ -16,25 +18,20 @@ const BUCKET = 'transfer-proofs';
 const BATCH = 200;
 const MAX_BATCHES = 20;
 
-function sameSecret(a: string, b: string): boolean {
-	if (a.length !== b.length) return false;
-	let diff = 0;
-	for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-	return diff === 0;
-}
-
 Deno.serve(async (req) => {
-	const secret = Deno.env.get('CRON_SECRET') ?? '';
 	const given = (req.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '');
-	if (secret.length < 32 || !sameSecret(given, secret)) {
-		return new Response('forbidden', { status: 403 });
-	}
+	if (given.length < 32) return new Response('forbidden', { status: 403 });
 
 	const admin = createClient(
 		Deno.env.get('SUPABASE_URL')!,
 		Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
 		{ auth: { persistSession: false } }
 	);
+
+	const { data: allowed, error: authError } = await admin.rpc('cron_secret_ok', {
+		p_given: given
+	});
+	if (authError || allowed !== true) return new Response('forbidden', { status: 403 });
 
 	let purged = 0;
 	for (let batch = 0; batch < MAX_BATCHES; batch++) {

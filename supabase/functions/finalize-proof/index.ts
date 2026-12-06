@@ -22,15 +22,28 @@ const MAX_BYTES = 8 * 1024 * 1024;
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const PATH_RE = new RegExp(`^${UUID}/${UUID}/${UUID}$`);
 
-const allowedOrigins = (Deno.env.get('ALLOWED_ORIGINS') ?? 'https://chipin242.com')
+/**
+ * Sites allowed to call this from a browser. ALLOWED_ORIGINS (comma-separated)
+ * replaces the list if set. Vercel preview deployments of this project are
+ * allowed by pattern so a PR preview can be tested against the real backend.
+ */
+const allowedOrigins = (
+	Deno.env.get('ALLOWED_ORIGINS') ??
+	'https://chipin242.com,https://www.chipin242.com,http://localhost:5173,http://localhost:4173'
+)
 	.split(',')
 	.map((o) => o.trim())
 	.filter(Boolean);
+const PREVIEW_ORIGIN = /^https:\/\/chipin-[a-z0-9-]+-nardog03hotmailcoms-projects\.vercel\.app$/;
+
+function originAllowed(origin: string): boolean {
+	return allowedOrigins.includes(origin) || PREVIEW_ORIGIN.test(origin);
+}
 
 function cors(req: Request): Record<string, string> {
 	const origin = req.headers.get('origin') ?? '';
 	return {
-		'Access-Control-Allow-Origin': allowedOrigins.includes(origin) ? origin : allowedOrigins[0],
+		'Access-Control-Allow-Origin': originAllowed(origin) ? origin : allowedOrigins[0],
 		'Access-Control-Allow-Methods': 'POST, OPTIONS',
 		'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info',
 		Vary: 'Origin'
