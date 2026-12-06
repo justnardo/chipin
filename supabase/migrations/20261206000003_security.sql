@@ -46,7 +46,7 @@ grant execute on function public.can_view_proof(text) to authenticated;
 grant execute on function public.reveal_receiving_accounts(text) to anon, authenticated;
 grant execute on function public.submit_report(
 	text, bigint, bigint, date, text, uuid, text, text, text, text, text,
-	public.report_source, jsonb, text[], boolean) to anon, authenticated;
+	public.report_source, jsonb, text[], boolean, text) to anon, authenticated;
 grant execute on function public.donor_open_screenshot_slot(text) to anon, authenticated;
 grant execute on function public.get_report_status(text) to anon, authenticated;
 grant execute on function public.donor_reply_clarification(text, text, text) to anon, authenticated;
