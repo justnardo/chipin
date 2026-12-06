@@ -237,6 +237,13 @@ export async function sendSignInCode(db: Db, email: string): Promise<void> {
 		options: { shouldCreateUser: true }
 	});
 	if (error) {
+		const e = error as { status?: number; code?: string };
+		if (e.status === 429 || e.code === 'over_email_send_rate_limit') {
+			throw new ChipInError(
+				'too_many_codes',
+				'Too many sign-in codes have been sent just now. Wait a little while, then try again.'
+			);
+		}
 		throw new ChipInError('sign_in_failed', 'We could not send a code to that email. Try again.');
 	}
 }

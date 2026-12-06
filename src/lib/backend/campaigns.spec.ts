@@ -255,3 +255,25 @@ describe('fetchMyCampaigns', () => {
 		expect(mine.find((c) => c.id === 'c2')?.reviewNote).toBeUndefined();
 	});
 });
+
+describe('sendSignInCode', () => {
+	const dbWith = (error: unknown) =>
+		({ auth: { signInWithOtp: async () => ({ error }) } }) as unknown as SupabaseClient;
+
+	it('says plainly when the email limit has been hit', async () => {
+		const err = {
+			status: 429,
+			code: 'over_email_send_rate_limit',
+			message: 'email rate limit exceeded'
+		};
+		await expect(live.sendSignInCode(dbWith(err), 'a@b.co')).rejects.toThrow(
+			/Too many sign-in codes/
+		);
+	});
+
+	it('keeps the general message for other failures', async () => {
+		await expect(live.sendSignInCode(dbWith({ status: 500 }), 'a@b.co')).rejects.toThrow(
+			/could not send a code/
+		);
+	});
+});
