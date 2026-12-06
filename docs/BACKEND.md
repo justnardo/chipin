@@ -89,6 +89,26 @@ one file, into the one path they were given, within 30 minutes. Only that campai
 admin can view it. Changing a receiving account pauses a live campaign until it is reviewed again.
 Status-link tokens are stored only as SHA-256 hashes.
 
+## Live project
+
+Created 2026-12-06: **`chipin`** (`zjwzkqrrzobrvhgjbgww`), First Glance Bahamas organization,
+East US. Migrations were applied through the Supabase connector, so the project's migration
+history names differ from the files here (the functions file went in as three parts):
+
+| Repo file                            | Applied as                                                                         |
+| ------------------------------------ | ---------------------------------------------------------------------------------- |
+| `20261206000001_core_schema.sql`     | `20261206200657_core_schema`                                                       |
+| `20261206000002_functions.sql`       | `…200747_functions_part1…`, `…200829_functions_part2…`, `…200930_functions_part3…` |
+| `20261206000003_security.sql`        | `20261206201003_security_rls_storage`                                              |
+| `20261206000004_pin_search_path.sql` | `20261206201037_pin_search_path`                                                   |
+
+Before using `supabase db push` against this project, run `npx supabase db pull` (or
+`supabase migration repair`) so the CLI does not try to apply these files a second time.
+
+Security advisor after setup: the remaining notices are intentional. "RLS enabled, no policy" on
+reports, events, ledger and proofs means no direct table access at all; the "security definer
+callable" warnings are the app's API functions, each of which checks its caller.
+
 ## Applying it to the new Supabase project
 
 1. **Create the project** in the Supabase dashboard: name `chipin`, region **East US (North
