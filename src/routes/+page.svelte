@@ -109,16 +109,16 @@
 
 	const steps = [
 		{
-			title: 'Tell the story once',
-			body: 'Create one focused campaign page with the goal, the host, and the review labels written in plain language.'
+			title: 'Pick a cause you care about',
+			body: 'Every campaign and its bank details are checked by a person at ChipIn before it goes live.'
 		},
 		{
-			title: 'Share it everywhere',
-			body: 'Send a single mobile-ready link through WhatsApp, a social post, or a printed QR flyer.'
+			title: 'Send from your own bank',
+			body: 'Transfer straight to the host, from here or from abroad. ChipIn never touches the money.'
 		},
 		{
-			title: 'Keep the progress honest',
-			body: 'Donors report what they sent. Hosts mark what arrived. The two sit side by side instead of being merged into one number.'
+			title: 'The host confirms it',
+			body: 'Your gift joins the total once it arrives, and you get a thank-you. Share the link on WhatsApp and bring a friend.'
 		}
 	];
 
@@ -227,15 +227,20 @@
 		<div class="hero-copy shell">
 			<div class="hero-panel">
 				<p class="eyebrow">Made for the way The Bahamas helps</p>
-				<h1 id="hero-heading">Everybody puts <em>something</em> in.</h1>
+				<h1 id="hero-heading">Everybody puts something <em>in.</em></h1>
 				<p class="hero-lead">
-					Give a fundraiser one clear home. Share it anywhere. Let every contribution move directly
-					to the people you know.
+					Fundraise for a church roof, a school trip or a neighbour in need. People send money
+					straight from their own bank. No US account, no fees.
 				</p>
 				<div class="hero-actions">
-					<Button href={resolve('/discover')}>Browse campaigns</Button>
+					<Button href={resolve('/discover')}>Find a cause</Button>
 					<Button variant="secondary" href={resolve('/start')}>Start a campaign</Button>
 				</div>
+				<ul class="promises">
+					<li>ChipIn never holds the money</li>
+					<li>Every campaign reviewed</li>
+					<li>Free for personal causes</li>
+				</ul>
 				<p class="disclosure hero-disclosure">
 					{live ? 'Illustrative photography.' : PROTOTYPE_PHOTO_DISCLOSURE}
 				</p>
@@ -288,6 +293,10 @@
 					received={campaign.received}
 					goal={campaign.goal}
 					href={hrefFor(campaign)}
+					hostName={campaign.hostName}
+					hostAvatar={campaign.hostAvatar}
+					hostKind={campaign.hostKind}
+					hostVerified={campaign.hostVerified}
 				/>
 			{/each}
 		</div>
@@ -327,11 +336,11 @@
 
 			<div class="how-copy">
 				<p class="eyebrow">Straightforward by design</p>
-				<h2 id="how-heading">From WhatsApp share to a clearer thank you.</h2>
+				<h2 id="how-heading">How chipping in works</h2>
 				<ol>
 					{#each steps as step, index (step.title)}
 						<li>
-							<span aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
+							<span class="num" aria-hidden="true">{index + 1}</span>
 							<div>
 								<h3>{step.title}</h3>
 								<p>{step.body}</p>
@@ -533,6 +542,31 @@
 		font-style: normal;
 	}
 
+	.promises {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2) var(--space-4);
+		margin: var(--space-5) 0 0;
+		padding: 0;
+		list-style: none;
+		font-size: var(--text-sm);
+		font-weight: 600;
+	}
+
+	.promises li {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-2);
+	}
+
+	.promises li::before {
+		width: 9px;
+		height: 9px;
+		border-radius: 50%;
+		background: var(--gold);
+		content: '';
+	}
+
 	.hero-lead {
 		max-width: 46ch;
 		margin-bottom: var(--space-5);
@@ -658,10 +692,18 @@
 		border-bottom: 1px solid var(--line);
 	}
 
-	.how-copy li span {
-		color: var(--aqua-deep);
-		font-family: var(--font-mono);
-		font-size: var(--text-sm);
+	/* Numbered gold coins: the chip in "ChipIn". */
+	.how-copy li .num {
+		display: grid;
+		width: 40px;
+		height: 40px;
+		place-items: center;
+		border-radius: 50%;
+		background: radial-gradient(circle at 35% 30%, #ffd66b, var(--gold) 60%, var(--gold-deep));
+		box-shadow: 0 3px 0 var(--gold-deep);
+		color: var(--ink);
+		font-family: var(--font-display);
+		font-size: var(--text-lg);
 		font-weight: 700;
 	}
 

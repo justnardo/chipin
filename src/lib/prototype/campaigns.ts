@@ -68,6 +68,12 @@ export type PrototypeCampaign = {
 	 */
 	island?: CampaignIsland;
 	hostName: string;
+	/** The host's account id. Live campaigns only; it links to /h/<id>. */
+	hostId?: string;
+	/** Public URL of the host's photo, when they added one. */
+	hostAvatar?: string;
+	/** A church or school is drawn as a rounded square, a person as a circle. */
+	hostKind?: 'person' | 'organisation';
 	coverImage: string;
 	/**
 	 * The same scene composed for the campaign band. Cards crop the square
@@ -133,6 +139,7 @@ export const RAINBOW_CAMPAIGN: PrototypeCampaign = {
 	location: 'Nassau, The Bahamas',
 	island: 'np',
 	hostName: 'Rainbow Community Centre',
+	hostKind: 'organisation',
 	coverImage: COVER_PRESETS[0].image,
 	coverImageWide: COVER_PRESETS[0].imageWide,
 	coverAlt: COVER_PRESETS[0].alt,
@@ -190,6 +197,7 @@ export const PROTOTYPE_CATALOGUE: readonly CatalogueEntry[] = [
 		location: 'Bain Town · New Providence',
 		island: 'np',
 		hostName: 'Bain Town Youth Group',
+		hostKind: 'organisation',
 		coverImage: photoSrc('reading'),
 		coverImageWide: photoSrc('reading', 'wide'),
 		coverAlt: photoAlt('reading'),
@@ -209,6 +217,7 @@ export const PROTOTYPE_CATALOGUE: readonly CatalogueEntry[] = [
 		location: 'Eight Mile Rock · Grand Bahama',
 		island: 'gb',
 		hostName: 'Eight Mile Rock Community Cupboard',
+		hostKind: 'organisation',
 		coverImage: photoSrc('food'),
 		coverImageWide: photoSrc('food', 'wide'),
 		coverAlt: photoAlt('food'),
@@ -228,6 +237,7 @@ export const PROTOTYPE_CATALOGUE: readonly CatalogueEntry[] = [
 		location: 'Nassau · New Providence',
 		island: 'np',
 		hostName: 'St. Agnes Parish Hall',
+		hostKind: 'organisation',
 		coverImage: photoSrc('table'),
 		coverImageWide: photoSrc('table', 'wide'),
 		coverAlt: photoAlt('table'),
@@ -247,6 +257,7 @@ export const PROTOTYPE_CATALOGUE: readonly CatalogueEntry[] = [
 		location: 'Marsh Harbour · Abaco',
 		island: 'abaco',
 		hostName: 'Marsh Harbour Netball Club',
+		hostKind: 'organisation',
 		coverImage: photoSrc('gathering'),
 		coverImageWide: photoSrc('gathering', 'wide'),
 		coverAlt: photoAlt('gathering'),
@@ -266,6 +277,7 @@ export const PROTOTYPE_CATALOGUE: readonly CatalogueEntry[] = [
 		location: 'Fox Hill · New Providence',
 		island: 'np',
 		hostName: 'Fox Hill Cooking Group',
+		hostKind: 'organisation',
 		coverImage: photoSrc('kitchen'),
 		coverImageWide: photoSrc('kitchen', 'wide'),
 		coverAlt: photoAlt('kitchen'),
