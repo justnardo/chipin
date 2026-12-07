@@ -102,17 +102,19 @@ history names differ from the files here (the functions file went in as three pa
 | `20261206000003_security.sql`        | `20261206201003_security_rls_storage`                                              |
 | `20261206000004_pin_search_path.sql` | `20261206201037_pin_search_path`                                                   |
 
-Later on 2026-12-06 these were applied the same way and are **not yet in `supabase/migrations/`**.
-Run `npx supabase db pull` to bring them into the repo before the next `db push`:
+Later the same day the notification and safety layers went in the same way:
 
-| Applied as                                                    | What it adds                                                                                                                                                               |
-| ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `20261206214701_notifications_and_email_outbox`               | `notifications` (in-app "what you missed"), private `email_outbox`, triggers on report and campaign events, goal milestones (25/50/75/100%)                                |
-| `20261206214736_schedule_send_emails`                         | pg_cron job `chipin-send-emails`, every minute                                                                                                                             |
-| `20261206215632_email_outbox_structured_data`                 | Structured `data` on each queued email (amounts, progress, quotes) for the branded templates                                                                               |
-| `20261206221627_safety_attestation_reports_verification`      | Host attestation, community reports with auto-pause, host ID verification, owner/agent reviewer roles, append-only `admin_actions` safety log, `host-verifications` bucket |
-| `20261206221644_attestation_statement_definer_and_purge_cron` | Public read of the attestation wording; pg_cron job `chipin-purge-verifications`, every 5 minutes                                                                          |
-| `20261206221720_campaign_review_notices_owners_only`          | "Campaign waiting for review" notices go to owners only, not the review agent                                                                                              |
+| Repo file                                                    | Applied as                                                                  |
+| ------------------------------------------------------------ | --------------------------------------------------------------------------- |
+| `20261206000006_notifications_and_email_outbox.sql`          | `20261206214701_notifications_and_email_outbox`                             |
+| `20261206000007_email_outbox_structured_data.sql`            | `20261206215632_email_outbox_structured_data`                               |
+| `20261206000008_safety_attestation_reports_verification.sql` | `20261206221627_safety_attestation_reports_verification`                    |
+| `20261206000009_attestation_statement_definer.sql`           | first half of `20261206221644_attestation_statement_definer_and_purge_cron` |
+| `20261206000010_campaign_review_notices_owners_only.sql`     | `20261206221720_campaign_review_notices_owners_only`                        |
+
+The two job schedules applied on the live project (`20261206214736_schedule_send_emails` and the
+second half of `…221644`) name the project's own URL, so in the repo they live in setup step 4
+below, like the screenshot cleanup job.
 
 Before using `supabase db push` against this project, run `npx supabase db pull` (or
 `supabase migration repair`) so the CLI does not try to apply these files a second time.
@@ -152,20 +154,40 @@ callable" warnings are the app's API functions, each of which checks its caller.
                        where name = 'chipin_cron_secret')),
        body := '{}'::jsonb);
    $job$);
+   -- Email sender, every minute; ID photo cleanup, every 5 minutes.
+   select cron.schedule('chipin-send-emails', '* * * * *', $job$
+     select net.http_post(
+       url := 'https://<project-ref>.supabase.co/functions/v1/send-emails',
+       headers := jsonb_build_object('Content-Type', 'application/json', 'Authorization',
+         'Bearer ' || (select decrypted_secret from vault.decrypted_secrets
+                       where name = 'chipin_cron_secret')),
+       body := '{}'::jsonb);
+   $job$);
+   select cron.schedule('chipin-purge-verifications', '*/5 * * * *', $job$
+     select net.http_post(
+       url := 'https://<project-ref>.supabase.co/functions/v1/purge-verifications',
+       headers := jsonb_build_object('Content-Type', 'application/json', 'Authorization',
+         'Bearer ' || (select decrypted_secret from vault.decrypted_secrets
+                       where name = 'chipin_cron_secret')),
+       body := '{}'::jsonb);
+   $job$);
    ```
-   (08:17 UTC is 03:17 in Nassau.)
+   (08:17 UTC is 03:17 in Nassau.) Deploy the `send-emails` and `purge-verifications` functions
+   with `verify_jwt` off, and set the Edge Function secrets `SMTP_USER` and `SMTP_PASS`.
 5. **Email codes.** Auth → Providers → Email: enabled, "Confirm email" on. Auth → Email Templates
    → Magic Link: put `{{ .Token }}` in the body so hosts get a 6-digit code rather than a link.
    Set up custom SMTP (e.g. Resend) before the pilot, because Supabase's built-in sender is heavily
    rate limited.
 6. **Make yourself admin.** After signing in once, in the SQL editor:
    `insert into public.admins (user_id) select id from auth.users where email = '<your email>';`
+   That makes you an owner. A review agent's account gets `role = 'agent'`: it can approve or flag
+   ID checks, never decline them, and has no other admin powers.
 7. **Public holidays.** Fill `public.public_holidays` for 2027 so reminder timers skip them.
 
 ## Running the tests
 
 ```sh
-# SQL: needs a local Postgres 16 (any socket/port)
+# SQL: needs a local Postgres 16 (any socket/port). Runs flow_test.sql, safety_test.sql, race_test.sh
 PGHOST=/tmp PGPORT=54329 supabase/tests/run.sh
 
 # Metadata stripping (part of the normal suite)

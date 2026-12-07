@@ -92,6 +92,17 @@ select t.throws($$update public.receiving_accounts set account_number = '9999 99
 select t.throws($$update public.campaigns set attested_cents = 99999999 where id = t.get('campaign')::uuid$$,
 	'permission denied', 'host cannot write the attested total');
 
+select t.throws($$select public.host_submit_campaign(t.get('campaign')::uuid)$$,
+	'attestation_required', 'cannot submit before confirming the cause is real');
+select t.throws($$select public.host_attest_campaign(t.get('campaign')::uuid, 'v0')$$,
+	'unknown_statement_version', 'only a known confirmation wording is accepted');
+select public.host_attest_campaign(t.get('campaign')::uuid, 'v1');
+select t.ok((select statement_version = 'v1' and statement like 'I confirm this campaign is for a real cause%'
+	from public.campaign_attestations where campaign_id = t.get('campaign')::uuid),
+	'the exact wording the host ticked is kept');
+select t.throws($$update public.campaign_attestations set statement = 'edited' where campaign_id = t.get('campaign')::uuid$$,
+	'permission denied|append-only|not allowed', 'a confirmation cannot be edited');
+
 select public.host_submit_campaign(t.get('campaign')::uuid);
 
 -- ---------------------------------------------------------------------------
