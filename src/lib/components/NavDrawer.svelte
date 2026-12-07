@@ -10,6 +10,7 @@
 	 * and their campaigns. A visitor sees a welcome, how ChipIn works, and that
 	 * they never need an account to chip in.
 	 */
+	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import Avatar from '$lib/components/Avatar.svelte';
 	import BrandMark from '$lib/components/BrandMark.svelte';
@@ -45,10 +46,17 @@
 		if (event.target === dialog) close();
 	}
 
+	/**
+	 * Signing out leaves the page. /host and /c/<slug>/host load their private
+	 * data once and keep it in page state, so staying put would leave a host's
+	 * reports and donor contact details on screen after sign-out. Going home
+	 * unmounts them.
+	 */
 	async function signOut() {
 		await hostSignOut();
 		await refreshSession();
 		close();
+		await goto(resolve('/'), { invalidateAll: true });
 	}
 
 	const me = $derived(session.me);
