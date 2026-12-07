@@ -341,6 +341,9 @@
 	.hero {
 		display: grid;
 		grid-template-areas: 'intro' 'side' 'body';
+		/* minmax(0, 1fr), not auto: the rotating gift line is one unbroken row
+		   and an auto track would widen past the phone to fit it. */
+		grid-template-columns: minmax(0, 1fr);
 		gap: var(--space-6);
 		margin-top: var(--space-6);
 	}
@@ -352,6 +355,7 @@
 	.side {
 		display: grid;
 		min-width: 0;
+		grid-template-columns: minmax(0, 1fr);
 		grid-area: side;
 		align-content: start;
 		gap: var(--space-4);
