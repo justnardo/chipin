@@ -299,7 +299,7 @@
 
 <StickyChipInBar
 	href={resolve('/c/[slug]/chip-in', { slug: 'rainbow' })}
-	receivedLabel={`BSD $${campaign.received.toLocaleString('en-BS')} marked received`}
+	receivedLabel={`$${campaign.received.toLocaleString('en-BS')} of $${campaign.goal.toLocaleString('en-BS')}`}
 />
 
 <style>
@@ -327,10 +327,17 @@
 	.campaign-cover img {
 		width: 100%;
 		/* The band crop's own ratio. It was 16/7 against a 1400x665 file, which
-		   quietly shaved 8% off the scene. */
-		aspect-ratio: 1400 / 665;
+		   quietly shaved 8% off the scene. height: auto, or the height attribute
+		   beats aspect-ratio and a phone gets a 665px-tall strip. */
+		height: auto;
+		aspect-ratio: 16 / 10;
 		border-radius: var(--radius-lg);
 		object-fit: cover;
+	}
+	@media (min-width: 720px) {
+		.campaign-cover img {
+			aspect-ratio: 1400 / 665;
+		}
 	}
 	.campaign-cover figcaption {
 		max-width: 92ch;

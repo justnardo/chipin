@@ -46,7 +46,12 @@
 	});
 
 	let anonymous = $derived(kind === 'anonymous' || (kind === 'person' && isAnonymous(name)));
-	let letters = $derived(anonymous ? '' : initials(name, kind));
+	// Three letters only fit from 36px up; a small group avatar takes two.
+	let letters = $derived(
+		anonymous
+			? ''
+			: initials(name, kind === 'organisation' && size >= 36 ? 'organisation' : 'person')
+	);
 	let colours = $derived(paletteFor(name));
 	let showPhoto = $derived(!!src && !failed && !anonymous);
 	let ring = $derived(Math.max(2, Math.round(size / 26)));
