@@ -121,10 +121,14 @@
 		right: var(--space-3);
 	}
 
+	/* Up to two lines on a narrow phone, so "2 hours ago" is never cut off. */
 	.text {
+		display: -webkit-box;
 		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
+		line-height: 1.35;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
 	}
 
 	.amount {
