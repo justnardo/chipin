@@ -23,14 +23,50 @@
 		report,
 		statusHref,
 		recipientBankId = 'other',
+		live = false,
 		onattest
 	}: {
 		report: PrototypeReport;
+		/** Donor status link. Empty in live mode: hosts never hold donor tokens. */
 		statusHref: string;
 		recipientBankId?: string;
-		/** Returns an error message when the command was refused, or '' on success. */
-		onattest: (action: HostAction) => string;
+		/** Live backend: "not found" can only be reopened by a ChipIn reviewer. */
+		live?: boolean;
+		/**
+		 * Resolves to an error message when the command was refused, or '' on success.
+		 * `key` is the idempotency key; it repeats when the host retries the same command.
+		 */
+		onattest: (action: HostAction, key: string) => string | Promise<string>;
 	} = $props();
+
+	/** True while a command is with the server; blocks a second tap from doubling it. */
+	let busy = $state(false);
+
+	/**
+	 * The key of a command that has not yet succeeded. If "Mark received" saved but
+	 * the answer never came back, the host's retry must reuse this key so the
+	 * database recognises it instead of recording the money a second time. A
+	 * different command (another amount, another entry) gets a fresh key.
+	 */
+	let pending: { signature: string; key: string } | null = null;
+
+	async function send(action: HostAction): Promise<string> {
+		if (busy) return '';
+		const signature = JSON.stringify(action);
+		if (!pending || pending.signature !== signature) {
+			pending = { signature, key: crypto.randomUUID() };
+		}
+		busy = true;
+		try {
+			const error = await onattest(action, pending.key);
+			if (!error) pending = null;
+			return error;
+		} catch {
+			return 'Could not reach ChipIn. Check your connection and try again.';
+		} finally {
+			busy = false;
+		}
+	}
 
 	const matched = $derived(matchedCents(report));
 	const unmatched = $derived(unmatchedCents(report));
@@ -138,25 +174,25 @@
 		return Math.round(num * 100);
 	}
 
-	function recordMatch() {
+	async function recordMatch() {
 		const cents = parse(amountInput);
 		if (cents === null) {
 			error = 'Enter the amount that actually reached your account.';
 			return;
 		}
-		error = onattest({ kind: 'record', amountCents: cents, method });
+		error = await send({ kind: 'record', amountCents: cents, method });
 	}
 
-	function notFound() {
-		error = onattest({ kind: 'not_found' });
+	async function notFound() {
+		error = await send({ kind: 'not_found' });
 	}
 
-	function askClarification() {
+	async function askClarification() {
 		if (!questionInput.trim()) {
 			error = 'Write a short question for the donor.';
 			return;
 		}
-		error = onattest({ kind: 'clarify', question: questionInput.trim() });
+		error = await send({ kind: 'clarify', question: questionInput.trim() });
 		if (!error) questionInput = '';
 	}
 
@@ -173,7 +209,7 @@
 		editError = '';
 	}
 
-	function submitEdit() {
+	async function submitEdit() {
 		if (!editing) return;
 		const reason = editReason.trim();
 		if (!reason) {
@@ -181,14 +217,14 @@
 			return;
 		}
 		if (editing.mode === 'void') {
-			editError = onattest({ kind: 'void', allocationId: editing.allocationId, reason });
+			editError = await send({ kind: 'void', allocationId: editing.allocationId, reason });
 		} else {
 			const cents = parse(editAmount);
 			if (cents === null) {
 				editError = 'Enter the corrected amount.';
 				return;
 			}
-			editError = onattest({
+			editError = await send({
 				kind: 'correct',
 				allocationId: editing.allocationId,
 				amountCents: cents,
@@ -319,7 +355,7 @@
 										<p class="error" role="alert">{editError}</p>
 									{/if}
 									<div class="action-cluster">
-										<button type="button" class="primary" onclick={submitEdit}>
+										<button type="button" class="primary" disabled={busy} onclick={submitEdit}>
 											{editing.mode === 'void' ? 'Withdraw amount' : 'Save correction'}
 										</button>
 										<button type="button" class="ghost" onclick={closeEdit}>Cancel</button>
@@ -361,11 +397,11 @@
 				</select>
 			</Field>
 			<div class="action-cluster">
-				<button type="button" class="primary" onclick={recordMatch}>
+				<button type="button" class="primary" disabled={busy} onclick={recordMatch}>
 					{matched > 0 ? 'Add to record' : 'Mark received'}
 				</button>
 				{#if canDeclare}
-					<button type="button" class="ghost" onclick={notFound}>Not found</button>
+					<button type="button" class="ghost" disabled={busy} onclick={notFound}>Not found</button>
 				{/if}
 			</div>
 			<p class="hint">
@@ -381,14 +417,18 @@
 						placeholder="What should the donor check?"
 					/>
 				</Field>
-				<button type="button" class="ghost" onclick={askClarification}>Send question</button>
+				<button type="button" class="ghost" disabled={busy} onclick={askClarification}>
+					Send question
+				</button>
 			{/if}
 
 			{#if report.status === 'clarification_requested'}
 				<p class="result">
 					Waiting on donor reply.
-					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved by the parent route -->
-					<a href={statusHref}>Open donor status link</a>
+					{#if statusHref}
+						<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved by the parent route -->
+						<a href={statusHref}>Open donor status link</a>
+					{/if}
 				</p>
 			{/if}
 			{#if report.clarificationReply && report.status === 'submitted'}
@@ -396,7 +436,12 @@
 			{/if}
 			{#if report.status === 'marked_not_found'}
 				<p class="result">
-					You marked this not found. Recording an amount above replaces that if it turns up.
+					{#if live}
+						You marked this not found. If the money turns up, ask ChipIn to reopen the report so you
+						can record it.
+					{:else}
+						You marked this not found. Recording an amount above replaces that if it turns up.
+					{/if}
 				</p>
 			{/if}
 			{#if report.status === 'confirmation_voided'}
@@ -429,8 +474,10 @@
 				{active.length} active
 				{active.length === 1 ? 'entry' : 'entries'} totalling {formatBsd(matched)}
 			</li>
-			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved by the parent route -->
-			<li><a href={statusHref}>Donor status link</a></li>
+			{#if statusHref}
+				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved by the parent route -->
+				<li><a href={statusHref}>Donor status link</a></li>
+			{/if}
 		</ul>
 	</details>
 </article>

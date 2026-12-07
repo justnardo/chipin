@@ -17,7 +17,10 @@ campaign-host receipt attestations; it does not collect, hold, move, settle, or 
   edited or deleted in place
 - Client-side screenshot reading that pre-fills the donor report form and uploads nothing
 - Stage 0 bank/channel test protocol and product review
-- No backend, real receiving-account data, or transfer-reference assumptions yet
+- Supabase backend written and tested but not yet wired into the app: schema, row-level
+  security, donor/host/admin functions, screenshot upload with host-facing checks, and 30-day
+  screenshot deletion. See [docs/BACKEND.md](docs/BACKEND.md)
+- No real receiving-account data or transfer-reference assumptions yet
 
 Bank marks render as the institution's emblem knocked out on a chip of its colour — cropped from
 the lockups in `static/banks/` by a CSS mask, falling back to an original monogram for any channel
@@ -38,6 +41,7 @@ donors distrusting exactly that. See [THREAT-MODEL](docs/stage-0/THREAT-MODEL.md
 | DESIGN.md v1.0 (editable)          | [chipin-brand/DESIGN.md](chipin-brand/DESIGN.md)                           |
 | DESIGN.md v1.0 (archival PDF)      | [Chip In Design Markdown.md.pdf](Chip%20In%20Design%20Markdown.md.pdf)     |
 | Product review                     | [docs/PRODUCT-REVIEW.md](docs/PRODUCT-REVIEW.md)                           |
+| Backend (Supabase)                 | [docs/BACKEND.md](docs/BACKEND.md)                                         |
 | Stage 0 bank matrix                | [docs/stage-0/BANK-CHANNEL-MATRIX.md](docs/stage-0/BANK-CHANNEL-MATRIX.md) |
 | Stage 0 state machines             | [docs/stage-0/STATE-MACHINES.md](docs/stage-0/STATE-MACHINES.md)           |
 | Stage 0 threat model               | [docs/stage-0/THREAT-MODEL.md](docs/stage-0/THREAT-MODEL.md)               |
@@ -155,10 +159,12 @@ everything.
   The transfer portal implements the Option B shape with fictional values only; the decision,
   `Cache-Control: private, no-store`, and reveal-step rate limiting are all still outstanding.
 - Do not label anything read from a donor screenshot as verified, confirmed, or matched. Screenshot
-  extraction pre-fills the report form and carries no verification weight — a screenshot is trivially
-  forged and ChipIn never contacts a bank.
-- Do not add server-side storage of transfer proofs without re-entering the full T5 upload controls.
-  Today's screenshot reading is client-side only and uploads nothing.
+  extraction pre-fills the report form and feeds the host's pass / warn checks; it carries no
+  verification weight — a screenshot is trivially forged and ChipIn never contacts a bank.
+- Screenshots are now uploaded for host review (decision 2026-12-06). Every upload goes through
+  `finalize-proof` (byte sniffing, size cap, hash, metadata strip) into the private
+  `transfer-proofs` bucket and is deleted 30 days after the host's decision. Do not add another
+  upload path that skips those controls.
 - Settlement windows in `src/lib/prototype/banks.ts` are placeholders. Confirm each with real
   transfers before presenting them to pilot users as expectations.
 - Do not generate ChipIn transfer references until the bank/channel evidence matrix supports them.

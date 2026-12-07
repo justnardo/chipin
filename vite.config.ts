@@ -53,9 +53,16 @@ export default defineConfig({
 			paths: { base: resolveBasePath() }
 		})
 	],
+	/**
+	 * PUBLIC_SUPABASE_URL / PUBLIC_SUPABASE_PUBLISHABLE_KEY switch the app from the
+	 * localStorage prototype to the live backend (src/lib/backend/config.ts). Read
+	 * through import.meta.env so the static build can bake them in. Only the
+	 * publishable key belongs here — never the service-role key.
+	 */
+	envPrefix: ['VITE_', 'PUBLIC_'],
 	test: {
 		expect: { requireAssertions: true },
 		environment: 'jsdom',
-		include: ['src/**/*.{test,spec}.{js,ts}']
+		include: ['src/**/*.{test,spec}.{js,ts}', 'supabase/functions/**/*.{test,spec}.ts']
 	}
 });

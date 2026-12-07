@@ -5,9 +5,15 @@
 	import { formatBsd } from '$lib/prototype/reports';
 
 	let {
-		onextract
+		onextract,
+		onfile,
+		live = false
 	}: {
 		onextract: (receipt: ExtractedReceipt) => void;
+		/** Live mode: the chosen image, so the page can send it to the host with the report. */
+		onfile?: (file: File | null) => void;
+		/** Live mode uploads the screenshot for the host; the privacy copy must say so. */
+		live?: boolean;
 	} = $props();
 
 	type Phase = 'idle' | 'reading' | 'done' | 'error';
@@ -43,6 +49,7 @@
 		progress = 0;
 		errorMessage = '';
 		receipt = null;
+		onfile?.(file);
 
 		let url = '';
 		// Held outside the try so a failed recognition still tears the worker down. Each
@@ -88,6 +95,7 @@
 	}
 
 	function reset() {
+		onfile?.(null);
 		phase = 'idle';
 		receipt = null;
 		progress = 0;
@@ -103,10 +111,19 @@
 		check every field before you submit.
 	</p>
 
-	<p class="privacy">
-		<strong>Your screenshot stays on your phone.</strong> It is read here in your browser and never uploaded
-		to ChipIn or stored anywhere. Crop out your balance and any other transactions first.
-	</p>
+	{#if live}
+		<p class="privacy">
+			<strong>Only this campaign's host sees your screenshot.</strong> It is read here on your phone,
+			then sent with your report so the host can match it to their statement. ChipIn removes location
+			and phone details from the image and deletes it 30 days after the host decides. Crop out your balance
+			and any other transactions first.
+		</p>
+	{:else}
+		<p class="privacy">
+			<strong>Your screenshot stays on your phone.</strong> It is read here in your browser and never
+			uploaded to ChipIn or stored anywhere. Crop out your balance and any other transactions first.
+		</p>
+	{/if}
 
 	{#if phase === 'idle' || phase === 'error'}
 		<label class="drop">

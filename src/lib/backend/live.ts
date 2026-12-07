@@ -1,0 +1,655 @@
+/**
+ * Live backend calls. Every function takes the Supabase client as its first
+ * argument so tests can hand in a fake; pages go through `$lib/data` instead
+ * of calling these directly.
+ *
+ * Donor and host writes all go through database functions (rpc). The only
+ * direct table reads are public campaigns and, for a signed-in host, their own
+ * campaign and accounts, which row-level security already limits.
+ */
+
+import type { SupabaseClient, User } from '@supabase/supabase-js';
+import type { HostAction } from '$lib/prototype/reports';
+import { PROOF_BUCKET } from './config';
+import { ChipInError, toChipInError } from './errors';
+import {
+	editedFieldsToServer,
+	mapAccount,
+	mapCampaign,
+	mapDonorReport,
+	mapHostReport,
+	type AccountJson,
+	type CampaignRow,
+	type DonorReportJson,
+	type HostReportJson,
+	type LiveCampaign,
+	type ReportView
+} from './mappers';
+
+type Db = SupabaseClient;
+
+const CAMPAIGN_COLUMNS =
+	'id, slug, host_id, title, story, goal_cents, category, island, location, host_display_name, ' +
+	'cover_image, cover_image_wide, cover_alt, status, attested_cents, published_at, created_at, ' +
+	'host_verified';
+
+/** Statuses a donor may browse. Paused/closed pages still open by link. */
+const LISTED_STATUSES = ['active', 'goal_met'];
+
+function newKey(): string {
+	return crypto.randomUUID();
+}
+
+/** 24 random bytes as base64url: a 32-character status-link token. */
+export function newStatusToken(): string {
+	const bytes = new Uint8Array(24);
+	crypto.getRandomValues(bytes);
+	let binary = '';
+	for (const b of bytes) binary += String.fromCharCode(b);
+	return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+async function call<T>(db: Db, fn: string, args: Record<string, unknown>): Promise<T> {
+	const { data, error } = await db.rpc(fn, args);
+	if (error) throw toChipInError(error);
+	return data as T;
+}
+
+// ---------------------------------------------------------------------------
+// Public campaigns
+// ---------------------------------------------------------------------------
+
+export async function fetchCampaign(db: Db, slug: string): Promise<LiveCampaign | null> {
+	const { data, error } = await db
+		.from('campaigns')
+		.select(CAMPAIGN_COLUMNS)
+		.eq('slug', slug)
+		.maybeSingle();
+	if (error) throw toChipInError(error);
+	return data ? mapCampaign(data as unknown as CampaignRow) : null;
+}
+
+export async function fetchListedCampaigns(db: Db): Promise<LiveCampaign[]> {
+	const { data, error } = await db
+		.from('campaigns')
+		.select(CAMPAIGN_COLUMNS)
+		.in('status', LISTED_STATUSES)
+		// Verified hosts are listed first; within each group, newest first.
+		.order('host_verified', { ascending: false })
+		.order('published_at', { ascending: false })
+		.limit(60);
+	if (error) throw toChipInError(error);
+	return ((data ?? []) as unknown as CampaignRow[]).map((row) => mapCampaign(row));
+}
+
+/** Bank details, only from inside the contribute flow (threat model Option B). */
+export async function revealAccounts(db: Db, slug: string) {
+	const result = await call<{ accounts_version: number; accounts: AccountJson[] }>(
+		db,
+		'reveal_receiving_accounts',
+		{ p_slug: slug }
+	);
+	return result.accounts.map(mapAccount);
+}
+
+// ---------------------------------------------------------------------------
+// Donor
+// ---------------------------------------------------------------------------
+
+export type ExtractedForServer = {
+	amountCents?: number;
+	transferDate?: string;
+	reference?: string;
+	bankId?: string;
+	recipientTail?: string;
+	confidence?: number;
+};
+
+export type DonorReportInput = {
+	slug: string;
+	pledgeCents: number;
+	reportedCents: number;
+	transferDate: string;
+	senderBankId: string;
+	recipientAccountId: string;
+	bankReference: string;
+	contact: string;
+	donorName: string;
+	source: 'manual' | 'screenshot';
+	/** What the screenshot reader produced BEFORE the donor edited anything. */
+	extracted: ExtractedForServer;
+	editedFields: string[];
+	/** One key per report attempt, so a retry never files twice. */
+	submitKey: string;
+	/**
+	 * The donor's status-link token, made in the browser before the first try.
+	 * If the response is lost, retrying with the same key and token returns the
+	 * same report and the donor still gets their link.
+	 */
+	statusToken: string;
+};
+
+export type SubmittedReport = {
+	reportId: string;
+	statusToken: string;
+	/** Set when the report went through but the screenshot did not. */
+	screenshotError: string | null;
+};
+
+export async function uploadScreenshot(db: Db, path: string, file: File): Promise<void> {
+	const { error: uploadError } = await db.storage
+		.from(PROOF_BUCKET)
+		.upload(path, file, { contentType: file.type || 'image/jpeg', upsert: false });
+	if (uploadError) throw new ChipInError('upload_failed', 'Your screenshot did not upload.');
+
+	const { error: finalizeError } = await db.functions.invoke('finalize-proof', {
+		body: { path }
+	});
+	if (finalizeError) {
+		throw new ChipInError(
+			'screenshot_rejected',
+			'Your screenshot could not be processed. Use a PNG or JPEG from your banking app.'
+		);
+	}
+}
+
+export async function submitReport(
+	db: Db,
+	input: DonorReportInput,
+	screenshot: File | null
+): Promise<SubmittedReport> {
+	const x = input.extracted;
+	const result = await call<{
+		report_id: string;
+		status_token: string;
+		screenshot_upload_path: string | null;
+	}>(db, 'submit_report', {
+		p_slug: input.slug,
+		p_pledge_cents: input.pledgeCents,
+		p_reported_cents: input.reportedCents,
+		p_transfer_date: input.transferDate,
+		p_sender_bank_id: input.senderBankId || 'other',
+		p_recipient_account_id: input.recipientAccountId,
+		p_submit_key: input.submitKey,
+		p_bank_reference: input.bankReference,
+		p_contact: input.contact,
+		p_donor_display_name: input.donorName,
+		p_source: input.source,
+		p_extracted: {
+			amount_cents: x.amountCents,
+			transfer_date: x.transferDate,
+			reference: x.reference,
+			bank_id: x.bankId,
+			recipient_tail: x.recipientTail,
+			confidence: x.confidence
+		},
+		p_edited_fields: editedFieldsToServer(input.editedFields),
+		p_with_screenshot: screenshot !== null,
+		p_status_token: input.statusToken
+	});
+
+	let screenshotError: string | null = null;
+	if (screenshot && result.screenshot_upload_path) {
+		try {
+			await uploadScreenshot(db, result.screenshot_upload_path, screenshot);
+		} catch (err) {
+			screenshotError = toChipInError(err).message;
+		}
+	}
+
+	return {
+		reportId: result.report_id,
+		statusToken: result.status_token,
+		screenshotError
+	};
+}
+
+/** Add or retry a screenshot later, from the donor's status page. */
+export async function attachScreenshot(db: Db, token: string, file: File): Promise<void> {
+	const slot = await call<{ screenshot_upload_path: string }>(db, 'donor_open_screenshot_slot', {
+		p_token: token
+	});
+	await uploadScreenshot(db, slot.screenshot_upload_path, file);
+}
+
+export async function fetchReportByToken(db: Db, token: string): Promise<ReportView | null> {
+	const json = await call<DonorReportJson | null>(db, 'get_report_status', { p_token: token });
+	return json ? mapDonorReport(json, token) : null;
+}
+
+export async function replyToClarification(db: Db, token: string, reply: string) {
+	const json = await call<DonorReportJson>(db, 'donor_reply_clarification', {
+		p_token: token,
+		p_reply: reply,
+		p_idempotency_key: newKey()
+	});
+	return mapDonorReport(json, token);
+}
+
+export async function revokeStatusLink(db: Db, token: string): Promise<boolean> {
+	return call<boolean>(db, 'donor_revoke_status_link', { p_token: token });
+}
+
+// ---------------------------------------------------------------------------
+// Host sign-in (email one-time code)
+// ---------------------------------------------------------------------------
+
+export async function sendSignInCode(db: Db, email: string): Promise<void> {
+	const { error } = await db.auth.signInWithOtp({
+		email,
+		options: { shouldCreateUser: true }
+	});
+	if (error) {
+		const e = error as { status?: number; code?: string };
+		if (e.status === 429 || e.code === 'over_email_send_rate_limit') {
+			throw new ChipInError(
+				'too_many_codes',
+				'Too many sign-in codes have been sent just now. Wait a little while, then try again.'
+			);
+		}
+		throw new ChipInError('sign_in_failed', 'We could not send a code to that email. Try again.');
+	}
+}
+
+export async function verifySignInCode(db: Db, email: string, code: string): Promise<User> {
+	const { data, error } = await db.auth.verifyOtp({ email, token: code, type: 'email' });
+	if (error || !data.user) {
+		throw new ChipInError('bad_code', 'That code did not work. Check it or send a new one.');
+	}
+	return data.user;
+}
+
+export async function currentUser(db: Db): Promise<User | null> {
+	const { data } = await db.auth.getSession();
+	return data.session?.user ?? null;
+}
+
+export async function signOut(db: Db): Promise<void> {
+	await db.auth.signOut();
+}
+
+/** Create the host profile on first sign-in. Safe to call every time. */
+export async function ensureHostProfile(db: Db, user: User, displayName: string): Promise<void> {
+	const { data } = await db.from('hosts').select('id').eq('id', user.id).maybeSingle();
+	if (data) return;
+	const { error } = await db.from('hosts').insert({ id: user.id, display_name: displayName });
+	if (error) throw toChipInError(error);
+}
+
+// ---------------------------------------------------------------------------
+// Host review
+// ---------------------------------------------------------------------------
+
+/** The signed-in host's own campaign, with its current receiving accounts. */
+export async function fetchHostCampaign(
+	db: Db,
+	slug: string,
+	userId: string
+): Promise<LiveCampaign | null> {
+	const { data, error } = await db
+		.from('campaigns')
+		.select(CAMPAIGN_COLUMNS)
+		.eq('slug', slug)
+		.eq('host_id', userId)
+		.maybeSingle();
+	if (error) throw toChipInError(error);
+	if (!data) return null;
+	const row = data as unknown as CampaignRow;
+
+	const { data: accounts, error: accountsError } = await db
+		.from('receiving_accounts')
+		.select('id, bank_id, account_name, account_number, branch, handle, tail')
+		.eq('campaign_id', row.id)
+		.is('retired_at', null)
+		.order('position');
+	if (accountsError) throw toChipInError(accountsError);
+
+	return mapCampaign(row, ((accounts ?? []) as AccountJson[]).map(mapAccount));
+}
+
+export async function fetchHostReports(db: Db, campaign: LiveCampaign): Promise<ReportView[]> {
+	const rows = await call<HostReportJson[]>(db, 'host_list_reports', {
+		p_campaign_id: campaign.id
+	});
+	return (rows ?? []).map((r) => mapHostReport(r, campaign.slug, campaign.receivingAccounts));
+}
+
+/** Default reason when the prototype UI's "Not found" button sends none. */
+const NOT_FOUND_DEFAULT = 'Checked my statement for this account and could not find this transfer.';
+
+/**
+ * Run one host command. `key` must stay the same when the host retries the
+ * same command after an unclear failure: the database deduplicates on it, so
+ * a "Mark received" whose response was lost is not recorded twice.
+ */
+export async function runHostAction(
+	db: Db,
+	reportId: string,
+	action: HostAction & { reason?: string },
+	key: string = newKey()
+): Promise<void> {
+	switch (action.kind) {
+		case 'record':
+			await call(db, 'host_mark_received', {
+				p_report_id: reportId,
+				p_amount_cents: action.amountCents,
+				p_method: action.method,
+				p_idempotency_key: key
+			});
+			return;
+		case 'clarify':
+			await call(db, 'host_request_clarification', {
+				p_report_id: reportId,
+				p_question: action.question,
+				p_idempotency_key: key
+			});
+			return;
+		case 'not_found':
+			await call(db, 'host_mark_not_found', {
+				p_report_id: reportId,
+				p_reason: action.reason?.trim() || NOT_FOUND_DEFAULT,
+				p_idempotency_key: key
+			});
+			return;
+		case 'void':
+			await call(db, 'host_void_match', {
+				p_match_id: action.allocationId,
+				p_reason: action.reason,
+				p_idempotency_key: key
+			});
+			return;
+		case 'correct':
+			await call(db, 'host_correct_match', {
+				p_match_id: action.allocationId,
+				p_amount_cents: action.amountCents,
+				p_reason: action.reason,
+				p_idempotency_key: key
+			});
+			return;
+	}
+}
+
+/** Short-lived link to a donor screenshot, for the campaign's host only. */
+export async function screenshotUrl(db: Db, storagePath: string): Promise<string | null> {
+	const { data, error } = await db.storage.from(PROOF_BUCKET).createSignedUrl(storagePath, 60);
+	if (error || !data) return null;
+	return data.signedUrl;
+}
+
+// ---------------------------------------------------------------------------
+// Campaign creation (host) and review (admin)
+// ---------------------------------------------------------------------------
+
+export type NewCampaignInput = {
+	title: string;
+	story: string;
+	goalCents: number;
+	category: CampaignRow['category'];
+	island: CampaignRow['island'];
+	location: string;
+	hostDisplayName: string;
+	coverImage: string;
+	coverImageWide: string;
+	coverAlt: string;
+	/** Which wording of the host confirmation they ticked (see attestation_statement). */
+	attestationVersion: string;
+	accounts: {
+		bankId: string;
+		accountName: string;
+		accountNumber: string;
+		branch: string;
+		handle: string;
+	}[];
+};
+
+/** URL-safe slug from a title, plus a short random tail so two "Help Ms. Rolle" pages never collide. */
+export function makeSlug(title: string): string {
+	const base = title
+		.toLowerCase()
+		.normalize('NFKD')
+		.replace(/[̀-ͯ]/g, '')
+		.replace(/[^a-z0-9]+/g, '-')
+		.replace(/^-+|-+$/g, '')
+		.slice(0, 48)
+		.replace(/-+$/g, '');
+	const tail = Array.from(crypto.getRandomValues(new Uint8Array(3)), (b) =>
+		(b % 36).toString(36)
+	).join('');
+	return `${base || 'campaign'}-${tail}`;
+}
+
+/**
+ * Create a draft, attach its receiving accounts, and submit it for review.
+ * The database forces new campaigns to draft and to the caller as host, so a
+ * tampered client cannot publish directly or create one for someone else.
+ */
+/** A campaign row that was created but may not have been submitted yet. */
+export type CampaignDraft = { id: string; slug: string; title: string };
+
+function campaignFields(input: NewCampaignInput) {
+	return {
+		title: input.title,
+		story: input.story,
+		goal_cents: input.goalCents,
+		category: input.category,
+		island: input.island,
+		location: input.location,
+		host_display_name: input.hostDisplayName,
+		cover_image: input.coverImage,
+		cover_image_wide: input.coverImageWide,
+		cover_alt: input.coverAlt
+	};
+}
+
+function accountRows(campaignId: string, input: NewCampaignInput) {
+	return input.accounts.map((a, position) => ({
+		campaign_id: campaignId,
+		position,
+		bank_id: a.bankId,
+		account_name: a.accountName,
+		account_number: a.accountNumber,
+		branch: a.branch,
+		handle: a.handle
+	}));
+}
+
+const ACCOUNT_KEYS = ['bank_id', 'account_name', 'account_number', 'branch', 'handle'] as const;
+
+function sameAccounts(a: Record<string, unknown>[], b: Record<string, unknown>[]): boolean {
+	const key = (rows: Record<string, unknown>[]) =>
+		JSON.stringify(rows.map((r) => ACCOUNT_KEYS.map((k) => r[k] ?? '')));
+	return key(a) === key(b);
+}
+
+async function insertDraft(
+	db: Db,
+	userId: string,
+	input: NewCampaignInput
+): Promise<CampaignDraft> {
+	for (let attempt = 0; attempt < 3; attempt++) {
+		const { data, error } = await db
+			.from('campaigns')
+			.insert({ slug: makeSlug(input.title), host_id: userId, ...campaignFields(input) })
+			.select('id, slug')
+			.single();
+		if (!error && data) {
+			const row = data as { id: string; slug: string };
+			return { id: row.id, slug: row.slug, title: input.title };
+		}
+		// 23505: slug already taken. Try another tail; anything else is real.
+		if (error && (error as { code?: string }).code !== '23505') throw toChipInError(error);
+	}
+	throw new ChipInError('slug_taken', 'Could not create the campaign. Try again.');
+}
+
+/** Bring an unsubmitted draft up to date with what the host has now. */
+async function refreshDraft(
+	db: Db,
+	draft: CampaignDraft,
+	input: NewCampaignInput,
+	status: string
+): Promise<CampaignDraft> {
+	const fields = campaignFields(input);
+	// A reviewed campaign keeps its address; only a draft gets a new one.
+	if (status === 'draft' && input.title !== draft.title) {
+		const slug = makeSlug(input.title);
+		const { error } = await db
+			.from('campaigns')
+			.update({ ...fields, slug })
+			.eq('id', draft.id);
+		if (!error) return { id: draft.id, slug, title: input.title };
+		if ((error as { code?: string }).code !== '23505') throw toChipInError(error);
+	}
+	const { error } = await db.from('campaigns').update(fields).eq('id', draft.id);
+	if (error) throw toChipInError(error);
+	return { ...draft, title: input.title };
+}
+
+/** Make the draft's live receiving accounts match the form, touching nothing if they already do. */
+async function syncAccounts(db: Db, campaignId: string, input: NewCampaignInput): Promise<void> {
+	const wanted = accountRows(campaignId, input);
+	const { data, error } = await db
+		.from('receiving_accounts')
+		.select('id, bank_id, account_name, account_number, branch, handle')
+		.eq('campaign_id', campaignId)
+		.is('retired_at', null)
+		.order('position', { ascending: true });
+	if (error) throw toChipInError(error);
+	const current = (data ?? []) as { id: string }[];
+	if (current.length > 0 && sameAccounts(current, wanted)) return;
+	if (current.length > 0) {
+		const { error: retireError } = await db
+			.from('receiving_accounts')
+			.update({ retired_at: new Date().toISOString() })
+			.in(
+				'id',
+				current.map((r) => r.id)
+			);
+		if (retireError) throw toChipInError(retireError);
+	}
+	const { error: insertError } = await db.from('receiving_accounts').insert(wanted);
+	if (insertError) throw toChipInError(insertError);
+}
+
+/**
+ * Create a campaign, add where donors send money, and submit it for review.
+ * ChipIn reviews every campaign before it can be seen; the database refuses
+ * anything else. Pass back the draft from a failed attempt (handed to
+ * `onDraft` as soon as it exists) and a retry finishes that campaign instead
+ * of creating a second one. If the earlier submit went through but its
+ * answer was lost, the retry sees that and stops.
+ */
+export async function createCampaign(
+	db: Db,
+	userId: string,
+	input: NewCampaignInput,
+	draft: CampaignDraft | null = null,
+	onDraft: (draft: CampaignDraft) => void = () => {}
+): Promise<{ id: string; slug: string }> {
+	let current = draft;
+	if (current) {
+		const { data, error } = await db
+			.from('campaigns')
+			.select('status')
+			.eq('id', current.id)
+			.maybeSingle();
+		if (error) throw toChipInError(error);
+		const status = (data as { status?: string } | null)?.status;
+		if (!status) {
+			current = null; // gone; start again
+		} else if (status !== 'draft' && status !== 'rejected') {
+			return { id: current.id, slug: current.slug }; // already submitted
+		} else {
+			current = await refreshDraft(db, current, input, status);
+			onDraft(current);
+		}
+	}
+	if (!current) {
+		current = await insertDraft(db, userId, input);
+		onDraft(current);
+	}
+	await syncAccounts(db, current.id, input);
+	// The host's confirmation is recorded last, after every edit, because the
+	// database only accepts a submission confirmed after the latest change.
+	await call(db, 'host_attest_campaign', {
+		p_campaign_id: current.id,
+		p_version: input.attestationVersion
+	});
+	await call(db, 'host_submit_campaign', { p_campaign_id: current.id });
+	return { id: current.id, slug: current.slug };
+}
+
+export async function fetchMyCampaigns(db: Db, userId: string): Promise<LiveCampaign[]> {
+	const { data, error } = await db
+		.from('campaigns')
+		.select(CAMPAIGN_COLUMNS)
+		.eq('host_id', userId)
+		.order('created_at', { ascending: false });
+	if (error) throw toChipInError(error);
+	const campaigns = ((data ?? []) as unknown as CampaignRow[]).map((row) => mapCampaign(row));
+	const flagged = campaigns.filter((c) => c.status === 'rejected' || c.status === 'paused');
+	if (flagged.length === 0) return campaigns;
+	// The reviewer's reason is the newest ChipIn (admin) decision that put the
+	// campaign in the state it is in now.
+	const { data: events, error: eventsError } = await db
+		.from('campaign_events')
+		.select('campaign_id, to_status, reason, created_at')
+		.in(
+			'campaign_id',
+			flagged.map((c) => c.id)
+		)
+		.eq('actor_kind', 'admin')
+		.order('created_at', { ascending: false });
+	if (eventsError) return campaigns; // the list still helps without notes
+	const notes = new Map<string, string>();
+	for (const e of (events ?? []) as { campaign_id: string; to_status: string; reason: string }[]) {
+		const c = flagged.find((f) => f.id === e.campaign_id);
+		if (c && !notes.has(c.id) && e.to_status === c.status && e.reason) notes.set(c.id, e.reason);
+	}
+	return campaigns.map((c) => (notes.has(c.id) ? { ...c, reviewNote: notes.get(c.id) } : c));
+}
+
+export async function amIAdmin(db: Db): Promise<boolean> {
+	const { data, error } = await db.rpc('is_admin');
+	return !error && data === true;
+}
+
+/** Campaigns waiting on a reviewer, with the accounts the reviewer must check. */
+export async function fetchReviewQueue(db: Db): Promise<LiveCampaign[]> {
+	const { data, error } = await db
+		.from('campaigns')
+		.select(CAMPAIGN_COLUMNS)
+		.in('status', ['submitted', 'under_review', 'paused'])
+		.order('updated_at', { ascending: true });
+	if (error) throw toChipInError(error);
+	const rows = (data ?? []) as unknown as CampaignRow[];
+	if (rows.length === 0) return [];
+	const { data: accounts, error: accountsError } = await db
+		.from('receiving_accounts')
+		.select('id, campaign_id, bank_id, account_name, account_number, branch, handle, tail')
+		.in(
+			'campaign_id',
+			rows.map((r) => r.id)
+		)
+		.is('retired_at', null)
+		.order('position');
+	if (accountsError) throw toChipInError(accountsError);
+	const byCampaign = new Map<string, AccountJson[]>();
+	for (const a of (accounts ?? []) as (AccountJson & { campaign_id: string })[]) {
+		byCampaign.set(a.campaign_id, [...(byCampaign.get(a.campaign_id) ?? []), a]);
+	}
+	return rows.map((row) => mapCampaign(row, (byCampaign.get(row.id) ?? []).map(mapAccount)));
+}
+
+export async function reviewCampaign(
+	db: Db,
+	campaignId: string,
+	to: 'active' | 'rejected' | 'under_review',
+	reason: string
+): Promise<void> {
+	await call(db, 'admin_set_campaign_status', {
+		p_campaign_id: campaignId,
+		p_to: to,
+		p_reason: reason
+	});
+}

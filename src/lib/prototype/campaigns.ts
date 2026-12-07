@@ -43,6 +43,8 @@ export function campaignIsland(campaign: PrototypeCampaign): CampaignIsland {
  * GET or a link preview. That is Option B from the threat model.
  */
 export type ReceivingAccount = {
+	/** Server id of the account. Present only for live campaigns; reports must name it. */
+	id?: string;
 	bankId: string;
 	accountName: string;
 	accountNumber: string;
