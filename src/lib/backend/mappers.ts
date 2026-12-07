@@ -50,6 +50,7 @@ export type CampaignRow = {
 	host_verified?: boolean;
 	host_avatar_path?: string | null;
 	host_kind?: 'person' | 'organisation';
+	expires_at?: string | null;
 };
 
 export type AccountJson = {
@@ -229,6 +230,7 @@ export function mapCampaign(row: CampaignRow, accounts: ReceivingAccount[] = [])
 		hostId: row.host_id,
 		hostAvatar: avatarUrl(row.host_avatar_path),
 		hostKind: row.host_kind === 'organisation' ? 'organisation' : 'person',
+		endsAt: row.expires_at ?? undefined,
 		coverImage: row.cover_image || fallback.image,
 		coverImageWide: row.cover_image_wide || row.cover_image || fallback.imageWide,
 		coverAlt: row.cover_alt || (row.cover_image ? '' : fallback.alt),

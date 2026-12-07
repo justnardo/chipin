@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { deadlineLabel, endOfDayInNassau, nassauDay } from '$lib/deadline';
+	import ShareButtons from '$lib/components/ShareButtons.svelte';
 	import { browser } from '$app/environment';
 	import { resolve } from '$app/paths';
 	import HostSignIn from '$lib/components/HostSignIn.svelte';
@@ -74,11 +76,15 @@
 	let island = $state<CampaignIsland>('np');
 	let story = $state('');
 	let goalInput = $state('5000');
+	/** Optional last day to give, YYYY-MM-DD on the Nassau calendar. */
+	let endDate = $state('');
+	const minEnd = nassauDay(1);
+	const maxEnd = nassauDay(365);
+	const previewDeadline = $derived(endDate ? deadlineLabel(endOfDayInNassau(endDate)) : '');
 	let coverId = $state<(typeof COVER_PRESETS)[number]['id']>('friends');
 	let error = $state('');
 	let publishing = $state(false);
 	let published = $state<{ slug: string; title: string; reviewPending: boolean } | null>(null);
-	let shareNote = $state('');
 
 	// Hosts routinely receive on more than one channel; each saved account becomes
 	// an option the donor can pick, and picking the bank they already use turns an
@@ -180,6 +186,10 @@
 			error = 'Set a goal of at least BSD $100.';
 			return;
 		}
+		if (endDate && (endDate < minEnd || endDate > maxEnd)) {
+			error = 'Pick an end date from tomorrow up to a year from now, or leave it blank.';
+			return;
+		}
 		error = '';
 		step = 'banking';
 	}
@@ -225,6 +235,7 @@
 			coverImageWide: cover.imageWide,
 			coverAlt: cover.alt,
 			attestationVersion: attestation.version,
+			endDate: endDate || undefined,
 			accounts
 		});
 		publishing = false;
@@ -234,34 +245,6 @@
 		}
 		published = { slug: result.slug, title: title.trim(), reviewPending: result.reviewPending };
 		step = 'done';
-	}
-
-	async function sharePublished() {
-		if (!published || !publishedHref) return;
-		const url = `${window.location.origin}${publishedHref}`;
-		const text = `${published.title} — chip in on ChipIn`;
-		try {
-			if (navigator.share) {
-				await navigator.share({ title: published.title, text, url });
-				shareNote = 'Shared — thank you.';
-				return;
-			}
-		} catch {
-			/* clipboard fallback */
-		}
-		try {
-			await navigator.clipboard.writeText(url);
-			shareNote = 'Link copied — paste it in WhatsApp.';
-		} catch {
-			shareNote = url;
-		}
-	}
-
-	function shareWhatsApp() {
-		if (!published || !publishedHref) return;
-		const url = `${window.location.origin}${publishedHref}`;
-		const text = encodeURIComponent(`${published.title}\nChip in here: ${url}`);
-		window.open(`https://wa.me/?text=${text}`, '_blank', 'noopener,noreferrer');
 	}
 </script>
 
@@ -364,6 +347,12 @@
 					</Field>
 					<Field label="Goal (BSD)">
 						<input type="text" inputmode="decimal" bind:value={goalInput} required />
+					</Field>
+					<Field
+						label="Last day to give (optional)"
+						hint="A deadline helps people act now. Leave it blank to keep your campaign open. Giving closes at midnight, Nassau time."
+					>
+						<input type="date" bind:value={endDate} min={minEnd} max={maxEnd} />
 					</Field>
 					<fieldset>
 						<legend>Cover photo</legend>
@@ -539,14 +528,7 @@
 						browser on this device.
 					</p>
 					<code class="share-url">{publishedHref}</code>
-					<div class="row-actions">
-						<button type="button" class="primary" onclick={sharePublished}>Copy / share link</button
-						>
-						<button type="button" class="ghost" onclick={shareWhatsApp}>WhatsApp</button>
-					</div>
-					{#if shareNote}
-						<p class="share-note" role="status">{shareNote}</p>
-					{/if}
+					<ShareButtons url={publishedHref} message={`${published.title}: chip in here`} emphasis />
 					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- publishedHref comes from resolve() -->
 					<a class="open-page" href={publishedHref}>Open your campaign page</a>
 				</section>
@@ -563,7 +545,11 @@
 							Hosted by <strong>{hostName.trim() || 'Your name'}</strong>
 							· {location.trim() || 'The Bahamas'}
 						</p>
-						<p class="amount">{goalCents ? formatGoal(goalCents) : 'BSD $0'} goal</p>
+						<p class="amount">
+							{goalCents ? formatGoal(goalCents) : 'BSD $0'} goal{previewDeadline
+								? ` · ${previewDeadline}`
+								: ''}
+						</p>
 						<ProgressCoinBar received={0} goal={goalCents ? goalCents / 100 : 1} />
 						<p class="story-preview">
 							{story.trim() || 'Your story will show here as you write it.'}
@@ -644,13 +630,6 @@
 		font-family: var(--font-mono);
 		font-size: var(--text-sm);
 		word-break: break-all;
-	}
-
-	.share-note {
-		margin: var(--space-3) 0 0;
-		color: var(--status-received);
-		font-size: var(--text-sm);
-		font-weight: 600;
 	}
 
 	.open-page {

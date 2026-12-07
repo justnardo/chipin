@@ -297,6 +297,7 @@
 					hostAvatar={campaign.hostAvatar}
 					hostKind={campaign.hostKind}
 					hostVerified={campaign.hostVerified}
+					endsAt={campaign.endsAt}
 				/>
 			{/each}
 		</div>

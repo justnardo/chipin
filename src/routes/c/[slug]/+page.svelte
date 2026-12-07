@@ -13,25 +13,47 @@
 	import Button from '$lib/components/Button.svelte';
 	import ProgressCoinBar from '$lib/components/ProgressCoinBar.svelte';
 	import ReportCampaign from '$lib/components/ReportCampaign.svelte';
+	import ShareButtons from '$lib/components/ShareButtons.svelte';
 	import SiteFooter from '$lib/components/SiteFooter.svelte';
 	import SiteHeader from '$lib/components/SiteHeader.svelte';
 	import StatusChip from '$lib/components/StatusChip.svelte';
 	import StickyChipInBar from '$lib/components/StickyChipInBar.svelte';
 	import SupportWall from '$lib/components/SupportWall.svelte';
 	import UpdateFeed from '$lib/components/UpdateFeed.svelte';
+	import LatestGift from '$lib/components/LatestGift.svelte';
+	import RecentGifts from '$lib/components/RecentGifts.svelte';
+	import { deadlineLabel, endDateText, timeAgo } from '$lib/deadline';
 	import VerifiedBadge from '$lib/components/VerifiedBadge.svelte';
 	import { COVER_PRESETS, coverBand, formatGoal } from '$lib/prototype/campaigns';
 	import { PHOTO_BAND, PROTOTYPE_PHOTO_DISCLOSURE } from '$lib/prototype/photos';
-	import { dataMode, hostProfileId, loadCampaign, type CampaignView } from '$lib/data';
+	import {
+		dataMode,
+		hostProfileId,
+		loadCampaign,
+		loadRecentGifts,
+		type CampaignView,
+		type PublicGift
+	} from '$lib/data';
 
 	const live = dataMode === 'live';
 
 	let campaign = $state<CampaignView | null>(null);
 	let loaded = $state(false);
-	let shareNote = $state('');
 	let receivedCents = $state(0);
 	/** Null when the backend keeps the report count private (live mode). */
 	let supporters = $state<number | null>(0);
+	let recent = $state<PublicGift[]>([]);
+
+	/** The latest confirmed gifts, as the gift line and the list draw them. */
+	const gifts = $derived(
+		recent.map((g) => ({
+			name: g.name,
+			amount: g.amountCents / 100,
+			when: timeAgo(g.at),
+			confirmed: true
+		}))
+	);
+	const deadline = $derived(deadlineLabel(campaign?.endsAt));
 
 	/** Stock photography needs its disclosure; a host's own photo does not. */
 	const stockCover = $derived(!live || COVER_PRESETS.some((p) => p.image === campaign?.coverImage));
@@ -46,6 +68,10 @@
 		if (!browser) return;
 		const wanted = slug;
 		loaded = false;
+		recent = [];
+		loadRecentGifts(wanted).then((list) => {
+			if (wanted === slug) recent = list;
+		});
 		loadCampaign(wanted)
 			.then((found) => {
 				if (wanted !== slug) return;
@@ -60,34 +86,6 @@
 				loaded = true;
 			});
 	});
-
-	async function shareCampaign() {
-		if (!campaign) return;
-		const url = window.location.href;
-		const text = `${campaign.title} — chip in on ChipIn`;
-		try {
-			if (navigator.share) {
-				await navigator.share({ title: campaign.title, text, url });
-				shareNote = 'Thanks for sharing.';
-				return;
-			}
-		} catch {
-			/* clipboard fallback */
-		}
-		try {
-			await navigator.clipboard.writeText(url);
-			shareNote = 'Campaign link copied — paste it in WhatsApp.';
-		} catch {
-			shareNote = 'Copy this link: ' + url;
-		}
-	}
-
-	function shareWhatsApp() {
-		if (!campaign) return;
-		const url = window.location.href;
-		const text = encodeURIComponent(`${campaign.title}\nChip in here: ${url}`);
-		window.open(`https://wa.me/?text=${text}`, '_blank', 'noopener,noreferrer');
-	}
 </script>
 
 <svelte:head>
@@ -192,19 +190,35 @@
 						goal={campaign.goalCents / 100}
 						showLabel={false}
 					/>
-					{#if supporters !== null}
-						<p class="gifts">{supporters} {supporters === 1 ? 'gift' : 'gifts'} so far</p>
+					{#if supporters !== null || deadline}
+						<p class="gifts">
+							{#if supporters !== null}{supporters}
+								{supporters === 1 ? 'gift' : 'gifts'} so far{/if}
+							{#if supporters !== null && deadline}<span aria-hidden="true"> · </span>{/if}
+							{#if deadline}
+								<span class="deadline" class:ended={deadline === 'Ended'}>
+									<svg viewBox="0 0 24 24" aria-hidden="true"
+										><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></svg
+									>
+									{deadline}{deadline !== 'Ended' && campaign.endsAt
+										? ` · ends ${endDateText(campaign.endsAt)}`
+										: ''}
+								</span>
+							{/if}
+						</p>
+					{/if}
+					{#if live && campaign.status === 'active'}
+						<LatestGift {gifts} />
 					{/if}
 					<Button full href={resolve('/c/[slug]/chip-in', { slug: campaign.slug })}>
 						Chip in now
 					</Button>
-					<div class="share-row">
-						<Button variant="secondary" size="md" full onclick={shareWhatsApp}>WhatsApp</Button>
-						<Button variant="secondary" size="md" full onclick={shareCampaign}>Share</Button>
+					<div class="share">
+						<ShareButtons
+							url={resolve('/c/[slug]', { slug: campaign.slug })}
+							message={`${campaign.title}: chip in here`}
+						/>
 					</div>
-					{#if shareNote}
-						<p class="note" role="status">{shareNote}</p>
-					{/if}
 				</div>
 
 				<section class="confidence" aria-labelledby="confidence-heading">
@@ -241,7 +255,19 @@
 					<p>{campaign.story}</p>
 				</article>
 				<UpdateFeed campaignSlug={campaign.slug} campaignId={live ? campaign.id : undefined} />
-				<SupportWall campaignSlug={campaign.slug} campaignId={live ? campaign.id : undefined} />
+				{#if gifts.length > 0}
+					<RecentGifts
+						{gifts}
+						note="Only gifts the host has confirmed appear here. Each donor chooses whether to show their name."
+					/>
+				{/if}
+				<SupportWall
+					campaignSlug={campaign.slug}
+					campaignId={live ? campaign.id : undefined}
+					hostName={campaign.hostName}
+					hostAvatar={campaign.hostAvatar}
+					hostKind={campaign.hostKind}
+				/>
 			</div>
 		</section>
 
@@ -325,6 +351,7 @@
 
 	.side {
 		display: grid;
+		min-width: 0;
 		grid-area: side;
 		align-content: start;
 		gap: var(--space-4);
@@ -413,24 +440,35 @@
 		font-weight: 700;
 	}
 
+	.deadline {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		color: var(--ink);
+		font-weight: 600;
+	}
+
+	.deadline.ended {
+		color: var(--status-dispute);
+	}
+
+	.deadline svg {
+		width: 15px;
+		height: 15px;
+		fill: none;
+		stroke: currentColor;
+		stroke-linecap: round;
+		stroke-width: 2;
+	}
+
 	.gifts {
 		margin: 0 0 var(--space-4);
 		color: var(--ink-60);
 		font-size: var(--text-sm);
 	}
 
-	.share-row {
-		display: grid;
-		grid-template-columns: 1fr 1fr;
-		gap: var(--space-3);
+	.share {
 		margin-top: var(--space-3);
-	}
-
-	.note {
-		margin: var(--space-4) 0 0;
-		color: var(--ink-60);
-		font-size: var(--text-xs);
-		text-align: center;
 	}
 
 	.confidence {

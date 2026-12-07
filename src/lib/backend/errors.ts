@@ -52,7 +52,8 @@ const MESSAGES: Record<string, string> = {
 	owner_decides: 'Approve or decline this check.',
 	bad_outcome: 'Choose what to do with these reports.',
 	not_verified: 'This host is not verified.',
-	avatar_not_yours: 'That photo belongs to another account. Upload your own.'
+	avatar_not_yours: 'That photo belongs to another account. Upload your own.',
+	bad_end_date: 'Pick an end date from tomorrow up to a year from now.'
 };
 
 const GENERIC = 'Something went wrong. Check your connection and try again.';

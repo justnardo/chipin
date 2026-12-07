@@ -15,6 +15,7 @@ import { supabase } from '$lib/backend/client';
 import { liveMode } from '$lib/backend/config';
 import { friendlyMessage } from '$lib/backend/errors';
 import * as live from '$lib/backend/live';
+import { endOfDayInNassau } from '$lib/deadline';
 import * as safety from '$lib/backend/safety';
 import * as community from '$lib/backend/community';
 import * as profile from '$lib/backend/profile';
@@ -403,6 +404,7 @@ export async function createCampaign(
 			coverImage: input.coverImage,
 			coverImageWide: input.coverImageWide,
 			coverAlt: input.coverAlt,
+			endsAt: input.endDate ? endOfDayInNassau(input.endDate) : undefined,
 			receivingAccounts: input.accounts
 		});
 		return { slug: saved.slug, reviewPending: false, error: '' };
@@ -797,5 +799,31 @@ export async function markNotificationsRead(ids?: number[]): Promise<string> {
 		return '';
 	} catch (err) {
 		return friendlyMessage(err);
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Recent gifts
+// ---------------------------------------------------------------------------
+
+export type { PublicGift } from '$lib/backend/live';
+
+/** Latest confirmed gifts for the campaign page. Empty in the prototype. */
+export async function loadRecentGifts(slug: string): Promise<live.PublicGift[]> {
+	if (!liveMode) return [];
+	try {
+		return await live.fetchRecentGifts(supabase(), slug);
+	} catch {
+		return [];
+	}
+}
+
+/** Show (or hide) the donor's name on the campaign page. Best effort. */
+export async function showDonorName(token: string, show: boolean): Promise<boolean> {
+	if (!liveMode) return false;
+	try {
+		return await live.setDonorNameShown(supabase(), token, show);
+	} catch {
+		return false;
 	}
 }

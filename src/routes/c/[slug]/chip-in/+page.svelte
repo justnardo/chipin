@@ -6,6 +6,7 @@
 	import DateSentField from '$lib/components/DateSentField.svelte';
 	import Field from '$lib/components/Field.svelte';
 	import ReceiptScanner from '$lib/components/ReceiptScanner.svelte';
+	import ShareButtons from '$lib/components/ShareButtons.svelte';
 	import BankMark from '$lib/components/BankMark.svelte';
 	import { getBank, resolveRail, settlementWindow } from '$lib/prototype/banks';
 	import { accountTail, type ReceivingAccount } from '$lib/prototype/campaigns';
@@ -15,6 +16,7 @@
 		dataMode,
 		loadContribution,
 		newStatusToken,
+		showDonorName,
 		submitDonorReport,
 		type CampaignView
 	} from '$lib/data';
@@ -45,6 +47,8 @@
 	let statusHref = $state('');
 	let selectedSuggestion = $state<number | 'custom'>(50);
 	let donorName = $state('');
+	/** The donor's choice to show their name with their gift on the campaign page. */
+	let showName = $state(false);
 	/** Raw scanner output, kept so the host's checks compare against the unedited reading. */
 	let receipt = $state<ExtractedReceipt | null>(null);
 	/** The screenshot itself. Sent to the host only in live mode. */
@@ -205,13 +209,6 @@
 		}
 	}
 
-	function shareWhatsApp() {
-		if (!campaign) return;
-		const url = new URL(campaignHref, window.location.origin).href;
-		const text = encodeURIComponent(`I just chipped in to ${campaign.title}. Join me: ${url}`);
-		window.open(`https://wa.me/?text=${text}`, '_blank', 'noopener,noreferrer');
-	}
-
 	function pickAmount(amount: number) {
 		selectedSuggestion = amount;
 		pledgeInput = String(amount);
@@ -275,6 +272,10 @@
 				screenshot: live ? screenshot : null
 			});
 			screenshotError = result.screenshotError ?? '';
+			if (live && showName && donorName.trim()) {
+				// Best effort: the gift is reported either way.
+				void showDonorName(result.statusToken, true);
+			}
 			submittedId = result.statusToken.slice(0, 8);
 			statusHref = resolve('/c/[slug]/status/[token]', {
 				slug: campaign.slug,
@@ -554,10 +555,19 @@
 					</Field>
 					<Field
 						label="Your name (optional)"
-						hint="Only the host sees this. Leave it blank to stay anonymous."
+						hint="The host sees this. Leave it blank to stay anonymous."
 					>
 						<input type="text" bind:value={donorName} maxlength="80" autocomplete="name" />
 					</Field>
+					{#if live && donorName.trim()}
+						<label class="check">
+							<input type="checkbox" bind:checked={showName} />
+							<span
+								>Show my name with my gift on the campaign page, once the host confirms it.
+								<em>Otherwise it shows as “A neighbour”.</em></span
+							>
+						</label>
+					{/if}
 					<Field
 						label="Email or mobile for updates (optional)"
 						hint="So the host can tell you when it’s confirmed, or ask you something."
@@ -634,7 +644,11 @@
 
 				<div class="action-bar">
 					<p class="fine strong">One share can bring in more than one gift.</p>
-					<button type="button" class="primary" onclick={shareWhatsApp}>Share on WhatsApp</button>
+					<ShareButtons
+						url={campaignHref}
+						message={`I just chipped in to ${campaign.title}. Join me`}
+						emphasis
+					/>
 					<a class="text-link" href={campaignHref}>Back to the campaign</a>
 					{#if !live}
 						<a class="text-link" href={resolve('/c/[slug]/host', { slug: campaign.slug })}
@@ -975,6 +989,28 @@
 
 	.card > p {
 		color: var(--ink-60);
+	}
+
+	.check {
+		display: flex;
+		align-items: flex-start;
+		gap: var(--space-3);
+		font-size: var(--text-sm);
+		cursor: pointer;
+	}
+
+	.check input {
+		width: 20px;
+		height: 20px;
+		flex: none;
+		margin-top: 1px;
+		accent-color: var(--aqua-deep);
+	}
+
+	.check em {
+		display: block;
+		color: var(--ink-60);
+		font-style: normal;
 	}
 
 	.report-form {

@@ -8,6 +8,7 @@
 	import Avatar from './Avatar.svelte';
 	import ProgressCoinBar from './ProgressCoinBar.svelte';
 	import StatusChip from './StatusChip.svelte';
+	import { deadlineLabel } from '$lib/deadline';
 
 	let {
 		title,
@@ -21,7 +22,8 @@
 		hostName = '',
 		hostAvatar = '',
 		hostKind = 'person',
-		hostVerified = false
+		hostVerified = false,
+		endsAt = undefined
 	}: {
 		title: string;
 		category: string;
@@ -35,7 +37,11 @@
 		hostAvatar?: string;
 		hostKind?: 'person' | 'organisation';
 		hostVerified?: boolean;
+		/** When giving closes, if the host set an end date. */
+		endsAt?: string;
 	} = $props();
+
+	const deadline = $derived(deadlineLabel(endsAt));
 
 	// href arrives already resolved by the caller; see discover/+page.svelte.
 
@@ -95,6 +101,14 @@
 				<span><strong>{money.format(received)}</strong> of {money.format(goal)}</span>
 				<span class="pct">{percent}%</span>
 			</p>
+			{#if deadline}
+				<p class="deadline" class:ended={deadline === 'Ended'}>
+					<svg viewBox="0 0 24 24" aria-hidden="true"
+						><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></svg
+					>
+					{deadline}
+				</p>
+			{/if}
 		</div>
 	</div>
 </article>
@@ -258,6 +272,29 @@
 
 	.figures strong {
 		color: var(--ink);
+	}
+
+	.deadline {
+		display: flex;
+		align-items: center;
+		gap: 4px;
+		margin: var(--space-2) 0 0;
+		color: var(--ink);
+		font-size: var(--text-xs);
+		font-weight: 700;
+	}
+
+	.deadline.ended {
+		color: var(--status-dispute);
+	}
+
+	.deadline svg {
+		width: 14px;
+		height: 14px;
+		fill: none;
+		stroke: currentColor;
+		stroke-linecap: round;
+		stroke-width: 2;
 	}
 
 	.pct {
