@@ -14,7 +14,6 @@
 	import SiteFooter from '$lib/components/SiteFooter.svelte';
 	import SiteHeader from '$lib/components/SiteHeader.svelte';
 	import StatusChip from '$lib/components/StatusChip.svelte';
-	import { formatGoal } from '$lib/prototype/campaigns';
 	import {
 		dataMode,
 		hostSignOut,
@@ -244,15 +243,6 @@
 	}
 
 	.note,
-	.money {
-		margin: 0;
-		color: var(--ink-60);
-	}
-
-	.money strong {
-		color: var(--ink);
-	}
-
 	.empty p {
 		margin: 0;
 	}
