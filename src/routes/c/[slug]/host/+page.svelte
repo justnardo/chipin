@@ -209,8 +209,8 @@
 			{/if}
 		</section>
 
-		<UpdateFeed campaignSlug={campaign.slug} isHost />
-		<SupportWall campaignSlug={campaign.slug} isHost />
+		<UpdateFeed campaignSlug={campaign.slug} campaignId={live ? campaign.id : undefined} isHost />
+		<SupportWall campaignSlug={campaign.slug} campaignId={live ? campaign.id : undefined} isHost />
 	{/if}
 </main>
 

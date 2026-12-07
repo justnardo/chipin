@@ -152,8 +152,8 @@
 					<p class="eyebrow">Their story</p>
 					<p>{campaign.story}</p>
 				</article>
-				<UpdateFeed campaignSlug={campaign.slug} />
-				<SupportWall campaignSlug={campaign.slug} />
+				<UpdateFeed campaignSlug={campaign.slug} campaignId={live ? campaign.id : undefined} />
+				<SupportWall campaignSlug={campaign.slug} campaignId={live ? campaign.id : undefined} />
 			</div>
 
 			<aside class="card accent">

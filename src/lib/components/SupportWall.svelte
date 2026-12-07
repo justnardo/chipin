@@ -1,23 +1,26 @@
 <script lang="ts">
 	import { browser } from '$app/environment';
 	import Field from '$lib/components/Field.svelte';
-	import {
-		addHostReply,
-		addSupport,
-		loadSupport,
-		RAINBOW_SUPPORT_SEED,
-		type SupportMessage
-	} from '$lib/prototype/support';
+	import { loadSupport, postSupport, replyToSupport, setSupportHidden } from '$lib/data';
+	import { RAINBOW_SUPPORT_SEED, type SupportMessage } from '$lib/prototype/support';
 
 	let {
 		campaignSlug,
+		campaignId = undefined,
 		isHost = false
 	}: {
 		campaignSlug: string;
+		/** Live campaigns: everyone shares one wall, kept in the database. */
+		campaignId?: string;
 		isHost?: boolean;
 	} = $props();
 
-	let messages = $state<SupportMessage[]>([]);
+	/** Live hosts can hide a note from the public page and reply to it once. */
+	const live = $derived(Boolean(campaignId));
+
+	let messages = $state<(SupportMessage & { hidden?: boolean })[]>([]);
+	let posting = $state(false);
+	let rowError = $state<Record<string, string>>({});
 	let name = $state('');
 	let message = $state('');
 	let error = $state('');
@@ -25,9 +28,14 @@
 	let replyDrafts = $state<Record<string, string>>({});
 	let openReply = $state<string | null>(null);
 
-	function refresh() {
-		const stored = loadSupport(campaignSlug);
-		if (campaignSlug === 'rainbow') {
+	async function refresh() {
+		let stored: (SupportMessage & { hidden?: boolean })[] = [];
+		try {
+			stored = await loadSupport({ slug: campaignSlug, campaignId });
+		} catch {
+			stored = [];
+		}
+		if (campaignSlug === 'rainbow' && !campaignId) {
 			const seeds = RAINBOW_SUPPORT_SEED.filter((seed) => !stored.some((s) => s.id === seed.id));
 			messages = [...stored, ...seeds];
 			return;
@@ -38,34 +46,51 @@
 	$effect(() => {
 		if (!browser) return;
 		void campaignSlug;
-		refresh();
+		void campaignId;
+		void refresh();
 	});
 
-	function submit(event: Event) {
+	async function submit(event: Event) {
 		event.preventDefault();
+		if (posting) return;
 		if (message.trim().length < 8) {
 			error = 'Write a short note of support.';
 			return;
 		}
-		error = '';
-		addSupport({
-			campaignSlug,
-			name: name.trim() || 'Anonymous',
-			message: message.trim()
-		});
+		posting = true;
+		error = await postSupport(
+			{ slug: campaignSlug, campaignId },
+			name.trim() || 'Anonymous',
+			message.trim()
+		);
+		posting = false;
+		if (error) return;
 		name = '';
 		message = '';
 		notice = 'Thank you — your words are on the wall.';
-		refresh();
+		await refresh();
 	}
 
-	function submitReply(id: string) {
+	async function submitReply(id: string) {
 		const draft = (replyDrafts[id] ?? '').trim();
 		if (draft.length < 4) return;
-		addHostReply(id, draft);
+		const failed = await replyToSupport({ slug: campaignSlug, campaignId }, id, draft);
+		if (failed) {
+			rowError = { ...rowError, [id]: failed };
+			return;
+		}
 		replyDrafts = { ...replyDrafts, [id]: '' };
 		openReply = null;
-		refresh();
+		await refresh();
+	}
+
+	async function toggleHidden(entry: SupportMessage & { hidden?: boolean }) {
+		const failed = await setSupportHidden(entry.id, !entry.hidden);
+		if (failed) {
+			rowError = { ...rowError, [entry.id]: failed };
+			return;
+		}
+		await refresh();
 	}
 </script>
 
@@ -89,16 +114,17 @@
 		{#if notice}
 			<p class="notice" role="status">{notice}</p>
 		{/if}
-		<button type="submit">Post support</button>
+		<button type="submit" disabled={posting}>{posting ? 'Posting…' : 'Post support'}</button>
 	</form>
 
 	<ul class="list">
 		{#each messages as entry (entry.id)}
 			<li>
 				<div class="avatar" aria-hidden="true">{entry.name.slice(0, 1)}</div>
-				<div class="thread">
+				<div class="thread" class:hidden-note={entry.hidden}>
 					<p class="meta">
 						<strong>{entry.name}</strong>
+						{#if entry.hidden}<span class="hidden-label">· Hidden from the public</span>{/if}
 					</p>
 					<p class="body">{entry.message}</p>
 
@@ -128,9 +154,21 @@
 								</div>
 							</div>
 						{:else}
-							<button type="button" class="reply-toggle" onclick={() => (openReply = entry.id)}>
-								Reply
-							</button>
+							<div class="host-actions">
+								{#if !live || entry.replies.length === 0}
+									<button type="button" class="reply-toggle" onclick={() => (openReply = entry.id)}>
+										Reply
+									</button>
+								{/if}
+								{#if live}
+									<button type="button" class="reply-toggle" onclick={() => toggleHidden(entry)}>
+										{entry.hidden ? 'Show on page' : 'Hide from page'}
+									</button>
+								{/if}
+							</div>
+						{/if}
+						{#if rowError[entry.id]}
+							<p class="error" role="alert">{rowError[entry.id]}</p>
 						{/if}
 					{/if}
 				</div>
@@ -140,6 +178,21 @@
 </section>
 
 <style>
+	.host-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-4);
+	}
+
+	.hidden-note {
+		opacity: 0.65;
+	}
+
+	.hidden-label {
+		color: var(--status-dispute);
+		font-weight: 600;
+	}
+
 	.wall {
 		margin-top: var(--space-8);
 		padding-top: var(--space-7);

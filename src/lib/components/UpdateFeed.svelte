@@ -1,21 +1,25 @@
 <script lang="ts">
 	import { browser } from '$app/environment';
 	import Field from '$lib/components/Field.svelte';
+	import { loadUpdates, postUpdate } from '$lib/data';
 	import {
-		addUpdate,
 		formatUpdateDate,
-		loadUpdates,
 		RAINBOW_UPDATE_SEED,
 		type CampaignUpdate
 	} from '$lib/prototype/updates';
 
 	let {
 		campaignSlug,
+		campaignId = undefined,
 		isHost = false
 	}: {
 		campaignSlug: string;
+		/** Live campaigns: read and post through the shared table. */
+		campaignId?: string;
 		isHost?: boolean;
 	} = $props();
+
+	let posting = $state(false);
 
 	let updates = $state<CampaignUpdate[]>([]);
 	let title = $state('');
@@ -24,9 +28,14 @@
 	let notice = $state('');
 	let formOpen = $state(false);
 
-	function refresh() {
-		const stored = loadUpdates(campaignSlug);
-		if (campaignSlug === 'rainbow') {
+	async function refresh() {
+		let stored: CampaignUpdate[] = [];
+		try {
+			stored = await loadUpdates({ slug: campaignSlug, campaignId });
+		} catch {
+			stored = [];
+		}
+		if (campaignSlug === 'rainbow' && !campaignId) {
 			const seeds = RAINBOW_UPDATE_SEED.filter((seed) => !stored.some((u) => u.id === seed.id));
 			updates = [...stored, ...seeds];
 			return;
@@ -37,22 +46,26 @@
 	$effect(() => {
 		if (!browser) return;
 		void campaignSlug;
-		refresh();
+		void campaignId;
+		void refresh();
 	});
 
-	function submit(event: Event) {
+	async function submit(event: Event) {
 		event.preventDefault();
+		if (posting) return;
 		if (title.trim().length < 4 || body.trim().length < 12) {
 			error = 'Give the update a short title and a sentence or two.';
 			return;
 		}
-		error = '';
-		addUpdate({ campaignSlug, title: title.trim(), body: body.trim() });
+		posting = true;
+		error = await postUpdate({ slug: campaignSlug, campaignId }, title.trim(), body.trim());
+		posting = false;
+		if (error) return;
 		title = '';
 		body = '';
 		formOpen = false;
 		notice = 'Update posted to the campaign.';
-		refresh();
+		await refresh();
 	}
 </script>
 
@@ -73,7 +86,7 @@
 					<p class="error" role="alert">{error}</p>
 				{/if}
 				<div class="compose-actions">
-					<button type="submit">Post update</button>
+					<button type="submit" disabled={posting}>{posting ? 'Posting…' : 'Post update'}</button>
 					<button type="button" class="ghost" onclick={() => (formOpen = false)}>Cancel</button>
 				</div>
 			</form>

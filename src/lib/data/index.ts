@@ -16,6 +16,7 @@ import { liveMode } from '$lib/backend/config';
 import { friendlyMessage } from '$lib/backend/errors';
 import * as live from '$lib/backend/live';
 import * as safety from '$lib/backend/safety';
+import * as community from '$lib/backend/community';
 import type { LiveCampaign, ReportView } from '$lib/backend/mappers';
 import {
 	accountTail,
@@ -28,6 +29,10 @@ import {
 } from '$lib/prototype/campaigns';
 import type { ExtractedReceipt } from '$lib/prototype/receipt';
 import * as proto from '$lib/prototype/reports';
+import * as protoSupport from '$lib/prototype/support';
+import type { SupportMessage } from '$lib/prototype/support';
+import * as protoUpdates from '$lib/prototype/updates';
+import type { CampaignUpdate } from '$lib/prototype/updates';
 
 export type { LiveCampaign, ReportCheck, ReportView } from '$lib/backend/mappers';
 
@@ -566,6 +571,91 @@ export async function decideVerification(
 ): Promise<string> {
 	try {
 		await safety.decideVerification(supabase(), verificationId, decision, note);
+		return '';
+	} catch (err) {
+		return friendlyMessage(err);
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Campaign updates and words of support
+// ---------------------------------------------------------------------------
+
+export type { LiveSupportMessage } from '$lib/backend/community';
+
+/**
+ * Where a campaign's updates and notes live. Live campaigns use the shared
+ * tables, so everyone sees the same wall; the prototype keeps this browser's
+ * copy, as before.
+ */
+export type CommunityTarget = { slug: string; campaignId?: string };
+
+const isLiveTarget = (t: CommunityTarget): t is { slug: string; campaignId: string } =>
+	liveMode && Boolean(t.campaignId);
+
+export async function loadUpdates(t: CommunityTarget): Promise<CampaignUpdate[]> {
+	if (!isLiveTarget(t)) return protoUpdates.loadUpdates(t.slug);
+	return community.fetchUpdates(supabase(), t.campaignId, t.slug);
+}
+
+export async function postUpdate(t: CommunityTarget, title: string, body: string): Promise<string> {
+	if (!isLiveTarget(t)) {
+		protoUpdates.addUpdate({ campaignSlug: t.slug, title, body });
+		return '';
+	}
+	try {
+		await community.postUpdate(supabase(), t.campaignId, title, body);
+		return '';
+	} catch (err) {
+		return friendlyMessage(err);
+	}
+}
+
+export async function loadSupport(
+	t: CommunityTarget
+): Promise<(SupportMessage & { hidden?: boolean })[]> {
+	if (!isLiveTarget(t)) return protoSupport.loadSupport(t.slug);
+	return community.fetchSupport(supabase(), t.campaignId, t.slug);
+}
+
+export async function postSupport(
+	t: CommunityTarget,
+	name: string,
+	message: string
+): Promise<string> {
+	if (!isLiveTarget(t)) {
+		protoSupport.addSupport({ campaignSlug: t.slug, name, message });
+		return '';
+	}
+	try {
+		await community.postSupport(supabase(), t.campaignId, name, message);
+		return '';
+	} catch (err) {
+		return friendlyMessage(err);
+	}
+}
+
+export async function replyToSupport(
+	t: CommunityTarget,
+	id: string,
+	reply: string
+): Promise<string> {
+	if (!isLiveTarget(t)) {
+		protoSupport.addHostReply(id, reply);
+		return '';
+	}
+	try {
+		await community.replyToSupport(supabase(), id, reply);
+		return '';
+	} catch (err) {
+		return friendlyMessage(err);
+	}
+}
+
+export async function setSupportHidden(id: string, hidden: boolean): Promise<string> {
+	if (!liveMode) return '';
+	try {
+		await community.setSupportHidden(supabase(), id, hidden);
 		return '';
 	} catch (err) {
 		return friendlyMessage(err);
