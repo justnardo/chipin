@@ -17,6 +17,8 @@ import { friendlyMessage } from '$lib/backend/errors';
 import * as live from '$lib/backend/live';
 import * as safety from '$lib/backend/safety';
 import * as community from '$lib/backend/community';
+import * as profile from '$lib/backend/profile';
+import * as notifications from '$lib/backend/notifications';
 import type { LiveCampaign, ReportView } from '$lib/backend/mappers';
 import {
 	accountTail,
@@ -656,6 +658,142 @@ export async function setSupportHidden(id: string, hidden: boolean): Promise<str
 	if (!liveMode) return '';
 	try {
 		await community.setSupportHidden(supabase(), id, hidden);
+		return '';
+	} catch (err) {
+		return friendlyMessage(err);
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Host profiles and faces
+// ---------------------------------------------------------------------------
+
+export type {
+	HostKind,
+	HostProfile,
+	MyHostProfile,
+	ProfileEdits,
+	PublicHostProfile
+} from '$lib/backend/profile';
+export { BIO_MAX, checkAvatarFile, checkProfile } from '$lib/backend/profile';
+
+/** A stable id for a prototype host: its name, as a URL slug. */
+export function prototypeHostId(name: string): string {
+	return name
+		.toLowerCase()
+		.normalize('NFKD')
+		.replace(/[^a-z0-9]+/g, '-')
+		.replace(/^-+|-+$/g, '');
+}
+
+/** Where a campaign's host profile lives. */
+export function hostProfileId(c: { hostId?: string; hostName: string }): string {
+	return liveMode ? (c.hostId ?? '') : prototypeHostId(c.hostName);
+}
+
+export type HostProfilePage = {
+	profile: profile.PublicHostProfile;
+	campaigns: CardCampaign[];
+};
+
+/** The public profile page, or null when there is nothing public to show. */
+export async function loadHostProfile(id: string): Promise<HostProfilePage | null> {
+	if (!liveMode) {
+		const campaigns = catalogueCards()
+			.filter((c) => prototypeHostId(c.hostName) === id)
+			.map((c) => ({ ...c, hasPage: c.hasPage }));
+		if (campaigns.length === 0) return null;
+		const first = campaigns[0];
+		return {
+			profile: {
+				id,
+				displayName: first.hostName,
+				bio: '',
+				kind: first.hostKind ?? 'organisation',
+				avatarPath: null,
+				avatarUrl: first.hostAvatar ?? '',
+				verified: false,
+				memberSince: first.createdAt,
+				raisedCents: campaigns.reduce((sum, c) => sum + c.attestedCents, 0),
+				campaignCount: campaigns.length
+			},
+			campaigns
+		};
+	}
+	const db = supabase();
+	const found = await profile.fetchPublicProfile(db, id);
+	if (!found) return null;
+	const campaigns = (await live.fetchHostPublicCampaigns(db, id)).map(toCard);
+	return { profile: found, campaigns };
+}
+
+/** The signed-in host's profile with menu counts; null when signed out or in the prototype. */
+export async function loadMyProfile(): Promise<profile.MyHostProfile | null> {
+	if (!liveMode) return null;
+	try {
+		return await profile.fetchMyProfile(supabase());
+	} catch {
+		return null;
+	}
+}
+
+/** '' on success, otherwise the sentence to show. */
+export async function saveMyProfile(edits: profile.ProfileEdits): Promise<string> {
+	try {
+		const db = supabase();
+		const user = await live.currentUser(db);
+		if (!user) return 'Sign in again to save your profile.';
+		await profile.saveProfile(db, user.id, edits);
+		return '';
+	} catch (err) {
+		return err instanceof Error && !('code' in err) ? err.message : friendlyMessage(err);
+	}
+}
+
+/** Shrinks, uploads and sets a new profile photo. '' on success. */
+export async function setMyPhoto(file: File, previousPath: string | null): Promise<string> {
+	const problem = profile.checkAvatarFile(file);
+	if (problem) return problem;
+	try {
+		const db = supabase();
+		const user = await live.currentUser(db);
+		if (!user) return 'Sign in again to change your photo.';
+		const small = await profile.shrinkPhoto(file);
+		await profile.uploadAvatar(db, user.id, small, previousPath);
+		return '';
+	} catch (err) {
+		return friendlyMessage(err);
+	}
+}
+
+export async function removeMyPhoto(previousPath: string | null): Promise<string> {
+	try {
+		const db = supabase();
+		const user = await live.currentUser(db);
+		if (!user) return 'Sign in again to change your photo.';
+		await profile.removeAvatar(db, user.id, previousPath);
+		return '';
+	} catch (err) {
+		return friendlyMessage(err);
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Notifications
+// ---------------------------------------------------------------------------
+
+export type { AppNotification } from '$lib/backend/notifications';
+export { safeLink } from '$lib/backend/notifications';
+
+export async function loadNotifications(): Promise<notifications.AppNotification[]> {
+	if (!liveMode) return [];
+	return notifications.fetchNotifications(supabase());
+}
+
+/** '' on success. Omit ids to mark everything read. */
+export async function markNotificationsRead(ids?: number[]): Promise<string> {
+	try {
+		await notifications.markRead(supabase(), ids);
 		return '';
 	} catch (err) {
 		return friendlyMessage(err);

@@ -288,6 +288,10 @@
 					received={campaign.received}
 					goal={campaign.goal}
 					href={hrefFor(campaign)}
+					hostName={campaign.hostName}
+					hostAvatar={campaign.hostAvatar}
+					hostKind={campaign.hostKind}
+					hostVerified={campaign.hostVerified}
 				/>
 			{/each}
 		</div>

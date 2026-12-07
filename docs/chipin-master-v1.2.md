@@ -355,7 +355,7 @@ Design principles
 - Printable flyer export (A5) using the monochrome mark, designed for cheap black-and-
   white printers.
 - Svelte scoped CSS + design-token custom properties; no utility framework. Token set,
-  typography (Bricolage Grotesque display / Public Sans body / Space Grotesk
+  typography (Bricolage Grotesque display / Figtree body / Space Grotesk
   references), spacing, status colors, signature components (including the Progress Coin-
   Bar and Attestation Row), motion rules, and the WCAG 2.1 AA test matrix are specified
   in DESIGN.md.

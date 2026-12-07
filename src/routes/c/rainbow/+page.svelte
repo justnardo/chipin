@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import Avatar from '$lib/components/Avatar.svelte';
 	import BrandMark from '$lib/components/BrandMark.svelte';
 	import ProgressCoinBar from '$lib/components/ProgressCoinBar.svelte';
 	import ReviewLabel from '$lib/components/ReviewLabel.svelte';
@@ -109,16 +110,19 @@
 				programme back through the doors.
 			</p>
 			<div class="host-byline">
-				<span class="host-monogram" aria-hidden="true">RC</span>
+				<Avatar name={campaign.host} kind="organisation" verified size={52} />
 				<p>
-					Hosted by <strong>{campaign.host}</strong><br />
+					Hosted by
+					<a class="host-name" href={resolve('/h/[id]', { id: 'rainbow-community-centre' })}
+						>{campaign.host}</a
+					><br />
 					<span>{campaign.location}</span>
 				</p>
 			</div>
 		</div>
 
 		<aside class="contribution-card" aria-label="Campaign progress">
-			<p class="amount-label">Marked received</p>
+			<p class="amount-label">Confirmed by the host</p>
 			<p class="amount">BSD ${campaign.received.toLocaleString('en-BS')}</p>
 			<ProgressCoinBar received={campaign.received} goal={campaign.goal} />
 			<div class="stat-row">
@@ -190,7 +194,7 @@
 				<ul class="activity-list">
 					{#each recentChips as chip (chip.name + chip.when)}
 						<li>
-							<span class="avatar" aria-hidden="true">{chip.name.slice(0, 1)}</span>
+							<Avatar name={chip.name} size={40} />
 							<div>
 								<strong>{chip.name}</strong>
 								<span>chipped in BSD ${chip.amount}</span>
@@ -368,20 +372,20 @@
 		margin: 0;
 		font-size: var(--text-sm);
 	}
-	.host-byline span:not(.host-monogram) {
+	.host-byline span {
 		color: var(--ink-60);
 	}
-	.host-monogram {
-		display: grid;
-		width: 48px;
-		height: 48px;
-		place-items: center;
-		border-radius: 50%;
-		color: var(--paper);
-		background: var(--ink);
-		font-family: var(--font-display);
-		font-size: var(--text-sm);
+	.host-name {
+		color: var(--ink);
 		font-weight: 700;
+		text-decoration: underline;
+		text-decoration-color: var(--line);
+		text-decoration-thickness: 2px;
+	}
+
+	.host-name:hover {
+		color: var(--aqua-deep);
+		text-decoration-color: var(--gold);
 	}
 	.contribution-card {
 		align-self: end;
@@ -585,17 +589,6 @@
 		align-items: center;
 		padding: var(--space-3) 0;
 		border-bottom: 1px solid var(--line);
-	}
-	.avatar {
-		display: grid;
-		width: 40px;
-		height: 40px;
-		place-items: center;
-		border-radius: 50%;
-		color: var(--paper);
-		background: var(--aqua-deep);
-		font-family: var(--font-display);
-		font-weight: 700;
 	}
 	.activity-list strong {
 		display: block;

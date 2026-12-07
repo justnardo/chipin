@@ -1,4 +1,11 @@
 <script lang="ts">
+	/**
+	 * A campaign in a grid: the photo, where it is, the cause, who is behind it,
+	 * and how far along it is. The host's face is on the card because people give
+	 * to people; the gold "Verified host" chip only appears when ChipIn checked
+	 * their ID.
+	 */
+	import Avatar from './Avatar.svelte';
 	import ProgressCoinBar from './ProgressCoinBar.svelte';
 	import StatusChip from './StatusChip.svelte';
 
@@ -10,7 +17,11 @@
 		imageAlt,
 		received,
 		goal,
-		href
+		href,
+		hostName = '',
+		hostAvatar = '',
+		hostKind = 'person',
+		hostVerified = false
 	}: {
 		title: string;
 		category: string;
@@ -20,9 +31,20 @@
 		received: number;
 		goal: number;
 		href?: string;
+		hostName?: string;
+		hostAvatar?: string;
+		hostKind?: 'person' | 'organisation';
+		hostVerified?: boolean;
 	} = $props();
 
 	// href arrives already resolved by the caller; see discover/+page.svelte.
+
+	const money = new Intl.NumberFormat('en-BS', {
+		style: 'currency',
+		currency: 'BSD',
+		maximumFractionDigits: 0
+	});
+	const percent = $derived(goal > 0 ? Math.min(100, Math.round((received / goal) * 100)) : 0);
 </script>
 
 <article class="card flush">
@@ -35,6 +57,14 @@
 		-->
 		<img src={image} alt={imageAlt} loading="lazy" width="935" height="935" />
 		<StatusChip label={category} tone="active" />
+		{#if hostVerified}
+			<span class="verified">
+				<svg viewBox="0 0 16 16" aria-hidden="true"
+					><circle cx="8" cy="8" r="7" /><path d="m4.9 8.2 2.1 2.1 4.1-4.3" /></svg
+				>
+				Verified host
+			</span>
+		{/if}
 	</div>
 	<div class="body">
 		<p class="location">{location}</p>
@@ -46,7 +76,26 @@
 				{title}
 			{/if}
 		</h3>
-		<ProgressCoinBar {received} {goal} />
+		{#if hostName}
+			<p class="host">
+				<Avatar
+					name={hostName}
+					src={hostAvatar}
+					kind={hostKind}
+					size={26}
+					verified={hostVerified}
+					surface="var(--surface)"
+				/>
+				<span>by <strong>{hostName}</strong></span>
+			</p>
+		{/if}
+		<div class="progress-block">
+			<ProgressCoinBar {received} {goal} showLabel={false} />
+			<p class="figures">
+				<span><strong>{money.format(received)}</strong> of {money.format(goal)}</span>
+				<span class="pct">{percent}%</span>
+			</p>
+		</div>
 	</div>
 </article>
 
@@ -57,16 +106,18 @@
 		min-width: 0;
 		flex-direction: column;
 		border: 1px solid var(--line);
-		border-radius: var(--radius-md);
+		border-radius: var(--radius-lg);
 		background: var(--surface);
 		overflow: hidden;
 		transition:
 			transform var(--dur-fast) var(--ease),
-			box-shadow var(--dur-fast) var(--ease);
+			box-shadow var(--dur-fast) var(--ease),
+			border-color var(--dur-fast) var(--ease);
 	}
 
 	.card:hover {
-		box-shadow: var(--shadow-raise);
+		border-color: var(--aqua);
+		box-shadow: var(--shadow-md);
 		transform: translateY(-3px);
 	}
 
@@ -105,6 +156,39 @@
 		box-shadow: 0 1px 4px rgb(12 27 26 / 14%);
 	}
 
+	.verified {
+		position: absolute;
+		top: var(--space-3);
+		right: var(--space-3);
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
+		padding: 4px 10px 4px 6px;
+		border-radius: var(--radius-full);
+		color: var(--ink);
+		background: var(--gold-tint);
+		box-shadow: 0 1px 4px rgb(12 27 26 / 14%);
+		font-size: var(--text-xs);
+		font-weight: 700;
+	}
+
+	.verified svg {
+		width: 16px;
+		height: 16px;
+	}
+
+	.verified circle {
+		fill: var(--gold);
+	}
+
+	.verified path {
+		fill: none;
+		stroke: var(--ink);
+		stroke-linecap: round;
+		stroke-linejoin: round;
+		stroke-width: 1.8;
+	}
+
 	.body {
 		display: flex;
 		flex: 1;
@@ -114,15 +198,15 @@
 
 	.location {
 		margin-bottom: var(--space-2);
-		color: var(--ink-60);
+		color: var(--aqua-deep);
 		font-size: var(--text-xs);
-		font-weight: 600;
-		letter-spacing: 0.04em;
+		font-weight: 700;
+		letter-spacing: 0.06em;
 		text-transform: uppercase;
 	}
 
 	h3 {
-		margin-bottom: var(--space-6);
+		margin-bottom: var(--space-3);
 		font-size: var(--text-lg);
 	}
 
@@ -141,7 +225,43 @@
 		position: relative;
 	}
 
-	.body :global(.progress) {
+	.card:has(h3 a):hover h3 a {
+		color: var(--aqua-deep);
+	}
+
+	.host {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+		margin: 0 0 var(--space-5);
+		color: var(--ink-60);
+		font-size: var(--text-sm);
+	}
+
+	.host strong {
+		color: var(--ink);
+		font-weight: 600;
+	}
+
+	.progress-block {
 		margin-top: auto;
+	}
+
+	.figures {
+		display: flex;
+		justify-content: space-between;
+		gap: var(--space-3);
+		margin: var(--space-1) 0 0;
+		color: var(--ink-60);
+		font-size: var(--text-sm);
+	}
+
+	.figures strong {
+		color: var(--ink);
+	}
+
+	.pct {
+		color: var(--aqua-deep);
+		font-weight: 700;
 	}
 </style>

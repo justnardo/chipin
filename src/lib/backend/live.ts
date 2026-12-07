@@ -31,10 +31,12 @@ type Db = SupabaseClient;
 const CAMPAIGN_COLUMNS =
 	'id, slug, host_id, title, story, goal_cents, category, island, location, host_display_name, ' +
 	'cover_image, cover_image_wide, cover_alt, status, attested_cents, published_at, created_at, ' +
-	'host_verified';
+	'host_verified, host_avatar_path, host_kind';
 
 /** Statuses a donor may browse. Paused/closed pages still open by link. */
 const LISTED_STATUSES = ['active', 'goal_met'];
+/** What a host profile lists: live and finished, never paused or in review. */
+const PROFILE_STATUSES = ['active', 'goal_met', 'expired', 'closed'];
 
 function newKey(): string {
 	return crypto.randomUUID();
@@ -67,6 +69,18 @@ export async function fetchCampaign(db: Db, slug: string): Promise<LiveCampaign 
 		.maybeSingle();
 	if (error) throw toChipInError(error);
 	return data ? mapCampaign(data as unknown as CampaignRow) : null;
+}
+
+/** A host's public campaigns, newest first, for their profile page. */
+export async function fetchHostPublicCampaigns(db: Db, hostId: string): Promise<LiveCampaign[]> {
+	const { data, error } = await db
+		.from('campaigns')
+		.select(CAMPAIGN_COLUMNS)
+		.eq('host_id', hostId)
+		.in('status', PROFILE_STATUSES)
+		.order('published_at', { ascending: false });
+	if (error) throw toChipInError(error);
+	return ((data ?? []) as unknown as CampaignRow[]).map((row) => mapCampaign(row));
 }
 
 export async function fetchListedCampaigns(db: Db): Promise<LiveCampaign[]> {

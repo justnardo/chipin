@@ -7,7 +7,9 @@
 	import { browser } from '$app/environment';
 	import { resolve } from '$app/paths';
 	import HostSignIn from '$lib/components/HostSignIn.svelte';
+	import HostProfileCard from '$lib/components/HostProfileCard.svelte';
 	import HostVerification from '$lib/components/HostVerification.svelte';
+	import NotificationList from '$lib/components/NotificationList.svelte';
 	import ProgressCoinBar from '$lib/components/ProgressCoinBar.svelte';
 	import SiteFooter from '$lib/components/SiteFooter.svelte';
 	import SiteHeader from '$lib/components/SiteHeader.svelte';
@@ -21,6 +23,7 @@
 		loadMyCampaigns,
 		type CardCampaign
 	} from '$lib/data';
+	import { refreshSession } from '$lib/session.svelte';
 
 	const live = dataMode === 'live';
 
@@ -79,6 +82,7 @@
 			campaigns = mine;
 			reviewer = admin;
 			view = 'ready';
+			void refreshSession();
 		} catch {
 			view = 'error';
 		}
@@ -91,6 +95,7 @@
 
 	async function signOut() {
 		await hostSignOut();
+		await refreshSession();
 		campaigns = [];
 		reviewer = false;
 		view = 'signed_out';
@@ -136,6 +141,8 @@
 			</div>
 		</div>
 
+		<HostProfileCard />
+		<NotificationList />
 		<HostVerification />
 
 		{#if campaigns.length === 0}
@@ -154,11 +161,6 @@
 						{#if c.reviewNote}
 							<p class="review-note"><strong>Reviewer’s note:</strong> {c.reviewNote}</p>
 						{/if}
-						<p class="money">
-							<strong>{formatGoal(c.received * 100)}</strong> marked received of {formatGoal(
-								c.goal * 100
-							)}
-						</p>
 						<ProgressCoinBar received={c.received} goal={c.goal} />
 						<div class="item-actions">
 							<a class="primary" href={resolve('/c/[slug]/host', { slug: c.slug })}

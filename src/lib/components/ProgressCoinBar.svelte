@@ -11,8 +11,20 @@
 		 * so the growth can never be the only way to read the number, and there is
 		 * nothing to misread if it is skipped.
 		 */
-		animate = true
-	}: { received: number; goal: number; currency?: string; animate?: boolean } = $props();
+		animate = true,
+		/** Off when the caller prints its own figures beside the bar. */
+		showLabel = true
+	}: {
+		received: number;
+		goal: number;
+		currency?: string;
+		animate?: boolean;
+		showLabel?: boolean;
+	} = $props();
+
+	const money = $derived(
+		new Intl.NumberFormat('en-BS', { style: 'currency', currency, maximumFractionDigits: 0 })
+	);
 
 	let percentage = $derived(calculateProgress(received, goal));
 	let label = $derived(formatAttestedProgress(received, goal, currency));
@@ -68,7 +80,12 @@
 			{/if}
 		</div>
 	</div>
-	<p class="money">{label}</p>
+	{#if showLabel}
+		<!-- The visible line is short; the full sentence is the progressbar's label. -->
+		<p class="money" aria-hidden="true">
+			<strong>{money.format(received)}</strong> of {money.format(goal)} confirmed by the host
+		</p>
+	{/if}
 </div>
 
 <style>
@@ -102,7 +119,9 @@
 		   left cap; this keeps it seated once there is any progress at all. */
 		min-width: 24px;
 		border-radius: var(--radius-full);
-		background: var(--gold);
+		/* Aqua fill, gold coin: the coin is the brand's "chip", and it now stands
+		   out against the bar instead of melting into a gold-on-gold stripe. */
+		background: linear-gradient(90deg, var(--aqua-deep), var(--aqua));
 		transition: width var(--dur-slow) var(--ease);
 	}
 
@@ -128,5 +147,9 @@
 		margin: var(--space-3) 0 0;
 		color: var(--ink-60);
 		font-size: var(--text-sm);
+	}
+
+	p strong {
+		color: var(--ink);
 	}
 </style>

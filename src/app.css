@@ -10,7 +10,7 @@
  * Variable fonts, so weight 200-800 costs one file per family.
  */
 @import '@fontsource-variable/bricolage-grotesque';
-@import '@fontsource-variable/public-sans';
+@import '@fontsource-variable/figtree';
 
 :root {
 	--ink: #0c1b1a;
@@ -43,7 +43,9 @@
 	--status-paused: #5a6b69;
 	--status-closed: #55605f;
 	--font-display: 'Bricolage Grotesque Variable', 'Arial Rounded MT Bold', system-ui, sans-serif;
-	--font-body: 'Public Sans Variable', Arial, system-ui, sans-serif;
+	/* Figtree replaced Public Sans: rounder, friendlier letterforms that stay
+	   legible at 13-14px on a phone, which is where most of ChipIn is read. */
+	--font-body: 'Figtree Variable', Arial, system-ui, sans-serif;
 	/* Space Grotesk is a proportional geometric sans, not a monospace. Bank
 	   references and report ids need columns that actually line up. */
 	--font-mono: ui-monospace, 'SF Mono', 'Roboto Mono', menlo, monospace;
@@ -541,6 +543,8 @@ h1,
 h2,
 h3 {
 	font-family: var(--font-display);
+	/* 700, not the 800 the wordmark uses: headings should feel warm, not loud. */
+	font-weight: 700;
 }
 
 h1 {

@@ -19,4 +19,5 @@ for f in migrations/*.sql; do
 done
 "${PSQL[@]}" -d "$DB" -f tests/flow_test.sql 2>&1 >/dev/null | sed 's/^psql:[^:]*:[0-9]*: NOTICE:  /  /'
 "${PSQL[@]}" -d "$DB" -f tests/safety_test.sql 2>&1 >/dev/null | sed 's/^psql:[^:]*:[0-9]*: NOTICE:  /  /'
+"${PSQL[@]}" -d "$DB" -f tests/profile_test.sql 2>&1 >/dev/null | sed 's/^psql:[^:]*:[0-9]*: NOTICE:  /  /'
 bash tests/race_test.sh

@@ -6,7 +6,14 @@
 	import FilterPills from '$lib/components/FilterPills.svelte';
 	import SiteFooter from '$lib/components/SiteFooter.svelte';
 	import SiteHeader from '$lib/components/SiteHeader.svelte';
-	import { listSessionCampaigns, type PrototypeCampaign } from '$lib/prototype/campaigns';
+	import { page } from '$app/state';
+	import {
+		CAMPAIGN_ISLANDS,
+		campaignIsland,
+		listSessionCampaigns,
+		type CampaignIsland,
+		type PrototypeCampaign
+	} from '$lib/prototype/campaigns';
 	import { dataMode, loadListedCampaigns, type CardCampaign } from '$lib/data';
 	import { PROTOTYPE_PHOTO_DISCLOSURE } from '$lib/prototype/photos';
 	import { campaignAttestedCents, loadReports } from '$lib/prototype/reports';
@@ -30,6 +37,11 @@
 		received: number;
 		goal: number;
 		href: string | undefined;
+		island: string;
+		hostName: string;
+		hostAvatar: string;
+		hostKind: 'person' | 'organisation';
+		hostVerified: boolean;
 	};
 
 	function toCard(entry: CardCampaign): Card {
@@ -46,7 +58,12 @@
 			goal: entry.goal,
 			// Only Rainbow resolves to a route; the rest are preview cards, so they
 			// deliberately get no link rather than a link to nowhere.
-			href: entry.hasPage ? resolve('/c/[slug]', { slug: entry.slug }) : undefined
+			href: entry.hasPage ? resolve('/c/[slug]', { slug: entry.slug }) : undefined,
+			island: campaignIsland(entry),
+			hostName: entry.hostName,
+			hostAvatar: entry.hostAvatar ?? '',
+			hostKind: entry.hostKind ?? 'person',
+			hostVerified: entry.hostVerified === true
 		};
 	}
 
@@ -75,8 +92,19 @@
 
 	let activeCategory = $state('All');
 
+	/**
+	 * ?island=np narrows the grid to one island. The menu's "Causes near you"
+	 * chips link here; an unknown value is ignored rather than showing nothing.
+	 */
+	const islandParam = $derived(page.url.searchParams.get('island') ?? '');
+	const island = $derived(islandParam in CAMPAIGN_ISLANDS ? (islandParam as CampaignIsland) : null);
+
 	const filtered = $derived(
-		activeCategory === 'All' ? featured : featured.filter((c) => c.category === activeCategory)
+		featured.filter(
+			(c) =>
+				(activeCategory === 'All' || c.category === activeCategory) &&
+				(island === null || c.island === island)
+		)
 	);
 
 	let mine = $state<Array<PrototypeCampaign & { received: number; goal: number; href: string }>>(
@@ -160,6 +188,8 @@
 						received={campaign.received}
 						goal={campaign.goal}
 						href={campaign.href}
+						hostName={campaign.hostName}
+						hostKind={campaign.hostKind}
 					/>
 				{/each}
 			</div>
@@ -186,6 +216,10 @@
 			/>
 			<p class="showing" role="status">
 				Showing {filtered.length} of {featured.length}
+				{#if island}
+					in {CAMPAIGN_ISLANDS[island]} ·
+					<a href={resolve('/discover')}>All islands</a>
+				{/if}
 			</p>
 		</div>
 
@@ -201,7 +235,10 @@
 			</div>
 		{:else if filtered.length === 0}
 			<div class="empty">
-				<p>No campaigns in this category yet.</p>
+				<p>
+					No campaigns here yet{island ? ` in ${CAMPAIGN_ISLANDS[island]}` : ''}.
+					{#if island}<a href={resolve('/discover')}>See every island</a>{/if}
+				</p>
 			</div>
 		{:else}
 			<div class="card-grid">

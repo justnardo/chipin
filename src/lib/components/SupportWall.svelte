@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { browser } from '$app/environment';
+	import Avatar from '$lib/components/Avatar.svelte';
 	import Field from '$lib/components/Field.svelte';
 	import { loadSupport, postSupport, replyToSupport, setSupportHidden } from '$lib/data';
 	import { RAINBOW_SUPPORT_SEED, type SupportMessage } from '$lib/prototype/support';
@@ -120,7 +121,7 @@
 	<ul class="list">
 		{#each messages as entry (entry.id)}
 			<li>
-				<div class="avatar" aria-hidden="true">{entry.name.slice(0, 1)}</div>
+				<Avatar name={entry.name} size={40} />
 				<div class="thread" class:hidden-note={entry.hidden}>
 					<p class="meta">
 						<strong>{entry.name}</strong>
@@ -260,18 +261,6 @@
 		gap: var(--space-3);
 		padding: var(--space-4) 0;
 		border-bottom: 1px solid var(--line);
-	}
-
-	.avatar {
-		display: grid;
-		width: 40px;
-		height: 40px;
-		place-items: center;
-		border-radius: 50%;
-		color: var(--paper);
-		background: var(--ink);
-		font-family: var(--font-display);
-		font-weight: 700;
 	}
 
 	.thread {

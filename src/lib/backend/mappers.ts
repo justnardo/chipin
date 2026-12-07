@@ -8,6 +8,7 @@
  * optional fields rather than changing the prototype types underneath.
  */
 
+import { backendConfig } from './config';
 import {
 	COVER_PRESETS,
 	type CampaignCategory,
@@ -47,6 +48,8 @@ export type CampaignRow = {
 	created_at: string;
 	/** True once ChipIn has checked the host's ID. Older rows may not carry it. */
 	host_verified?: boolean;
+	host_avatar_path?: string | null;
+	host_kind?: 'person' | 'organisation';
 };
 
 export type AccountJson = {
@@ -202,6 +205,15 @@ export function mapAccount(a: AccountJson): ReceivingAccount {
 	};
 }
 
+/**
+ * Public URL of a photo in the avatars bucket. Built rather than fetched: the
+ * bucket is public, so this is a pure string and costs no request.
+ */
+export function avatarUrl(path: string | null | undefined): string {
+	if (!path || !backendConfig.url) return '';
+	return `${backendConfig.url.replace(/\/+$/, '')}/storage/v1/object/public/avatars/${path}`;
+}
+
 export function mapCampaign(row: CampaignRow, accounts: ReceivingAccount[] = []): LiveCampaign {
 	const fallback = COVER_PRESETS[0];
 	return {
@@ -214,6 +226,9 @@ export function mapCampaign(row: CampaignRow, accounts: ReceivingAccount[] = [])
 		island: row.island,
 		location: row.location,
 		hostName: row.host_display_name,
+		hostId: row.host_id,
+		hostAvatar: avatarUrl(row.host_avatar_path),
+		hostKind: row.host_kind === 'organisation' ? 'organisation' : 'person',
 		coverImage: row.cover_image || fallback.image,
 		coverImageWide: row.cover_image_wide || row.cover_image || fallback.imageWide,
 		coverAlt: row.cover_alt || (row.cover_image ? '' : fallback.alt),

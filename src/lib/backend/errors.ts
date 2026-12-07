@@ -51,7 +51,8 @@ const MESSAGES: Record<string, string> = {
 	agent_cannot_reject: 'Only the owner can decline an ID check.',
 	owner_decides: 'Approve or decline this check.',
 	bad_outcome: 'Choose what to do with these reports.',
-	not_verified: 'This host is not verified.'
+	not_verified: 'This host is not verified.',
+	avatar_not_yours: 'That photo belongs to another account. Upload your own.'
 };
 
 const GENERIC = 'Something went wrong. Check your connection and try again.';

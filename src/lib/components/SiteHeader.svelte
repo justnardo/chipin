@@ -14,8 +14,11 @@
 	 */
 	import { resolve } from '$app/paths';
 	import BrandMark from '$lib/components/BrandMark.svelte';
+	import Avatar from '$lib/components/Avatar.svelte';
 	import Button from '$lib/components/Button.svelte';
+	import NavDrawer from '$lib/components/NavDrawer.svelte';
 	import { liveMode } from '$lib/backend/config';
+	import { session, startSession } from '$lib/session.svelte';
 	import type { Snippet } from 'svelte';
 
 	let {
@@ -42,7 +45,6 @@
 	let menuOpen = $state(false);
 	/** 1px probe above the header; cheaper than a scroll listener and no thrash. */
 	let sentinel = $state<HTMLElement | null>(null);
-	let sheet = $state<HTMLElement | null>(null);
 	let toggle = $state<HTMLButtonElement | null>(null);
 
 	/**
@@ -66,46 +68,12 @@
 		return () => observer.disconnect();
 	});
 
-	/**
-	 * The sheet covers the page, so the page behind it must not scroll — on a
-	 * phone, dragging the visible sheet scrolled the campaign underneath it.
-	 */
 	$effect(() => {
-		if (!menuOpen) return;
-		const previous = document.body.style.overflow;
-		document.body.style.overflow = 'hidden';
-		return () => {
-			document.body.style.overflow = previous;
-		};
+		startSession();
 	});
 
-	/**
-	 * The sheet is a scrimmed panel, not a modal dialog: the page stays visible
-	 * behind the backdrop, so focus is moved in on open but deliberately not
-	 * trapped — Escape and the still-visible toggle both close it. Moving focus
-	 * in is what makes the five links reachable without tabbing past the whole
-	 * page first; the ring is visible because app.css styles :focus-visible.
-	 */
-	$effect(() => {
-		if (!menuOpen) return;
-		sheet?.querySelector<HTMLElement>('a')?.focus();
-	});
-
-	// A route change while the sheet is open would otherwise leave it covering
-	// the new page.
-	function close() {
-		menuOpen = false;
-	}
-
-	/** Escape closes and hands focus back to the control that opened the sheet. */
-	function onKeydown(event: KeyboardEvent) {
-		if (event.key !== 'Escape' || !menuOpen) return;
-		close();
-		toggle?.focus();
-	}
+	const me = $derived(session.me);
 </script>
-
-<svelte:window onkeydown={onKeydown} />
 
 <div bind:this={sentinel} aria-hidden="true" class="sentinel"></div>
 
@@ -117,7 +85,7 @@
 	data-transparent={transparent}
 >
 	<div class="bar">
-		<a class="brand-link" href={resolve('/')} aria-label="ChipIn home" onclick={close}>
+		<a class="brand-link" href={resolve('/')} aria-label="ChipIn home">
 			<span class="brand-scale"><BrandMark tone={transparent ? 'onDark' : 'default'} /></span>
 		</a>
 
@@ -134,6 +102,24 @@
 
 		<div class="actions">
 			{#if trailing}{@render trailing()}{/if}
+			{#if liveMode && session.signedIn}
+				<span class="desktop-only"
+					><a class="me" href={resolve('/host')} title="Your profile and campaigns">
+						<Avatar
+							name={me?.displayName ?? ''}
+							src={me?.avatarUrl}
+							kind={me?.kind ?? 'person'}
+							verified={me?.verified}
+							surface={transparent ? 'var(--ink)' : 'var(--paper)'}
+							size={36}
+						/>
+						<span class="visually-hidden">Your profile and campaigns</span>
+						{#if me && me.unread + me.waiting > 0}
+							<span class="dot" aria-hidden="true"></span>
+						{/if}
+					</a></span
+				>
+			{/if}
 			{#if showStartAction}
 				<span class="desktop-only">
 					<Button href={resolve('/start')} size="sm" variant="secondary">Start a campaign</Button>
@@ -143,48 +129,23 @@
 				class="menu-toggle"
 				type="button"
 				bind:this={toggle}
+				aria-haspopup="dialog"
 				aria-expanded={menuOpen}
-				aria-controls="nav-sheet"
-				onclick={() => (menuOpen = !menuOpen)}
+				onclick={() => (menuOpen = true)}
 			>
-				<span class="visually-hidden">{menuOpen ? 'Close menu' : 'Open menu'}</span>
+				<span class="visually-hidden">Open menu</span>
 				<svg viewBox="0 0 24 24" aria-hidden="true">
-					{#if menuOpen}
-						<path d="M6 6l12 12M18 6L6 18" />
-					{:else}
-						<path d="M4 7h16M4 12h16M4 17h16" />
-					{/if}
+					<path d="M4 7h16M4 12h16M4 17h10" />
 				</svg>
+				{#if me && me.unread + me.waiting > 0}
+					<span class="dot" aria-hidden="true"></span>
+				{/if}
 			</button>
 		</div>
 	</div>
 </header>
 
-{#if menuOpen}
-	<!-- A sheet rather than a dropdown: there are two audiences here, donor and
-	     host, and a dropdown cannot hold both without becoming a list of lists. -->
-	<div
-		class="sheet-backdrop"
-		role="button"
-		tabindex="-1"
-		aria-label="Close menu"
-		onclick={close}
-		onkeydown={(e) => e.key === 'Enter' && close()}
-	></div>
-	<div class="sheet" id="nav-sheet" bind:this={sheet}>
-		<nav aria-label="All pages">
-			<a href={resolve('/discover')} onclick={close}>Discover campaigns</a>
-			<a href={resolve('/start')} onclick={close}>Start a campaign</a>
-			{#if liveMode}
-				<a href={resolve('/host')} onclick={close}>Your campaigns</a>
-			{/if}
-			{#each links as link (link.href)}
-				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- caller resolves -->
-				<a href={link.href} onclick={close}>{link.label}</a>
-			{/each}
-		</nav>
-	</div>
-{/if}
+<NavDrawer bind:open={menuOpen} {links} onclosed={() => toggle?.focus()} />
 
 <style>
 	.sentinel {
@@ -351,46 +312,36 @@
 		stroke-width: 2;
 	}
 
-	.sheet-backdrop {
-		position: fixed;
-		z-index: 60;
-		inset: 0;
-		border: 0;
-		background: rgb(12 27 26 / 32%);
+	.menu-toggle {
+		position: relative;
 	}
 
-	.sheet {
-		position: fixed;
-		z-index: 61;
-		top: 0;
-		right: 0;
-		bottom: 0;
-		width: min(320px, 86vw);
-		padding: var(--space-7) var(--space-5);
-		border-left: 1px solid var(--border);
-		background: var(--surface);
-		box-shadow: var(--shadow-lg);
+	.dot {
+		position: absolute;
+		top: 6px;
+		right: 6px;
+		width: 10px;
+		height: 10px;
+		border-radius: 50%;
+		background: var(--gold);
+		box-shadow: 0 0 0 2px var(--surface);
 	}
 
-	.sheet nav {
-		display: grid;
-		gap: var(--space-2);
-		margin-top: var(--space-6);
-	}
-
-	.sheet a {
-		min-height: var(--control-lg);
-		align-content: center;
-		padding: 0 var(--space-3);
-		border-radius: var(--radius-md);
-		color: var(--ink);
-		font-size: var(--text-md);
-		font-weight: 600;
+	.me {
+		position: relative;
 		text-decoration: none;
+		display: inline-flex;
+		min-width: var(--control-md);
+		min-height: var(--control-md);
+		align-items: center;
+		justify-content: center;
+		border-radius: 50%;
 	}
 
-	.sheet a:hover {
-		background: var(--aqua-tint);
+	.me .dot {
+		top: 2px;
+		right: 0;
+		box-shadow: 0 0 0 2px var(--paper);
 	}
 
 	/*
