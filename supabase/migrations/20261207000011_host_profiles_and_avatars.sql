@@ -100,8 +100,11 @@ create policy avatars_owner_update on storage.objects for update to authenticate
 	with check (bucket_id = 'avatars' and split_part(name, '/', 1) = auth.uid()::text);
 create policy avatars_owner_delete on storage.objects for delete to authenticated
 	using (bucket_id = 'avatars' and split_part(name, '/', 1) = auth.uid()::text);
-create policy avatars_public_read on storage.objects for select to anon, authenticated
-	using (bucket_id = 'avatars');
+-- No public select policy: a public bucket serves files by URL without one, and
+-- a select policy for everyone would let anyone list the bucket and so collect
+-- every host's id. Owners can see (and so delete) their own files.
+create policy avatars_owner_read on storage.objects for select to authenticated
+	using (bucket_id = 'avatars' and split_part(name, '/', 1) = auth.uid()::text);
 
 -- 5. The public profile ------------------------------------------------------
 -- Null when the host does not exist or has nothing public yet. Totals count
