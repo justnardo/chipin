@@ -33,7 +33,25 @@ const MESSAGES: Record<string, string> = {
 	needs_receiving_account: 'Add at least one account where donors can send money.',
 	locked_after_review: 'The link and goal are fixed once a campaign has been reviewed.',
 	not_allowed: 'Your account cannot do that.',
-	slug_taken: 'Could not create the campaign. Try again.'
+	slug_taken: 'Could not create the campaign. Try again.',
+	attestation_required: 'Tick the confirmation box before you submit.',
+	unknown_statement_version: 'Reload the page and tick the confirmation again.',
+	bad_reason: 'Choose what is wrong with this campaign.',
+	details_required: 'Tell us a little more about what is wrong.',
+	cannot_report_own_campaign: 'You cannot report your own campaign.',
+	rate_limited: 'You have done that a lot today. Try again tomorrow.',
+	not_a_host: 'Start a campaign first, then verify your ID.',
+	already_verified: 'You are already a verified host.',
+	verification_in_review: 'Your ID is already with ChipIn for review.',
+	bad_id_type: 'Choose the kind of ID you are uploading.',
+	verification_not_found: 'That ID check could not be found. Start again.',
+	upload_window_closed: 'The upload took too long. Start again.',
+	photos_missing: 'Both photos are needed. Add your ID and your selfie.',
+	bad_decision: 'Choose approve or decline.',
+	agent_cannot_reject: 'Only the owner can decline an ID check.',
+	owner_decides: 'Approve or decline this check.',
+	bad_outcome: 'Choose what to do with these reports.',
+	not_verified: 'This host is not verified.'
 };
 
 const GENERIC = 'Something went wrong. Check your connection and try again.';

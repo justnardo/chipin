@@ -16,6 +16,7 @@ const INPUT: live.NewCampaignInput = {
 	coverImage: '/photos/friends.jpg',
 	coverImageWide: '/photos/friends-wide.jpg',
 	coverAlt: 'Friends at a table',
+	attestationVersion: 'v1',
 	accounts: [
 		{ bankId: 'rbc', accountName: 'J Rolle', accountNumber: '1234 5678', branch: '', handle: '' },
 		{
@@ -117,6 +118,12 @@ function fakeDb(
 		rpc: async (fn: string, args: { p_campaign_id: string }) => {
 			calls.push({ kind: 'rpc', fn, args });
 			const c = tables.campaigns.find((r) => r.id === args.p_campaign_id)!;
+			if (fn === 'host_attest_campaign') {
+				if (c.status !== 'draft' && c.status !== 'rejected') {
+					return { data: null, error: { code: 'P0001', message: 'chipin:transition_not_allowed' } };
+				}
+				return { data: { campaign_id: c.id }, error: null };
+			}
 			if (c.status !== 'draft' && c.status !== 'rejected') {
 				return { data: null, error: { code: 'P0001', message: 'chipin:transition_not_allowed' } };
 			}
@@ -158,6 +165,12 @@ describe('createCampaign', () => {
 			[0, 'rbc', result.id],
 			[1, 'sanddollar', result.id]
 		]);
+		// The host's confirmation is recorded after every edit, right before submitting.
+		expect(calls.at(-2)).toMatchObject({
+			kind: 'rpc',
+			fn: 'host_attest_campaign',
+			args: { p_campaign_id: result.id, p_version: 'v1' }
+		});
 		expect(calls.at(-1)).toMatchObject({
 			kind: 'rpc',
 			fn: 'host_submit_campaign',

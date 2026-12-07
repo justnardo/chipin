@@ -19,7 +19,14 @@
 		type CampaignIsland,
 		type ReceivingAccount
 	} from '$lib/prototype/campaigns';
-	import { createCampaign, dataMode, hostUser } from '$lib/data';
+	import {
+		ATTESTATION_FALLBACK,
+		createCampaign,
+		dataMode,
+		hostUser,
+		loadAttestation,
+		type Attestation
+	} from '$lib/data';
 
 	const live = dataMode === 'live';
 
@@ -35,7 +42,17 @@
 		hostUser()
 			.then((user) => (signedIn = user ? 'yes' : 'no'))
 			.catch(() => (signedIn = 'no'));
+		loadAttestation()
+			.then((a) => (attestation = a))
+			.catch(() => {});
 	});
+
+	/**
+	 * The host confirms the cause is real before submitting. The database keeps
+	 * the exact wording they ticked and refuses a submission without it.
+	 */
+	let attestation = $state<Attestation>(ATTESTATION_FALLBACK);
+	let attested = $state(false);
 	import { PROTOTYPE_PHOTO_DISCLOSURE } from '$lib/prototype/photos';
 
 	const categories: CampaignCategory[] = [
@@ -190,6 +207,10 @@
 
 	async function publish() {
 		if (goalCents === null || publishing) return;
+		if (live && !attested) {
+			error = 'Tick the confirmation box before you submit.';
+			return;
+		}
 		publishing = true;
 		error = '';
 		const result = await createCampaign({
@@ -203,6 +224,7 @@
 			coverImage: cover.image,
 			coverImageWide: cover.imageWide,
 			coverAlt: cover.alt,
+			attestationVersion: attestation.version,
 			accounts
 		});
 		publishing = false;
@@ -470,6 +492,12 @@
 							a public server yet.
 						</p>
 					{/if}
+					{#if live}
+						<label class="attest">
+							<input type="checkbox" bind:checked={attested} />
+							<span>{attestation.text}</span>
+						</label>
+					{/if}
 					{#if error}
 						<p class="error" role="alert">{error}</p>
 					{/if}
@@ -477,7 +505,12 @@
 						<button type="button" class="ghost" onclick={() => (step = 'banking')}
 							>Edit details</button
 						>
-						<button type="button" class="primary" onclick={publish} disabled={publishing}>
+						<button
+							type="button"
+							class="primary"
+							onclick={publish}
+							disabled={publishing || (live && !attested)}
+						>
 							{#if live}
 								{publishing ? 'Submitting…' : 'Submit for review'}
 							{:else}
@@ -693,6 +726,32 @@
 	textarea {
 		min-height: 160px;
 		resize: vertical;
+	}
+
+	.attest {
+		display: flex;
+		align-items: start;
+		gap: var(--space-3);
+		padding: var(--space-4);
+		border: 1px solid var(--border);
+		border-radius: var(--radius-md);
+		background: var(--aqua-tint);
+		font-size: var(--text-sm);
+		line-height: 1.5;
+		cursor: pointer;
+	}
+
+	.attest:has(input:checked) {
+		border-color: var(--aqua-deep);
+	}
+
+	.attest input {
+		flex: none;
+		width: 22px;
+		height: 22px;
+		margin: 1px 0 0;
+		accent-color: var(--aqua-deep);
+		cursor: pointer;
 	}
 
 	.step-lede {

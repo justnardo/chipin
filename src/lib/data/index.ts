@@ -15,6 +15,7 @@ import { supabase } from '$lib/backend/client';
 import { liveMode } from '$lib/backend/config';
 import { friendlyMessage } from '$lib/backend/errors';
 import * as live from '$lib/backend/live';
+import * as safety from '$lib/backend/safety';
 import type { LiveCampaign, ReportView } from '$lib/backend/mappers';
 import {
 	accountTail,
@@ -39,6 +40,8 @@ export type CampaignView = PrototypeCampaign & {
 	attestedCents: number;
 	/** Reports filed. Known only in the prototype; live mode keeps it private. */
 	reportCount: number | null;
+	/** ChipIn checked the host's ID. Live only. */
+	hostVerified?: boolean;
 };
 
 function fromPrototype(c: PrototypeCampaign): CampaignView {
@@ -339,6 +342,7 @@ export type CardCampaign = PrototypeCampaign & {
 	hasPage: boolean;
 	status?: string;
 	reviewNote?: string;
+	hostVerified?: boolean;
 };
 
 function toCard(c: LiveCampaign): CardCampaign {
@@ -428,6 +432,140 @@ export async function reviewCampaign(
 ): Promise<string> {
 	try {
 		await live.reviewCampaign(supabase(), campaignId, to, reason);
+		return '';
+	} catch (err) {
+		return friendlyMessage(err);
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Safety: host confirmation, reports, ID verification
+// ---------------------------------------------------------------------------
+
+export {
+	ATTESTATION_FALLBACK,
+	ID_TYPES,
+	REPORT_REASONS,
+	checkPhoto,
+	type Attestation,
+	type CampaignReportRow,
+	type HostVerification,
+	type IdType,
+	type ReportReason,
+	type VerificationReviewRow
+} from '$lib/backend/safety';
+
+/** The confirmation wording hosts tick before submitting. */
+export async function loadAttestation(): Promise<safety.Attestation> {
+	if (!liveMode) return safety.ATTESTATION_FALLBACK;
+	return safety.fetchAttestation(supabase());
+}
+
+/** '' when received; otherwise a sentence saying why not. */
+export async function reportCampaign(
+	input: safety.CampaignReportInput
+): Promise<{ error: string; duplicate: boolean }> {
+	if (!liveMode) return { error: '', duplicate: false };
+	try {
+		const duplicate = await safety.reportCampaign(supabase(), input);
+		return { error: '', duplicate };
+	} catch (err) {
+		return { error: friendlyMessage(err), duplicate: false };
+	}
+}
+
+export async function loadVerification(): Promise<safety.HostVerification | null> {
+	if (!liveMode) return null;
+	try {
+		return await safety.fetchVerification(supabase());
+	} catch {
+		return null;
+	}
+}
+
+export async function submitVerification(
+	idType: safety.IdType,
+	idPhoto: File,
+	selfie: File
+): Promise<string> {
+	try {
+		await safety.submitVerification(supabase(), idType, idPhoto, selfie);
+		return '';
+	} catch (err) {
+		return friendlyMessage(err);
+	}
+}
+
+export async function loadCampaignReports(
+	status: safety.CampaignReportRow['status'] = 'open'
+): Promise<safety.CampaignReportRow[]> {
+	if (!liveMode) return [];
+	return safety.fetchCampaignReports(supabase(), status);
+}
+
+/**
+ * Close a campaign's open reports and set where it ends up: back live,
+ * still paused, or taken down. Resolves to '' or the reason it failed.
+ */
+export async function settleCampaignReports(
+	campaignId: string,
+	currentStatus: string,
+	outcome: 'reinstate' | 'keep_paused' | 'take_down',
+	note: string
+): Promise<string> {
+	try {
+		const db = supabase();
+		if (outcome === 'reinstate') {
+			await safety.resolveCampaignReports(db, campaignId, 'dismissed', note);
+			if (currentStatus === 'paused') {
+				await live.reviewCampaign(db, campaignId, 'active', `Reports reviewed: ${note}`);
+			}
+			return '';
+		}
+		await safety.resolveCampaignReports(db, campaignId, 'actioned', note);
+		if (outcome === 'take_down') {
+			if (currentStatus === 'active') await setStatus(db, campaignId, 'paused', note);
+			await setStatus(db, campaignId, 'withdrawn', `Taken down after reports: ${note}`);
+		} else if (currentStatus === 'active') {
+			await setStatus(db, campaignId, 'paused', `Paused after reports: ${note}`);
+		}
+		return '';
+	} catch (err) {
+		return friendlyMessage(err);
+	}
+}
+
+async function setStatus(
+	db: ReturnType<typeof supabase>,
+	campaignId: string,
+	to: 'paused' | 'withdrawn',
+	reason: string
+): Promise<void> {
+	const { error } = await db.rpc('admin_set_campaign_status', {
+		p_campaign_id: campaignId,
+		p_to: to,
+		p_reason: reason
+	});
+	if (error) throw error;
+}
+
+export async function loadVerificationQueue(): Promise<safety.VerificationReviewRow[]> {
+	if (!liveMode) return [];
+	return safety.fetchVerificationQueue(supabase());
+}
+
+export async function verificationPhoto(path: string): Promise<string | null> {
+	if (!liveMode) return null;
+	return safety.verificationPhotoUrl(supabase(), path);
+}
+
+export async function decideVerification(
+	verificationId: string,
+	decision: 'approve' | 'reject',
+	note: string
+): Promise<string> {
+	try {
+		await safety.decideVerification(supabase(), verificationId, decision, note);
 		return '';
 	} catch (err) {
 		return friendlyMessage(err);

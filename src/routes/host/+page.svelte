@@ -7,6 +7,7 @@
 	import { browser } from '$app/environment';
 	import { resolve } from '$app/paths';
 	import HostSignIn from '$lib/components/HostSignIn.svelte';
+	import HostVerification from '$lib/components/HostVerification.svelte';
 	import ProgressCoinBar from '$lib/components/ProgressCoinBar.svelte';
 	import SiteFooter from '$lib/components/SiteFooter.svelte';
 	import SiteHeader from '$lib/components/SiteHeader.svelte';
@@ -51,7 +52,7 @@
 		paused: {
 			label: 'Paused',
 			tone: 'paused',
-			note: 'Not taking contributions. A change to your bank details pauses a campaign until it is reviewed again.'
+			note: 'Not taking contributions. A change to your bank details, or reports from the community, pause a campaign until ChipIn reviews it.'
 		},
 		goal_met: { label: 'Goal reached', tone: 'received', note: 'Well done.' },
 		expired: { label: 'Ended', tone: 'closed', note: 'This campaign has ended.' },
@@ -134,6 +135,8 @@
 				<a class="primary" href={resolve('/start')}>Start a campaign</a>
 			</div>
 		</div>
+
+		<HostVerification />
 
 		{#if campaigns.length === 0}
 			<section class="card empty">

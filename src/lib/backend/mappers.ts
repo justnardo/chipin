@@ -45,6 +45,8 @@ export type CampaignRow = {
 	attested_cents: number;
 	published_at: string | null;
 	created_at: string;
+	/** True once ChipIn has checked the host's ID. Older rows may not carry it. */
+	host_verified?: boolean;
 };
 
 export type AccountJson = {
@@ -149,6 +151,8 @@ export type LiveCampaign = PrototypeCampaign & {
 	id: string;
 	status: string;
 	attestedCents: number;
+	/** ChipIn has checked who the host is. It says nothing about how money is used. */
+	hostVerified: boolean;
 	/** Host view only: what the reviewer wrote when they declined or paused it. */
 	reviewNote?: string;
 };
@@ -217,7 +221,8 @@ export function mapCampaign(row: CampaignRow, accounts: ReceivingAccount[] = [])
 		source: 'session',
 		receivingAccounts: accounts,
 		status: row.status,
-		attestedCents: row.attested_cents
+		attestedCents: row.attested_cents,
+		hostVerified: row.host_verified === true
 	};
 }
 

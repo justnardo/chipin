@@ -19,12 +19,20 @@
 	import { UNKNOWN_CHANNEL, getBank } from '$lib/prototype/banks';
 	import { CAMPAIGN_ISLANDS, formatGoal } from '$lib/prototype/campaigns';
 	import {
+		ID_TYPES,
 		dataMode,
+		decideVerification,
 		hostUser,
 		isAdmin,
+		loadCampaignReports,
 		loadReviewQueue,
+		loadVerificationQueue,
 		reviewCampaign,
-		type CampaignView
+		settleCampaignReports,
+		verificationPhoto,
+		type CampaignReportRow,
+		type CampaignView,
+		type VerificationReviewRow
 	} from '$lib/data';
 
 	const live = dataMode === 'live';
@@ -35,6 +43,93 @@
 	let reasons = $state<Record<string, string>>({});
 	let messages = $state<Record<string, string>>({});
 	let busy = $state<string | null>(null);
+
+	type Tab = 'campaigns' | 'reports' | 'ids';
+	let tab = $state<Tab>('campaigns');
+	let reports = $state<CampaignReportRow[]>([]);
+	let checks = $state<VerificationReviewRow[]>([]);
+	/** Short-lived photo links, fetched only when a reviewer opens a check. */
+	let photos = $state<Record<string, { id: string | null; selfie: string | null }>>({});
+	let notes = $state<Record<string, string>>({});
+
+	/** Open reports grouped by campaign, most-reported first. */
+	const reportGroups = $derived.by(() => {
+		const groups: { first: CampaignReportRow; items: CampaignReportRow[] }[] = [];
+		for (const r of reports) {
+			const g = groups.find((x) => x.first.campaignId === r.campaignId);
+			if (g) g.items.push(r);
+			else groups.push({ first: r, items: [r] });
+		}
+		return groups.sort((a, b) => b.items.length - a.items.length);
+	});
+
+	const idLabel = (value: string) => ID_TYPES.find((t) => t.value === value)?.label ?? value;
+	const when = (iso: string | null) =>
+		iso
+			? new Date(iso).toLocaleString('en-BS', {
+					day: 'numeric',
+					month: 'short',
+					hour: 'numeric',
+					minute: '2-digit'
+				})
+			: '';
+
+	async function loadSafety() {
+		const [r, v] = await Promise.all([loadCampaignReports('open'), loadVerificationQueue()]);
+		reports = r;
+		checks = v;
+	}
+
+	async function showPhotos(c: VerificationReviewRow) {
+		const [id, selfie] = await Promise.all([
+			verificationPhoto(c.idPath),
+			verificationPhoto(c.selfiePath)
+		]);
+		photos = { ...photos, [c.id]: { id, selfie } };
+	}
+
+	async function settle(
+		g: { first: CampaignReportRow; items: CampaignReportRow[] },
+		outcome: 'reinstate' | 'keep_paused' | 'take_down'
+	) {
+		const id = g.first.campaignId;
+		const note = (notes[id] ?? '').trim();
+		if (note.length < 3) {
+			messages = {
+				...messages,
+				[id]: 'Write a short note on what you found. It is kept on record.'
+			};
+			return;
+		}
+		busy = id;
+		const error = await settleCampaignReports(id, g.first.campaignStatus, outcome, note);
+		busy = null;
+		if (error) {
+			messages = { ...messages, [id]: error };
+			return;
+		}
+		reports = reports.filter((r) => r.campaignId !== id);
+		queue = await loadReviewQueue();
+	}
+
+	async function decideCheck(c: VerificationReviewRow, decision: 'approve' | 'reject') {
+		const note = (notes[c.id] ?? '').trim();
+		if (decision === 'reject' && note.length < 5) {
+			messages = {
+				...messages,
+				[c.id]: 'Say why, so the host knows what to fix. They will see it.'
+			};
+			return;
+		}
+		busy = c.id;
+		const error = await decideVerification(c.id, decision, note);
+		busy = null;
+		if (error) {
+			messages = { ...messages, [c.id]: error };
+			return;
+		}
+		checks = checks.filter((x) => x.id !== c.id);
+	}
 
 	async function load() {
 		try {
@@ -48,6 +143,7 @@
 				return;
 			}
 			queue = await loadReviewQueue();
+			await loadSafety();
 			view = 'ready';
 		} catch {
 			view = 'error';
@@ -112,92 +208,255 @@
 		<div>
 			<p class="eyebrow">Reviewers</p>
 			<h1>Review queue</h1>
-			<p class="lede">
-				Check the story and that every account name matches the host before approving. Approval
-				makes the campaign public and opens it to transfers.
-			</p>
 		</div>
 
-		{#if queue.length === 0}
-			<section class="card">
-				<p class="none">Nothing waiting. New and paused campaigns show up here.</p>
-			</section>
-		{/if}
+		<div class="tabs" role="tablist" aria-label="Review queues">
+			<button
+				type="button"
+				role="tab"
+				aria-selected={tab === 'campaigns'}
+				onclick={() => (tab = 'campaigns')}
+			>
+				Campaigns <span class="count">{queue.length}</span>
+			</button>
+			<button
+				type="button"
+				role="tab"
+				aria-selected={tab === 'reports'}
+				onclick={() => (tab = 'reports')}
+			>
+				Reports <span class="count" class:hot={reportGroups.length > 0}>{reportGroups.length}</span>
+			</button>
+			<button type="button" role="tab" aria-selected={tab === 'ids'} onclick={() => (tab = 'ids')}>
+				ID checks <span class="count" class:hot={checks.length > 0}>{checks.length}</span>
+			</button>
+		</div>
 
-		{#each queue as c (c.id)}
-			<article class="card item">
-				<div class="item-head">
-					<h2>{c.title}</h2>
-					<StatusChip
-						label={c.status === 'paused' ? 'Paused: accounts changed' : 'Waiting for review'}
-						tone={c.status === 'paused' ? 'paused' : 'pending'}
-					/>
-				</div>
-				<p class="meta">
-					Host: <strong>{c.hostName}</strong> · {c.category} · {CAMPAIGN_ISLANDS[
-						c.island ?? 'other'
-					]}
-					· {c.location || 'No location'} · Goal {formatGoal(c.goalCents)}
-				</p>
-
-				<details>
-					<summary>Read the story</summary>
-					<p class="story">{c.story}</p>
-				</details>
-
-				<section aria-label="Receiving accounts">
-					<h3>Where donors will send money</h3>
-					<ul class="accounts">
-						{#each c.receivingAccounts as a (a.id)}
+		{#if tab === 'reports'}
+			<p class="lede">
+				Campaigns people have reported. Three reports from different people in a week pause a
+				campaign automatically. Every decision here is kept in the safety log.
+			</p>
+			{#if reportGroups.length === 0}
+				<section class="card"><p class="none">No open reports.</p></section>
+			{/if}
+			{#each reportGroups as g (g.first.campaignId)}
+				<article class="card item">
+					<div class="item-head">
+						<h2>{g.first.campaignTitle}</h2>
+						<StatusChip
+							label={g.first.campaignStatus === 'paused'
+								? `Paused · ${g.items.length} report${g.items.length === 1 ? '' : 's'}`
+								: `${g.items.length} report${g.items.length === 1 ? '' : 's'}`}
+							tone={g.first.campaignStatus === 'paused' ? 'paused' : 'disputed'}
+						/>
+					</div>
+					<p class="meta">
+						Host: <strong>{g.first.hostName}</strong> ·
+						<a href={resolve('/c/[slug]', { slug: g.first.campaignSlug })}>Open campaign</a>
+					</p>
+					<ul class="reports">
+						{#each g.items as r (r.id)}
 							<li>
-								<BankMark bank={getBank(a.bankId) ?? UNKNOWN_CHANNEL} size="sm" />
-								<div>
-									<strong>{getBank(a.bankId)?.name ?? a.bankId}</strong>
-									<span>Name on account: {a.accountName}</span>
-									<span class="mono">
-										{a.accountNumber || a.handle}
-										{#if a.branch}· {a.branch}{/if}
-									</span>
-								</div>
+								<strong>{r.reasonLabel}</strong>
+								<span class="when">{when(r.createdAt)}</span>
+								{#if r.details}<p>“{r.details}”</p>{/if}
+								{#if r.contact}<span class="contact">Reporter contact: {r.contact}</span>{/if}
 							</li>
-						{:else}
-							<li class="warn">No active account. This campaign cannot be approved.</li>
 						{/each}
 					</ul>
-				</section>
-
-				{#if c.id}
-					<Field label="Reason, if not approving" hint="The host is told this.">
-						<input type="text" bind:value={reasons[c.id]} maxlength="300" />
+					<Field label="What you found" hint="Kept in the safety log. Not shown to the host.">
+						<input type="text" maxlength="500" bind:value={notes[g.first.campaignId]} />
 					</Field>
-				{/if}
-
-				{#if c.id && messages[c.id]}
-					<p class="error" role="alert">{messages[c.id]}</p>
-				{/if}
-
-				<div class="actions">
-					<button
-						type="button"
-						class="primary"
-						disabled={busy !== null || c.receivingAccounts.length === 0}
-						onclick={() => decide(c, 'active')}
-					>
-						{c.status === 'paused' ? 'Reactivate' : 'Approve and publish'}
-					</button>
-					{#if c.status !== 'paused'}
+					{#if messages[g.first.campaignId]}
+						<p class="error" role="alert">{messages[g.first.campaignId]}</p>
+					{/if}
+					<div class="actions">
+						<button
+							type="button"
+							class="primary"
+							disabled={busy !== null}
+							onclick={() => settle(g, 'reinstate')}
+						>
+							{g.first.campaignStatus === 'paused' ? 'Dismiss and reactivate' : 'Dismiss reports'}
+						</button>
+						{#if g.first.campaignStatus === 'active' || g.first.campaignStatus === 'paused'}
+							<button
+								type="button"
+								class="ghost"
+								disabled={busy !== null}
+								onclick={() => settle(g, 'keep_paused')}
+							>
+								{g.first.campaignStatus === 'paused' ? 'Keep paused' : 'Pause it'}
+							</button>
+							<button
+								type="button"
+								class="danger"
+								disabled={busy !== null}
+								onclick={() => settle(g, 'take_down')}
+							>
+								Take it down
+							</button>
+						{/if}
+					</div>
+				</article>
+			{/each}
+		{:else if tab === 'ids'}
+			<p class="lede">
+				Check that the face in the selfie matches the ID, the ID looks genuine and the name matches
+				the host. The photos are deleted within minutes of your decision.
+			</p>
+			{#if checks.length === 0}
+				<section class="card"><p class="none">No ID checks waiting.</p></section>
+			{/if}
+			{#each checks as c (c.id)}
+				<article class="card item">
+					<div class="item-head">
+						<h2>{c.hostName}</h2>
+						<StatusChip
+							label={c.status === 'flagged' ? 'Flagged by your agent' : 'Waiting for review'}
+							tone={c.status === 'flagged' ? 'disputed' : 'pending'}
+						/>
+					</div>
+					<p class="meta">
+						{idLabel(c.idType)} · {c.hostEmail}{c.hostPhone ? ` · ${c.hostPhone}` : ''} · sent {when(
+							c.submittedAt
+						)}
+						· {c.liveCampaigns} live campaign{c.liveCampaigns === 1 ? '' : 's'}
+					</p>
+					{#if c.agentNote}
+						<p class="agent-note"><strong>Agent’s note:</strong> {c.agentNote}</p>
+					{/if}
+					{#if photos[c.id]}
+						<div class="photos">
+							{#each [['ID', photos[c.id].id], ['Selfie', photos[c.id].selfie]] as [label, url] (label)}
+								<figure>
+									{#if url}
+										<img src={url} alt="{label} uploaded by {c.hostName}" />
+									{:else}
+										<p class="none">Could not load. Reload the page.</p>
+									{/if}
+									<figcaption>{label}</figcaption>
+								</figure>
+							{/each}
+						</div>
+					{:else}
+						<button type="button" class="ghost" onclick={() => showPhotos(c)}>Show photos</button>
+					{/if}
+					<Field label="Note" hint="Required to decline. The host sees it.">
+						<input type="text" maxlength="500" bind:value={notes[c.id]} />
+					</Field>
+					{#if messages[c.id]}
+						<p class="error" role="alert">{messages[c.id]}</p>
+					{/if}
+					<div class="actions">
+						<button
+							type="button"
+							class="primary"
+							disabled={busy !== null}
+							onclick={() => decideCheck(c, 'approve')}
+						>
+							Approve: verified host
+						</button>
 						<button
 							type="button"
 							class="ghost"
 							disabled={busy !== null}
-							onclick={() => decide(c, 'rejected')}
+							onclick={() => decideCheck(c, 'reject')}
 						>
-							Don't approve
+							Decline
 						</button>
+					</div>
+				</article>
+			{/each}
+		{:else}
+			<p class="lede">
+				Check the story and that every account name matches the host before approving. Approval
+				makes the campaign public and opens it to transfers.
+			</p>
+
+			{#if queue.length === 0}
+				<section class="card">
+					<p class="none">Nothing waiting. New and paused campaigns show up here.</p>
+				</section>
+			{/if}
+
+			{#each queue as c (c.id)}
+				<article class="card item">
+					<div class="item-head">
+						<h2>{c.title}</h2>
+						<StatusChip
+							label={c.status === 'paused' ? 'Paused' : 'Waiting for review'}
+							tone={c.status === 'paused' ? 'paused' : 'pending'}
+						/>
+					</div>
+					<p class="meta">
+						Host: <strong>{c.hostName}</strong> · {c.category} · {CAMPAIGN_ISLANDS[
+							c.island ?? 'other'
+						]}
+						· {c.location || 'No location'} · Goal {formatGoal(c.goalCents)}
+						{#if c.hostVerified}· <strong>Verified host</strong>{/if}
+					</p>
+
+					<details>
+						<summary>Read the story</summary>
+						<p class="story">{c.story}</p>
+					</details>
+
+					<section aria-label="Receiving accounts">
+						<h3>Where donors will send money</h3>
+						<ul class="accounts">
+							{#each c.receivingAccounts as a (a.id)}
+								<li>
+									<BankMark bank={getBank(a.bankId) ?? UNKNOWN_CHANNEL} size="sm" />
+									<div>
+										<strong>{getBank(a.bankId)?.name ?? a.bankId}</strong>
+										<span>Name on account: {a.accountName}</span>
+										<span class="mono">
+											{a.accountNumber || a.handle}
+											{#if a.branch}· {a.branch}{/if}
+										</span>
+									</div>
+								</li>
+							{:else}
+								<li class="warn">No active account. This campaign cannot be approved.</li>
+							{/each}
+						</ul>
+					</section>
+
+					{#if c.id}
+						<Field label="Reason, if not approving" hint="The host is told this.">
+							<input type="text" bind:value={reasons[c.id]} maxlength="300" />
+						</Field>
 					{/if}
-				</div>
-			</article>
-		{/each}
+
+					{#if c.id && messages[c.id]}
+						<p class="error" role="alert">{messages[c.id]}</p>
+					{/if}
+
+					<div class="actions">
+						<button
+							type="button"
+							class="primary"
+							disabled={busy !== null || c.receivingAccounts.length === 0}
+							onclick={() => decide(c, 'active')}
+						>
+							{c.status === 'paused' ? 'Reactivate' : 'Approve and publish'}
+						</button>
+						{#if c.status !== 'paused'}
+							<button
+								type="button"
+								class="ghost"
+								disabled={busy !== null}
+								onclick={() => decide(c, 'rejected')}
+							>
+								Don't approve
+							</button>
+						{/if}
+					</div>
+				</article>
+			{/each}
+		{/if}
 	{/if}
 </main>
 
@@ -286,5 +545,154 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: var(--space-3);
+	}
+
+	.tabs {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2);
+		padding: var(--space-1);
+		border: 1px solid var(--line);
+		border-radius: var(--radius-full);
+		background: var(--surface);
+		justify-self: start;
+	}
+
+	.tabs button {
+		display: inline-flex;
+		min-height: var(--control-md);
+		align-items: center;
+		gap: var(--space-2);
+		padding: 0 var(--space-4);
+		border: 0;
+		border-radius: var(--radius-full);
+		background: none;
+		color: var(--ink);
+		font: inherit;
+		font-weight: 600;
+		cursor: pointer;
+		transition: background var(--dur-fast) var(--ease);
+	}
+
+	.tabs button:hover {
+		background: var(--aqua-tint);
+	}
+
+	.tabs button[aria-selected='true'] {
+		background: var(--ink);
+		color: var(--paper);
+	}
+
+	.tabs button:focus-visible {
+		outline: none;
+		box-shadow: var(--ring);
+	}
+
+	.count {
+		min-width: 22px;
+		padding: 1px 7px;
+		border-radius: var(--radius-full);
+		background: var(--paper-2);
+		color: var(--ink);
+		font-size: var(--text-xs);
+		text-align: center;
+	}
+
+	.count.hot {
+		background: var(--gold);
+	}
+
+	.reports {
+		display: grid;
+		gap: var(--space-3);
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.reports li {
+		display: grid;
+		gap: 2px;
+		padding: var(--space-3) var(--space-4);
+		border-left: 3px solid var(--status-dispute);
+		border-radius: var(--radius-sm);
+		background: var(--dispute-tint);
+	}
+
+	.reports p {
+		margin: var(--space-1) 0 0;
+		overflow-wrap: anywhere;
+	}
+
+	.when,
+	.contact {
+		color: var(--ink-60);
+		font-size: var(--text-sm);
+	}
+
+	.agent-note {
+		margin: 0;
+		padding: var(--space-3) var(--space-4);
+		border-left: 3px solid var(--gold-deep);
+		border-radius: var(--radius-sm);
+		background: var(--gold-tint);
+	}
+
+	.photos {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+		align-items: start;
+		gap: var(--space-4);
+	}
+
+	.photos figure {
+		display: grid;
+		gap: var(--space-2);
+		margin: 0;
+	}
+
+	.photos img {
+		width: 100%;
+		max-height: 360px;
+		border: 1px solid var(--line);
+		border-radius: var(--radius-md);
+		background: var(--paper-2);
+		object-fit: contain;
+	}
+
+	.photos figcaption {
+		color: var(--ink-60);
+		font-size: var(--text-sm);
+		font-weight: 600;
+	}
+
+	.danger {
+		min-height: var(--control-md);
+		padding: 0 var(--space-5);
+		border: 1.5px solid var(--status-dispute);
+		border-radius: var(--radius-full);
+		background: var(--surface);
+		color: var(--status-dispute);
+		font: inherit;
+		font-weight: 700;
+		cursor: pointer;
+		transition:
+			background var(--dur-fast) var(--ease),
+			color var(--dur-fast) var(--ease);
+	}
+
+	.danger:hover:not(:disabled) {
+		background: var(--status-dispute);
+		color: var(--surface);
+	}
+
+	.danger:focus-visible {
+		outline: none;
+		box-shadow: var(--ring);
+	}
+
+	.danger:disabled {
+		opacity: 0.5;
+		cursor: not-allowed;
 	}
 </style>

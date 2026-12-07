@@ -30,7 +30,8 @@ type Db = SupabaseClient;
 
 const CAMPAIGN_COLUMNS =
 	'id, slug, host_id, title, story, goal_cents, category, island, location, host_display_name, ' +
-	'cover_image, cover_image_wide, cover_alt, status, attested_cents, published_at, created_at';
+	'cover_image, cover_image_wide, cover_alt, status, attested_cents, published_at, created_at, ' +
+	'host_verified';
 
 /** Statuses a donor may browse. Paused/closed pages still open by link. */
 const LISTED_STATUSES = ['active', 'goal_met'];
@@ -73,6 +74,8 @@ export async function fetchListedCampaigns(db: Db): Promise<LiveCampaign[]> {
 		.from('campaigns')
 		.select(CAMPAIGN_COLUMNS)
 		.in('status', LISTED_STATUSES)
+		// Verified hosts are listed first; within each group, newest first.
+		.order('host_verified', { ascending: false })
 		.order('published_at', { ascending: false })
 		.limit(60);
 	if (error) throw toChipInError(error);
@@ -388,6 +391,8 @@ export type NewCampaignInput = {
 	coverImage: string;
 	coverImageWide: string;
 	coverAlt: string;
+	/** Which wording of the host confirmation they ticked (see attestation_statement). */
+	attestationVersion: string;
 	accounts: {
 		bankId: string;
 		accountName: string;
@@ -564,6 +569,12 @@ export async function createCampaign(
 		onDraft(current);
 	}
 	await syncAccounts(db, current.id, input);
+	// The host's confirmation is recorded last, after every edit, because the
+	// database only accepts a submission confirmed after the latest change.
+	await call(db, 'host_attest_campaign', {
+		p_campaign_id: current.id,
+		p_version: input.attestationVersion
+	});
 	await call(db, 'host_submit_campaign', { p_campaign_id: current.id });
 	return { id: current.id, slug: current.slug };
 }

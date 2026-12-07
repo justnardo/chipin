@@ -17,7 +17,9 @@
 	/** Stock photography needs its disclosure; a host's own photo does not. */
 	const stockCover = $derived(!live || COVER_PRESETS.some((p) => p.image === campaign?.coverImage));
 	import Button from '$lib/components/Button.svelte';
+	import ReportCampaign from '$lib/components/ReportCampaign.svelte';
 	import SiteFooter from '$lib/components/SiteFooter.svelte';
+	import VerifiedBadge from '$lib/components/VerifiedBadge.svelte';
 
 	let campaign = $state<CampaignView | null>(null);
 	let loaded = $state(false);
@@ -142,6 +144,9 @@
 						Hosted by <strong>{campaign.hostName}</strong><br />
 						<span>{campaign.location}</span>
 					</p>
+					{#if campaign.hostVerified}
+						<VerifiedBadge size="sm" />
+					{/if}
 				</div>
 				<article class="story">
 					<p class="eyebrow">Their story</p>
@@ -186,8 +191,14 @@
 					<p class="note" role="status">{shareNote}</p>
 				{/if}
 				<p class="note">Money goes to the host by bank transfer — not through ChipIn.</p>
-				<a class="host-link" href={resolve('/c/[slug]/host', { slug: campaign.slug })}>Host tools</a
-				>
+				<div class="aside-links">
+					<a class="host-link" href={resolve('/c/[slug]/host', { slug: campaign.slug })}
+						>Host tools</a
+					>
+					{#if live && campaign.status !== 'withdrawn' && campaign.status !== 'closed'}
+						<ReportCampaign slug={campaign.slug} />
+					{/if}
+				</div>
 			</aside>
 		</section>
 
@@ -270,8 +281,18 @@
 		margin: var(--space-4) 0;
 	}
 
+	.aside-links {
+		display: flex;
+		margin-top: var(--space-3);
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-2) var(--space-4);
+	}
+
 	.host-byline {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-3);
 		margin-bottom: var(--space-6);
@@ -355,12 +376,9 @@
 	}
 
 	.host-link {
-		display: block;
-		margin-top: var(--space-4);
 		color: var(--ink-60);
 		font-size: var(--text-xs);
 		font-weight: 600;
-		text-align: center;
 	}
 
 	.missing {

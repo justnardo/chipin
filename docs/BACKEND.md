@@ -102,6 +102,18 @@ history names differ from the files here (the functions file went in as three pa
 | `20261206000003_security.sql`        | `20261206201003_security_rls_storage`                                              |
 | `20261206000004_pin_search_path.sql` | `20261206201037_pin_search_path`                                                   |
 
+Later on 2026-12-06 these were applied the same way and are **not yet in `supabase/migrations/`**.
+Run `npx supabase db pull` to bring them into the repo before the next `db push`:
+
+| Applied as                                                    | What it adds                                                                                                                                                               |
+| ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `20261206214701_notifications_and_email_outbox`               | `notifications` (in-app "what you missed"), private `email_outbox`, triggers on report and campaign events, goal milestones (25/50/75/100%)                                |
+| `20261206214736_schedule_send_emails`                         | pg_cron job `chipin-send-emails`, every minute                                                                                                                             |
+| `20261206215632_email_outbox_structured_data`                 | Structured `data` on each queued email (amounts, progress, quotes) for the branded templates                                                                               |
+| `20261206221627_safety_attestation_reports_verification`      | Host attestation, community reports with auto-pause, host ID verification, owner/agent reviewer roles, append-only `admin_actions` safety log, `host-verifications` bucket |
+| `20261206221644_attestation_statement_definer_and_purge_cron` | Public read of the attestation wording; pg_cron job `chipin-purge-verifications`, every 5 minutes                                                                          |
+| `20261206221720_campaign_review_notices_owners_only`          | "Campaign waiting for review" notices go to owners only, not the review agent                                                                                              |
+
 Before using `supabase db push` against this project, run `npx supabase db pull` (or
 `supabase migration repair`) so the CLI does not try to apply these files a second time.
 
@@ -195,3 +207,29 @@ the localStorage demo. Pages call `src/lib/data`, which picks the right side.
 - Malware scanning of uploads. Only real image bytes are accepted and metadata is stripped, but
   pixel data is not re-encoded.
 - Legal review of the 30-day retention and the status-link lifetime (180 days, proposed).
+
+## Safety layer
+
+- **Host attestation.** `host_submit_campaign` refuses a campaign unless the host ticked the
+  confirmation (`host_attest_campaign`) after its latest edit. The exact wording ticked is stored in
+  the append-only `campaign_attestations`. The wording is served by `attestation_statement()`.
+- **Community reports.** `report_campaign` is open to anyone. One open report per person per
+  campaign, five a day per person (people are told apart by account, or by a salted hash of IP and
+  user agent; raw IPs are never stored). Three different people within seven days pause an active
+  campaign automatically. Owners resolve reports with `admin_resolve_campaign_reports`.
+- **Host ID verification.** The host uploads an ID photo and a selfie into the private
+  `host-verifications` bucket through a 30-minute slot only they can write to. Only reviewers can
+  read the photos, and only while the check is undecided. `review_verification`: an owner approves
+  or rejects; a review agent (`admins.role = 'agent'`) can approve or flag, never reject, and does
+  not get owner powers (`is_admin()` is owner-only; `is_reviewer()` covers both). Photos are deleted
+  by `purge-verifications` within about five minutes of a decision. Approval sets
+  `hosts.verified_at` and `campaigns.host_verified`, which lists the host's campaigns first.
+- **Safety log.** Approvals, takedowns, auto-pauses, report decisions and verification decisions are
+  written to the append-only `admin_actions`, readable by owners only.
+
+## Email
+
+`send-emails` sends everything in `private.email_outbox` from `hello@chipin242.com` through Namecheap
+Private Email (port 465; Supabase blocks 25 and 587), using the branded templates in
+`supabase/functions/send-emails/render.js`. Set the Edge Function secrets `SMTP_USER` and
+`SMTP_PASS`; until then the function answers 503 and leaves the queue untouched.
