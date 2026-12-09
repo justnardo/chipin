@@ -142,6 +142,7 @@ callable" warnings are the app's API functions, each of which checks its caller.
    Vercel previews by default. Set `ALLOWED_ORIGINS` (comma-separated) only to change that.
 4. **Daily screenshot cleanup.** Run once in the SQL editor. The secret is generated inside the
    database and never displayed or copied anywhere:
+
    ```sql
    create extension if not exists pg_cron;
    create extension if not exists pg_net;
@@ -172,8 +173,14 @@ callable" warnings are the app's API functions, each of which checks its caller.
        body := '{}'::jsonb);
    $job$);
    ```
+
    (08:17 UTC is 03:17 in Nassau.) Deploy the `send-emails` and `purge-verifications` functions
    with `verify_jwt` off, and set the Edge Function secrets `SMTP_USER` and `SMTP_PASS`.
+
+   The job that ends campaigns past their end date (`chipin-expire-campaigns`, every 15 minutes)
+   needs no URL or secret, so migration `…12_end_dates_and_recent_gifts.sql` schedules it itself
+   wherever `pg_cron` is installed.
+
 5. **Email codes.** Auth → Providers → Email: enabled, "Confirm email" on. Auth → Email Templates
    → Magic Link: put `{{ .Token }}` in the body so hosts get a 6-digit code rather than a link.
    Set up custom SMTP (e.g. Resend) before the pilot, because Supabase's built-in sender is heavily

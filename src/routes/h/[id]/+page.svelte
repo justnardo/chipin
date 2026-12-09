@@ -14,6 +14,7 @@
 	import Button from '$lib/components/Button.svelte';
 	import CampaignCard from '$lib/components/CampaignCard.svelte';
 	import SiteFooter from '$lib/components/SiteFooter.svelte';
+	import ShareButtons from '$lib/components/ShareButtons.svelte';
 	import SiteHeader from '$lib/components/SiteHeader.svelte';
 	import { dataMode, loadHostProfile, type HostProfilePage } from '$lib/data';
 
@@ -24,7 +25,6 @@
 	let loaded = $state(false);
 	let failed = $state(false);
 	let tab = $state<'live' | 'finished'>('live');
-	let shareNote = $state('');
 
 	$effect(() => {
 		if (!browser) return;
@@ -60,21 +60,6 @@
 
 	function hrefFor(c: { slug: string; hasPage: boolean }) {
 		return c.hasPage ? resolve('/c/[slug]', { slug: c.slug }) : undefined;
-	}
-
-	async function share() {
-		if (!data) return;
-		const url = window.location.href;
-		try {
-			if (navigator.share) {
-				await navigator.share({ title: data.profile.displayName, url });
-				return;
-			}
-			await navigator.clipboard.writeText(url);
-			shareNote = 'Link copied.';
-		} catch {
-			shareNote = '';
-		}
 	}
 </script>
 
@@ -138,9 +123,8 @@
 				<p class="bio">{p.bio}</p>
 			{/if}
 			<div class="actions">
-				<Button variant="secondary" size="md" onclick={share}>Share profile</Button>
+				<ShareButtons url={page.url.pathname} message={`${p.displayName} on ChipIn`} />
 			</div>
-			{#if shareNote}<p class="note" role="status">{shareNote}</p>{/if}
 		</section>
 
 		<dl class="stats">
@@ -190,6 +174,7 @@
 							received={c.received}
 							goal={c.goal}
 							href={hrefFor(c)}
+							endsAt={c.endsAt}
 						/>
 					{/each}
 				</div>
@@ -290,13 +275,8 @@
 	}
 
 	.actions {
+		width: min(100%, 360px);
 		margin-top: var(--space-5);
-	}
-
-	.note {
-		margin: var(--space-2) 0 0;
-		color: var(--ink-60);
-		font-size: var(--text-sm);
 	}
 
 	.stats {

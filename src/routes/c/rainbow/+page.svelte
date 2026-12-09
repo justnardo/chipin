@@ -3,12 +3,15 @@
 	import Avatar from '$lib/components/Avatar.svelte';
 	import BrandMark from '$lib/components/BrandMark.svelte';
 	import ProgressCoinBar from '$lib/components/ProgressCoinBar.svelte';
+	import LatestGift from '$lib/components/LatestGift.svelte';
+	import RecentGifts from '$lib/components/RecentGifts.svelte';
 	import ReviewLabel from '$lib/components/ReviewLabel.svelte';
 	import SiteHeader from '$lib/components/SiteHeader.svelte';
 	import SiteFooter from '$lib/components/SiteFooter.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import StatusChip from '$lib/components/StatusChip.svelte';
 	import StickyChipInBar from '$lib/components/StickyChipInBar.svelte';
+	import ShareButtons from '$lib/components/ShareButtons.svelte';
 	import SupportWall from '$lib/components/SupportWall.svelte';
 	import UpdateFeed from '$lib/components/UpdateFeed.svelte';
 	import {
@@ -29,42 +32,12 @@
 	};
 
 	const recentChips = [
-		{ name: 'Keisha M.', amount: 100, when: '2 hours ago' },
-		{ name: 'Anonymous', amount: 50, when: 'Yesterday' },
-		{ name: 'Marcus T.', amount: 200, when: 'Yesterday' },
-		{ name: 'The Rolle family', amount: 75, when: '2 days ago' },
-		{ name: 'Anonymous', amount: 25, when: '3 days ago' }
+		{ name: 'Keisha M.', amount: 100, when: '2 hours ago', confirmed: false },
+		{ name: 'Anonymous', amount: 50, when: 'Yesterday', confirmed: true },
+		{ name: 'Marcus T.', amount: 200, when: 'Yesterday', confirmed: true },
+		{ name: 'The Rolle family', amount: 75, when: '2 days ago', confirmed: true },
+		{ name: 'Anonymous', amount: 25, when: '3 days ago', confirmed: true }
 	];
-
-	let shareNote = $state('');
-
-	async function shareCampaign() {
-		const url =
-			typeof window !== 'undefined' ? window.location.href : 'https://chipin242.com/c/rainbow';
-		const text = `${campaign.title} — chip in on ChipIn`;
-		try {
-			if (navigator.share) {
-				await navigator.share({ title: campaign.title, text, url });
-				shareNote = 'Thanks for sharing.';
-				return;
-			}
-		} catch {
-			/* fall through to clipboard */
-		}
-		try {
-			await navigator.clipboard.writeText(url);
-			shareNote = 'Campaign link copied — paste it in WhatsApp.';
-		} catch {
-			shareNote = 'Copy this link: ' + url;
-		}
-	}
-
-	function shareWhatsApp() {
-		const url =
-			typeof window !== 'undefined' ? window.location.href : 'https://chipin242.com/c/rainbow';
-		const text = encodeURIComponent(`${campaign.title}\nChip in here: ${url}`);
-		window.open(`https://wa.me/?text=${text}`, '_blank', 'noopener,noreferrer');
-	}
 </script>
 
 <svelte:head>
@@ -139,16 +112,16 @@
 					<span>of goal</span>
 				</div>
 			</div>
+			<LatestGift gifts={recentChips} />
 			<a class="primary-action" href={resolve('/c/[slug]/chip-in', { slug: 'rainbow' })}
 				>Chip in now</a
 			>
 			<div class="share-row">
-				<button class="share-action" type="button" onclick={shareCampaign}>Share</button>
-				<button class="share-action" type="button" onclick={shareWhatsApp}>WhatsApp</button>
+				<ShareButtons
+					url={resolve('/c/[slug]', { slug: 'rainbow' })}
+					message={`${campaign.title}: chip in here`}
+				/>
 			</div>
-			{#if shareNote}
-				<p class="card-note" role="status">{shareNote}</p>
-			{/if}
 			<p class="card-note">
 				Money goes to the host by bank transfer — not through ChipIn. Progress only counts what the
 				host marks received.
@@ -188,27 +161,13 @@
 
 			<UpdateFeed campaignSlug="rainbow" />
 
-			<section class="activity" aria-labelledby="activity-heading">
-				<p class="eyebrow">Recent chips</p>
-				<h2 id="activity-heading">People are already helping</h2>
-				<ul class="activity-list">
-					{#each recentChips as chip (chip.name + chip.when)}
-						<li>
-							<Avatar name={chip.name} size={40} />
-							<div>
-								<strong>{chip.name}</strong>
-								<span>chipped in BSD ${chip.amount}</span>
-							</div>
-							<time>{chip.when}</time>
-						</li>
-					{/each}
-				</ul>
-				<p class="activity-note">
-					Names shown here are fictional for the prototype. Live ChipIn can keep donors anonymous.
-				</p>
-			</section>
+			<RecentGifts
+				gifts={recentChips}
+				total={campaign.supporters}
+				note="Names shown here are fictional for the prototype. Donors can always choose to stay anonymous."
+			/>
 
-			<SupportWall campaignSlug="rainbow" />
+			<SupportWall campaignSlug="rainbow" hostName={campaign.host} hostKind="organisation" />
 
 			<section class="process" id="how-it-works" aria-labelledby="process-heading">
 				<p class="eyebrow">How it works</p>
@@ -435,16 +394,13 @@
 		color: var(--ink-60);
 		font-size: var(--text-xs);
 	}
-	.primary-action,
-	.share-action {
+	.primary-action {
 		display: grid;
 		width: 100%;
 		min-height: 52px;
 		place-items: center;
 		border-radius: var(--radius-md);
 		font-weight: 700;
-	}
-	.primary-action {
 		color: white;
 		background: var(--aqua-deep);
 		text-decoration: none;
@@ -457,16 +413,7 @@
 		transform: translateY(-1px);
 	}
 	.share-row {
-		display: grid;
-		grid-template-columns: 1fr 1fr;
-		gap: var(--space-3);
 		margin-top: var(--space-3);
-	}
-	.share-action {
-		border: 1px solid var(--line);
-		color: var(--ink);
-		background: transparent;
-		cursor: pointer;
 	}
 	.host-proto {
 		/* A standalone link, not one inside a sentence, so it owes a full tap
@@ -583,36 +530,6 @@
 		align-items: center;
 		font-size: var(--text-sm);
 		font-weight: 700;
-	}
-	.activity-list {
-		padding: 0;
-		margin: 0;
-		list-style: none;
-	}
-	.activity-list li {
-		display: grid;
-		grid-template-columns: 40px 1fr auto;
-		gap: var(--space-3);
-		align-items: center;
-		padding: var(--space-3) 0;
-		border-bottom: 1px solid var(--line);
-	}
-	.activity-list strong {
-		display: block;
-	}
-	.activity-list span {
-		color: var(--ink-60);
-		font-size: var(--text-sm);
-	}
-	.activity-list time {
-		color: var(--ink-60);
-		font-size: var(--text-xs);
-		white-space: nowrap;
-	}
-	.activity-note {
-		margin: var(--space-4) 0 0;
-		color: var(--ink-60);
-		font-size: var(--text-sm);
 	}
 	.next-steps {
 		padding-block: var(--space-8);

@@ -74,6 +74,8 @@ export type PrototypeCampaign = {
 	hostAvatar?: string;
 	/** A church or school is drawn as a rounded square, a person as a circle. */
 	hostKind?: 'person' | 'organisation';
+	/** When giving closes (ISO instant), if the host set an end date. */
+	endsAt?: string;
 	coverImage: string;
 	/**
 	 * The same scene composed for the campaign band. Cards crop the square
@@ -185,8 +187,13 @@ export type CatalogueEntry = PrototypeCampaign & {
 	hasPage: boolean;
 };
 
+/** Demo end dates, relative to today so they never go stale. */
+function daysFromNow(days: number): string {
+	return new Date(Date.now() + days * 86_400_000).toISOString();
+}
+
 export const PROTOTYPE_CATALOGUE: readonly CatalogueEntry[] = [
-	{ ...RAINBOW_CAMPAIGN, attestedCents: 524_000, hasPage: true },
+	{ ...RAINBOW_CAMPAIGN, attestedCents: 524_000, hasPage: true, endsAt: daysFromNow(18) },
 	{
 		slug: 'bain-town-reading-room',
 		title: 'A reading room for Bain Town',
@@ -205,7 +212,8 @@ export const PROTOTYPE_CATALOGUE: readonly CatalogueEntry[] = [
 		source: 'builtin',
 		receivingAccounts: [],
 		attestedCents: 318_000,
-		hasPage: false
+		hasPage: false,
+		endsAt: daysFromNow(12)
 	},
 	{
 		slug: 'eight-mile-rock-food-cupboard',

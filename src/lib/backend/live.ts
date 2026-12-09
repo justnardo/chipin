@@ -11,6 +11,7 @@
 import type { SupabaseClient, User } from '@supabase/supabase-js';
 import type { HostAction } from '$lib/prototype/reports';
 import { PROOF_BUCKET } from './config';
+import { endOfDayInNassau } from '$lib/deadline';
 import { ChipInError, toChipInError } from './errors';
 import {
 	editedFieldsToServer,
@@ -31,7 +32,7 @@ type Db = SupabaseClient;
 const CAMPAIGN_COLUMNS =
 	'id, slug, host_id, title, story, goal_cents, category, island, location, host_display_name, ' +
 	'cover_image, cover_image_wide, cover_alt, status, attested_cents, published_at, created_at, ' +
-	'host_verified, host_avatar_path, host_kind';
+	'host_verified, host_avatar_path, host_kind, expires_at';
 
 /** Statuses a donor may browse. Paused/closed pages still open by link. */
 const LISTED_STATUSES = ['active', 'goal_met'];
@@ -407,6 +408,8 @@ export type NewCampaignInput = {
 	coverAlt: string;
 	/** Which wording of the host confirmation they ticked (see attestation_statement). */
 	attestationVersion: string;
+	/** Optional last day to give, YYYY-MM-DD on the Nassau calendar. */
+	endDate?: string;
 	accounts: {
 		bankId: string;
 		accountName: string;
@@ -451,7 +454,8 @@ function campaignFields(input: NewCampaignInput) {
 		host_display_name: input.hostDisplayName,
 		cover_image: input.coverImage,
 		cover_image_wide: input.coverImageWide,
-		cover_alt: input.coverAlt
+		cover_alt: input.coverAlt,
+		expires_at: input.endDate ? endOfDayInNassau(input.endDate) : null
 	};
 }
 
@@ -666,4 +670,29 @@ export async function reviewCampaign(
 		p_to: to,
 		p_reason: reason
 	});
+}
+
+// ---------------------------------------------------------------------------
+// Recent gifts (public)
+// ---------------------------------------------------------------------------
+
+export type PublicGift = { name: string; amountCents: number; at: string };
+
+/** The latest gifts the host confirmed. Names are '' unless the donor chose to show them. */
+export async function fetchRecentGifts(db: Db, slug: string): Promise<PublicGift[]> {
+	const rows = await call<{ name: string; amount_cents: number; at: string }[] | null>(
+		db,
+		'campaign_recent_gifts',
+		{ p_slug: slug, p_limit: 6 }
+	);
+	return (rows ?? []).map((r) => ({
+		name: r.name ?? '',
+		amountCents: Number(r.amount_cents),
+		at: r.at
+	}));
+}
+
+/** The donor's own choice to show their name on the campaign page. */
+export async function setDonorNameShown(db: Db, token: string, show: boolean): Promise<boolean> {
+	return (await call<boolean>(db, 'donor_show_name', { p_token: token, p_show: show })) === true;
 }

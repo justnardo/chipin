@@ -42,6 +42,7 @@
 		hostAvatar: string;
 		hostKind: 'person' | 'organisation';
 		hostVerified: boolean;
+		endsAt: string | undefined;
 	};
 
 	function toCard(entry: CardCampaign): Card {
@@ -63,7 +64,8 @@
 			hostName: entry.hostName,
 			hostAvatar: entry.hostAvatar ?? '',
 			hostKind: entry.hostKind ?? 'person',
-			hostVerified: entry.hostVerified === true
+			hostVerified: entry.hostVerified === true,
+			endsAt: entry.endsAt
 		};
 	}
 

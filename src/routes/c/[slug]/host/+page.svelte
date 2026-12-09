@@ -210,7 +210,14 @@
 		</section>
 
 		<UpdateFeed campaignSlug={campaign.slug} campaignId={live ? campaign.id : undefined} isHost />
-		<SupportWall campaignSlug={campaign.slug} campaignId={live ? campaign.id : undefined} isHost />
+		<SupportWall
+			campaignSlug={campaign.slug}
+			campaignId={live ? campaign.id : undefined}
+			isHost
+			hostName={campaign.hostName}
+			hostAvatar={campaign.hostAvatar}
+			hostKind={campaign.hostKind}
+		/>
 	{/if}
 </main>
 
