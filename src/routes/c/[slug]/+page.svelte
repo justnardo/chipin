@@ -200,7 +200,7 @@
 					</p>
 					{#if cohosts.length}
 						<span class="cohost-faces" aria-hidden="true">
-							{#each cohosts.slice(0, 4) as c (c.displayName)}
+							{#each cohosts.slice(0, 4) as c, i (i)}
 								<span class="face"
 									><Avatar name={c.displayName} src={c.avatarUrl} kind={c.kind} size={32} /></span
 								>

@@ -10,6 +10,20 @@
 export const STATUS_W = 1080;
 export const STATUS_H = 1920;
 
+/**
+ * Where the card, the gold button and the link sit. The link has to land
+ * inside the 1920px canvas: an earlier layout put it at y=1990, so the image
+ * went out with no address on it.
+ */
+export const STATUS_LAYOUT = {
+	cardY: 700,
+	cardH: 880,
+	ctaGap: 50,
+	ctaH: 120,
+	/** Link baseline, measured from the top of the gold button. */
+	linkOffset: 205
+} as const;
+
 const INK = '#0c1b1a';
 const PAPER = '#fbf7ee';
 const AQUA = '#05a39b';
@@ -159,9 +173,8 @@ export async function makeStatusImage(input: StatusInput): Promise<Blob> {
 
 	// The card.
 	const cardX = 56;
-	const cardY = 820;
+	const { cardY, cardH, ctaGap, ctaH, linkOffset } = STATUS_LAYOUT;
 	const cardW = STATUS_W - 112;
-	const cardH = 900;
 	ctx.fillStyle = PAPER;
 	roundRect(ctx, cardX, cardY, cardW, cardH, 48);
 	ctx.fill();
@@ -240,9 +253,9 @@ export async function makeStatusImage(input: StatusInput): Promise<Blob> {
 	}
 
 	// Call to action, below the card.
-	const ctaY = cardY + cardH + 70;
+	const ctaY = cardY + cardH + ctaGap;
 	ctx.fillStyle = GOLD;
-	roundRect(ctx, cardX, ctaY, cardW, 120, 60);
+	roundRect(ctx, cardX, ctaY, cardW, ctaH, ctaH / 2);
 	ctx.fill();
 	ctx.font = `800 46px ${BODY}`;
 	ctx.fillStyle = INK;
@@ -253,7 +266,7 @@ export async function makeStatusImage(input: StatusInput): Promise<Blob> {
 	ctx.fillStyle = PAPER;
 	const link = displayLink(input.link);
 	const linkLine = wrapLines(link, cardW, (s) => ctx.measureText(s).width, 1)[0];
-	ctx.fillText(linkLine, (STATUS_W - ctx.measureText(linkLine).width) / 2, ctaY + 200);
+	ctx.fillText(linkLine, (STATUS_W - ctx.measureText(linkLine).width) / 2, ctaY + linkOffset);
 
 	return await new Promise<Blob>((resolve, reject) =>
 		canvas.toBlob(

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { displayLink, percentOf, wrapLines } from './statusImage';
+import { STATUS_H, STATUS_LAYOUT, displayLink, percentOf, wrapLines } from './statusImage';
 
 const measure = (s: string) => s.length * 10;
 
@@ -35,5 +35,15 @@ describe('percentOf', () => {
 describe('displayLink', () => {
 	it('drops the scheme and trailing slash', () => {
 		expect(displayLink('https://chipin242.com/c/choir-trip/')).toBe('chipin242.com/c/choir-trip');
+	});
+});
+
+describe('status image layout', () => {
+	it('keeps the button and the link inside the image', () => {
+		const { cardY, cardH, ctaGap, ctaH, linkOffset } = STATUS_LAYOUT;
+		const ctaY = cardY + cardH + ctaGap;
+		expect(ctaY + ctaH).toBeLessThan(STATUS_H);
+		// Baseline plus room for descenders.
+		expect(ctaY + linkOffset + 12).toBeLessThan(STATUS_H - 24);
 	});
 });
