@@ -670,9 +670,12 @@
 
 				<div class="action-bar">
 					<p class="fine strong">One share can bring in more than one gift.</p>
+					<!-- Through a team page, the share brings friends back to that page. -->
 					<ShareButtons
-						url={campaignHref}
-						message={`I just chipped in to ${campaign.title}. Join me`}
+						url={teamName ? resolve('/t/[slug]', { slug: teamSlug }) : campaignHref}
+						message={teamName
+							? `I just chipped in to ${campaign.title} through ${teamName}'s page. Join me`
+							: `I just chipped in to ${campaign.title}. Join me`}
 						emphasis
 					/>
 					<a class="text-link" href={campaignHref}>Back to the campaign</a>
