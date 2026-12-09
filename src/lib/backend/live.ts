@@ -32,7 +32,7 @@ type Db = SupabaseClient;
 const CAMPAIGN_COLUMNS =
 	'id, slug, host_id, title, story, goal_cents, category, island, location, host_display_name, ' +
 	'cover_image, cover_image_wide, cover_alt, status, attested_cents, published_at, created_at, ' +
-	'host_verified, host_avatar_path, host_kind, expires_at';
+	'host_verified, host_avatar_path, host_kind, expires_at, allow_team_pages';
 
 /** Statuses a donor may browse. Paused/closed pages still open by link. */
 const LISTED_STATUSES = ['active', 'goal_met'];
@@ -295,7 +295,11 @@ export async function ensureHostProfile(db: Db, user: User, displayName: string)
 // Host review
 // ---------------------------------------------------------------------------
 
-/** The signed-in host's own campaign, with its current receiving accounts. */
+/**
+ * A campaign the signed-in user owns or co-hosts, with its current receiving
+ * accounts, or null. Public campaigns are readable by anyone, so membership is
+ * checked explicitly rather than inferred from the row coming back.
+ */
 export async function fetchHostCampaign(
 	db: Db,
 	slug: string,
@@ -305,11 +309,18 @@ export async function fetchHostCampaign(
 		.from('campaigns')
 		.select(CAMPAIGN_COLUMNS)
 		.eq('slug', slug)
-		.eq('host_id', userId)
 		.maybeSingle();
 	if (error) throw toChipInError(error);
 	if (!data) return null;
 	const row = data as unknown as CampaignRow;
+	let role: 'owner' | 'cohost';
+	if (row.host_id === userId) {
+		role = 'owner';
+	} else {
+		const { data: member } = await db.rpc('is_campaign_team', { p_campaign_id: row.id });
+		if (member !== true) return null;
+		role = 'cohost';
+	}
 
 	const { data: accounts, error: accountsError } = await db
 		.from('receiving_accounts')
@@ -319,7 +330,7 @@ export async function fetchHostCampaign(
 		.order('position');
 	if (accountsError) throw toChipInError(accountsError);
 
-	return mapCampaign(row, ((accounts ?? []) as AccountJson[]).map(mapAccount));
+	return { ...mapCampaign(row, ((accounts ?? []) as AccountJson[]).map(mapAccount)), role };
 }
 
 export async function fetchHostReports(db: Db, campaign: LiveCampaign): Promise<ReportView[]> {
@@ -604,7 +615,11 @@ export async function fetchMyCampaigns(db: Db, userId: string): Promise<LiveCamp
 		.eq('host_id', userId)
 		.order('created_at', { ascending: false });
 	if (error) throw toChipInError(error);
-	const campaigns = ((data ?? []) as unknown as CampaignRow[]).map((row) => mapCampaign(row));
+	const owned = ((data ?? []) as unknown as CampaignRow[]).map((row): LiveCampaign => ({
+		...mapCampaign(row),
+		role: 'owner'
+	}));
+	const campaigns = [...owned, ...(await fetchCohostedCampaigns(db))];
 	const flagged = campaigns.filter((c) => c.status === 'rejected' || c.status === 'paused');
 	if (flagged.length === 0) return campaigns;
 	// The reviewer's reason is the newest ChipIn (admin) decision that put the
@@ -625,6 +640,25 @@ export async function fetchMyCampaigns(db: Db, userId: string): Promise<LiveCamp
 		if (c && !notes.has(c.id) && e.to_status === c.status && e.reason) notes.set(c.id, e.reason);
 	}
 	return campaigns.map((c) => (notes.has(c.id) ? { ...c, reviewNote: notes.get(c.id) } : c));
+}
+
+/** Campaigns the user helps run but does not own. Empty if that lookup fails. */
+async function fetchCohostedCampaigns(db: Db): Promise<LiveCampaign[]> {
+	try {
+		const { data: ids, error } = await db.rpc('my_cohosted_campaign_ids');
+		if (error || !Array.isArray(ids) || ids.length === 0) return [];
+		const { data } = await db
+			.from('campaigns')
+			.select(CAMPAIGN_COLUMNS)
+			.in('id', ids as string[])
+			.order('created_at', { ascending: false });
+		return ((data ?? []) as unknown as CampaignRow[]).map((row): LiveCampaign => ({
+			...mapCampaign(row),
+			role: 'cohost'
+		}));
+	} catch {
+		return [];
+	}
 }
 
 export async function amIAdmin(db: Db): Promise<boolean> {

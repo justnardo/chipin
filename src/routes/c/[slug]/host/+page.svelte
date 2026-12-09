@@ -10,6 +10,9 @@
 	import UpdateFeed from '$lib/components/UpdateFeed.svelte';
 	import HostSignIn from '$lib/components/HostSignIn.svelte';
 	import ScreenshotChecks from '$lib/components/ScreenshotChecks.svelte';
+	import CohostsCard from '$lib/components/CohostsCard.svelte';
+	import TeamPagesCard from '$lib/components/TeamPagesCard.svelte';
+	import WhatsAppToolkit from '$lib/components/WhatsAppToolkit.svelte';
 	import {
 		campaignAttestedCents,
 		formatBsd,
@@ -166,6 +169,12 @@
 			{/if}
 		</section>
 
+		{#if live && campaign.id && campaign.role === 'cohost'}
+			<p class="role-note">
+				You’re a co-host. You can confirm gifts, post updates and reply to notes.
+			</p>
+		{/if}
+
 		<section aria-labelledby="inbox-heading">
 			<h2 id="inbox-heading">Reported transfers</h2>
 			{#if reports.length === 0}
@@ -208,6 +217,30 @@
 				</div>
 			{/if}
 		</section>
+
+		<div class="tools">
+			{#if live && campaign.id && (campaign.status === 'active' || campaign.status === 'goal_met')}
+				<WhatsAppToolkit {campaign} />
+			{/if}
+
+			{#if live && campaign.id}
+				<CohostsCard
+					campaignId={campaign.id}
+					campaignTitle={campaign.title}
+					isOwner={campaign.role !== 'cohost'}
+				/>
+				<TeamPagesCard
+					campaignId={campaign.id}
+					campaignSlug={campaign.slug}
+					campaignTitle={campaign.title}
+					allowed={campaign.allowTeamPages === true}
+					isOwner={campaign.role !== 'cohost'}
+					onchange={(on) => {
+						if (campaign) campaign = { ...campaign, allowTeamPages: on };
+					}}
+				/>
+			{/if}
+		</div>
 
 		<UpdateFeed campaignSlug={campaign.slug} campaignId={live ? campaign.id : undefined} isHost />
 		<SupportWall
@@ -292,6 +325,26 @@
 		margin: 0 0 var(--space-6);
 		color: var(--ink-60);
 		font-size: var(--text-lg);
+	}
+
+	.tools {
+		display: grid;
+		gap: var(--space-5);
+		margin-block: var(--space-7);
+	}
+
+	.tools:empty {
+		display: none;
+	}
+
+	.role-note {
+		margin: 0;
+		padding: var(--space-3) var(--space-4);
+		border-radius: var(--radius-md);
+		color: var(--aqua-deep);
+		background: var(--aqua-tint);
+		font-size: var(--text-sm);
+		font-weight: 600;
 	}
 
 	.summary {

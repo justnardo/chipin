@@ -17,11 +17,27 @@
 		loadContribution,
 		newStatusToken,
 		showDonorName,
+		attributeGiftToTeamPage,
+		loadTeamPage,
 		submitDonorReport,
 		type CampaignView
 	} from '$lib/data';
 
 	const live = dataMode === 'live';
+
+	/** ?team=<slug>: this gift is coming through a supporter's team page. */
+	const teamSlug = $derived(page.url.searchParams.get('team') ?? '');
+	let teamName = $state('');
+	$effect(() => {
+		const wanted = teamSlug;
+		teamName = '';
+		if (!live || !wanted) return;
+		loadTeamPage(wanted)
+			.then((t) => {
+				if (wanted === teamSlug && t && !t.hidden) teamName = t.displayName;
+			})
+			.catch(() => undefined);
+	});
 
 	type Step = 'pledge' | 'transfer' | 'report' | 'done';
 
@@ -276,6 +292,10 @@
 				// Best effort: the gift is reported either way.
 				void showDonorName(result.statusToken, true);
 			}
+			if (live && teamSlug && teamName) {
+				// Best effort: the gift is reported either way.
+				void attributeGiftToTeamPage(result.statusToken, teamSlug);
+			}
 			submittedId = result.statusToken.slice(0, 8);
 			statusHref = resolve('/c/[slug]/status/[token]', {
 				slug: campaign.slug,
@@ -362,6 +382,12 @@
 					<span class:on={n <= stepNumber}></span>
 				{/each}
 			</div>
+			{#if teamName}
+				<p class="through">
+					<span class="coin" aria-hidden="true"></span>
+					Chipping in through <strong>{teamName}</strong>’s page. It all goes to {campaign.hostName}.
+				</p>
+			{/if}
 		{/if}
 
 		{#if step === 'pledge'}
@@ -762,6 +788,25 @@
 
 	.segments span.on {
 		background: var(--gold);
+	}
+
+	.through {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+		margin: var(--space-3) 0 0;
+		padding: var(--space-2) var(--space-3);
+		border-radius: var(--radius-md);
+		background: var(--gold-tint);
+		font-size: var(--text-sm);
+	}
+
+	.through .coin {
+		width: 16px;
+		height: 16px;
+		flex: none;
+		border-radius: 50%;
+		background: radial-gradient(circle at 35% 30%, #ffd66b, var(--gold) 60%, var(--gold-deep));
 	}
 
 	.step {

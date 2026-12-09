@@ -8,13 +8,11 @@
 	 * the photography disclosure and the artwork attribution live, so it has to
 	 * be the same object everywhere rather than something each route reinvents.
 	 *
-	 * The island column is built from the campaigns actually in the catalogue
-	 * (`islandsPresent`), not from a list typed here: a footer advertising an
-	 * island with nothing on it is an invitation to a dead end.
+	 * "Where we work" is the whole country, not a list of islands: ChipIn is
+	 * for every island, with the Caribbean next.
 	 */
 	import { resolve } from '$app/paths';
 	import BrandMark from './BrandMark.svelte';
-	import { CAMPAIGN_ISLANDS, PROTOTYPE_CATALOGUE, islandsPresent } from '$lib/prototype/campaigns';
 	import { PROTOTYPE_PHOTO_DISCLOSURE } from '$lib/prototype/photos';
 	import { liveMode } from '$lib/backend/config';
 
@@ -25,14 +23,6 @@
 	const disclosure = liveMode
 		? 'Stock photography: Nassau preschool children via Wikimedia Commons; other scenes are illustrative and are not pictures of the campaigns they appear on.'
 		: PROTOTYPE_PHOTO_DISCLOSURE;
-
-	// Live: every island is open for campaigns, so list them all rather than
-	// the islands the fictional catalogue happens to use.
-	const islands = liveMode
-		? (Object.keys(CAMPAIGN_ISLANDS) as (keyof typeof CAMPAIGN_ISLANDS)[]).filter(
-				(id) => id !== 'other'
-			)
-		: islandsPresent(PROTOTYPE_CATALOGUE);
 
 	/**
 	 * `StickyChipInBar` is fixed to the bottom edge below 760px and would sit
@@ -73,18 +63,18 @@
 
 			<div class="col">
 				<h2>Where we work</h2>
-				<ul class="island-line">
-					{#each islands as island (island)}
-						<li>{CAMPAIGN_ISLANDS[island]}</li>
-					{/each}
-				</ul>
-				<p class="note">Nassau, The Bahamas · chipin242.com</p>
+				<p class="where">All of The Bahamas, from Grand Bahama to Inagua.</p>
+				<p class="note">Growing across the Caribbean next.</p>
 			</div>
 		</div>
 
 		<div class="legal">
 			<p class="disclosure">{disclosure}</p>
-			<p class="artwork">Artwork © Traceline Bahamas Ltd.</p>
+			<p class="credit">
+				Built by
+				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- external agency site -->
+				<a href="https://1stglance.co" target="_blank" rel="noopener">First Glance Bahamas</a>
+			</p>
 		</div>
 	</div>
 </footer>
@@ -146,21 +136,11 @@
 		text-decoration: underline;
 	}
 
-	.island-line {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--space-2);
-		padding: 0;
+	.where {
 		margin: 0;
-		list-style: none;
-	}
-
-	.island-line li {
-		padding: var(--space-1) var(--space-3);
-		border: 1px solid rgb(251 247 238 / 18%);
-		border-radius: var(--radius-full);
-		font-size: 11px;
-		font-weight: 600;
+		color: var(--paper);
+		font-size: var(--text-sm);
+		line-height: 1.5;
 	}
 
 	.note {
@@ -181,10 +161,23 @@
 		max-width: 92ch;
 	}
 
-	.artwork {
+	.credit {
 		margin: 0;
 		color: var(--ink-40);
 		font-size: var(--text-xs);
+	}
+
+	.credit a {
+		color: var(--paper);
+		font-weight: 700;
+		text-decoration: underline;
+		text-decoration-color: var(--gold);
+		text-decoration-thickness: 2px;
+		text-underline-offset: 3px;
+	}
+
+	.credit a:hover {
+		color: var(--gold);
 	}
 
 	@media (min-width: 720px) {

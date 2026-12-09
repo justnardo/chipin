@@ -20,6 +20,7 @@ import * as safety from '$lib/backend/safety';
 import * as community from '$lib/backend/community';
 import * as profile from '$lib/backend/profile';
 import * as notifications from '$lib/backend/notifications';
+import * as team from '$lib/backend/team';
 import type { LiveCampaign, ReportView } from '$lib/backend/mappers';
 import {
 	accountTail,
@@ -48,6 +49,10 @@ export type CampaignView = PrototypeCampaign & {
 	attestedCents: number;
 	/** Reports filed. Known only in the prototype; live mode keeps it private. */
 	reportCount: number | null;
+	/** Host tools only: the signed-in user owns it or helps run it. */
+	role?: 'owner' | 'cohost';
+	/** The owner lets supporters start team pages for it. */
+	allowTeamPages?: boolean;
 	/** ChipIn checked the host's ID. Live only. */
 	hostVerified?: boolean;
 };
@@ -351,6 +356,7 @@ export type CardCampaign = PrototypeCampaign & {
 	status?: string;
 	reviewNote?: string;
 	hostVerified?: boolean;
+	role?: 'owner' | 'cohost';
 };
 
 function toCard(c: LiveCampaign): CardCampaign {
@@ -826,4 +832,129 @@ export async function showDonorName(token: string, show: boolean): Promise<boole
 	} catch {
 		return false;
 	}
+}
+
+// ---------------------------------------------------------------------------
+// Co-hosts and team pages (live only; the prototype has no accounts)
+// ---------------------------------------------------------------------------
+
+export type {
+	InvitePreview,
+	NewTeamPage,
+	TeamMember,
+	TeamPage,
+	TeamPageWithCampaign
+} from '$lib/backend/team';
+export { checkTeamPage } from '$lib/backend/team';
+
+type Result<T> = { value: T; error: '' } | { value: null; error: string };
+
+async function attempt<T>(fn: () => Promise<T>): Promise<Result<T>> {
+	try {
+		return { value: await fn(), error: '' };
+	} catch (err) {
+		const message =
+			err instanceof Error && !('code' in err) && !err.message.startsWith('chipin:')
+				? err.message
+				: friendlyMessage(err);
+		return { value: null, error: message };
+	}
+}
+
+export function createCohostInvite(campaignId: string) {
+	return attempt(() => team.createCohostInvite(supabase(), campaignId));
+}
+
+export async function previewCohostInvite(token: string): Promise<team.InvitePreview | null> {
+	if (!liveMode) return null;
+	try {
+		return await team.previewCohostInvite(supabase(), token);
+	} catch {
+		return null;
+	}
+}
+
+export function acceptCohostInvite(token: string, displayName: string) {
+	return attempt(() => team.acceptCohostInvite(supabase(), token, displayName));
+}
+
+export function removeCohost(campaignId: string, userId: string) {
+	return attempt(() => team.removeCohost(supabase(), campaignId, userId));
+}
+
+export function revokeCohostInvites(campaignId: string) {
+	return attempt(() => team.revokeCohostInvites(supabase(), campaignId));
+}
+
+export async function loadCampaignTeam(campaignId: string): Promise<team.TeamMember[]> {
+	if (!liveMode) return [];
+	try {
+		return await team.fetchCampaignTeam(supabase(), campaignId);
+	} catch {
+		return [];
+	}
+}
+
+export async function loadPublicCohosts(slug: string): Promise<team.TeamMember[]> {
+	if (!liveMode) return [];
+	try {
+		return await team.fetchPublicCohosts(supabase(), slug);
+	} catch {
+		return [];
+	}
+}
+
+export async function loadTeamPage(slug: string): Promise<team.TeamPageWithCampaign | null> {
+	if (!liveMode) return null;
+	return team.fetchTeamPage(supabase(), slug);
+}
+
+export async function loadCampaignTeamPages(campaignSlug: string): Promise<team.TeamPage[]> {
+	if (!liveMode) return [];
+	try {
+		return await team.fetchCampaignTeamPages(supabase(), campaignSlug);
+	} catch {
+		return [];
+	}
+}
+
+export function createTeamPage(campaignSlug: string, page: team.NewTeamPage) {
+	return attempt(() => team.createTeamPage(supabase(), campaignSlug, page));
+}
+
+export function setTeamPageHidden(pageId: string, hidden: boolean) {
+	return attempt(() => team.setTeamPageHidden(supabase(), pageId, hidden));
+}
+
+export function setAllowTeamPages(campaignId: string, allow: boolean) {
+	return attempt(() => team.setAllowTeamPages(supabase(), campaignId, allow));
+}
+
+/** Best effort, right after a gift is reported through a team page. */
+export async function attributeGiftToTeamPage(
+	statusToken: string,
+	teamSlug: string
+): Promise<boolean> {
+	if (!liveMode) return false;
+	try {
+		return await team.attributeTeamPage(supabase(), statusToken, teamSlug);
+	} catch {
+		return false;
+	}
+}
+
+export async function loadMyTeamPages() {
+	if (!liveMode) return [];
+	try {
+		return await team.fetchMyTeamPages(supabase());
+	} catch {
+		return [];
+	}
+}
+
+/** Signed-in user id, or null. For pages that act on the user's own behalf. */
+export async function currentUserId(): Promise<string | null> {
+	if (!liveMode) return null;
+	const user = await live.currentUser(supabase());
+	return user?.id ?? null;
 }
