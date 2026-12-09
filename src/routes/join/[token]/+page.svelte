@@ -153,10 +153,6 @@
 		color: #24403e;
 	}
 
-	.step {
-		font-weight: 700;
-	}
-
 	form {
 		display: grid;
 		gap: var(--space-4);
