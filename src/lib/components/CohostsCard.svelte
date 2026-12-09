@@ -136,7 +136,7 @@
 				<p class="label">Send this link to one person. It works once, for seven days.</p>
 				<code>{link}</code>
 				<div class="actions">
-					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- external WhatsApp link -->
+					<!-- eslint-disable svelte/no-navigation-without-resolve -- external WhatsApp link -->
 					<a
 						class="primary"
 						href={whatsappHref(
@@ -146,6 +146,7 @@
 						target="_blank"
 						rel="noopener noreferrer">Send on WhatsApp</a
 					>
+					<!-- eslint-enable svelte/no-navigation-without-resolve -->
 					<button type="button" class="ghost" onclick={copy}
 						>{copied ? 'Copied' : 'Copy link'}</button
 					>

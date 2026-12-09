@@ -260,13 +260,14 @@
 					</div>
 					{#if live && campaign.status === 'active'}
 						<div class="extras">
-							<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- external WhatsApp link -->
+							<!-- eslint-disable svelte/no-navigation-without-resolve -- external WhatsApp link -->
 							<a
 								class="extra-link"
 								href={whatsappHref('', reminderMessage(campaign.title, pageUrl, deadline))}
 								target="_blank"
 								rel="noopener noreferrer">Remind me later on WhatsApp</a
 							>
+							<!-- eslint-enable svelte/no-navigation-without-resolve -->
 							<StatusImageButton
 								variant="link"
 								label="Post it to your WhatsApp Status"

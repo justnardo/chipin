@@ -94,7 +94,7 @@
 
 	{#if allowed && startLink}
 		<div class="actions">
-			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- external WhatsApp link -->
+			<!-- eslint-disable svelte/no-navigation-without-resolve -- external WhatsApp link -->
 			<a
 				class="ghost"
 				href={whatsappHref(
@@ -104,6 +104,7 @@
 				target="_blank"
 				rel="noopener noreferrer">Invite supporters on WhatsApp</a
 			>
+			<!-- eslint-enable svelte/no-navigation-without-resolve -->
 		</div>
 	{/if}
 
