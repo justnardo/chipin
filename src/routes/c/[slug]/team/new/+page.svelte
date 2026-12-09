@@ -106,7 +106,12 @@
 			</p>
 			{#if view === 'sign_in'}
 				<p class="step">Sign in with your email first. We’ll send you a code.</p>
-				<HostSignIn onsignedin={() => load()} />
+				<HostSignIn
+					onsignedin={() => load()}
+					eyebrow="One quick step"
+					title="Sign in to make your page"
+					level="h2"
+				/>
 			{:else}
 				<form onsubmit={submit}>
 					<Field label="Your name, as supporters will see it">

@@ -94,8 +94,12 @@
 				post updates and thank people on the wall. The bank details stay with the owner.
 			</p>
 			{#if view === 'sign_in'}
-				<p class="step">First, sign in with your email. We’ll send you a code.</p>
-				<HostSignIn onsignedin={() => load()} />
+				<HostSignIn
+					onsignedin={() => load()}
+					eyebrow="One quick step"
+					title="Sign in to join the team"
+					level="h2"
+				/>
 			{:else}
 				<form onsubmit={join}>
 					<Field label="Your name, as the team will see it">
