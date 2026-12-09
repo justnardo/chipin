@@ -40,6 +40,7 @@
 			raised: formatGoal(campaign.attestedCents).replace(/^BSD /, ''),
 			goal: formatGoal(campaign.goalCents).replace(/^BSD /, ''),
 			deadline: deadlineLabel(campaign.endsAt),
+			percent: campaign.goalCents > 0 ? (campaign.attestedCents / campaign.goalCents) * 100 : 0,
 			accounts: campaign.receivingAccounts.map((a) => ({
 				bankName: getBank(a.bankId)?.shortName ?? 'Bank',
 				accountName: a.accountName,

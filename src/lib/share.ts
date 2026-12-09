@@ -38,6 +38,21 @@ export type MessageAccount = {
  * the bank details to send to, and the link to tell the host afterwards.
  * Plain text with WhatsApp's *bold* so it reads well in a group chat.
  */
+/**
+ * The opening line changes with progress, so the same button gives the host
+ * a fresh reason to post at launch, a quarter, half way, near the end and
+ * when the goal is met.
+ */
+export function milestoneLine(percent: number): string {
+	if (!Number.isFinite(percent) || percent < 5)
+		return "We've just started, and every dollar counts.";
+	if (percent < 25) return "We're on our way. Thank you to everyone who has chipped in!";
+	if (percent < 50) return "We're a quarter of the way there. Thank you all!";
+	if (percent < 75) return "We're halfway there! Thank you all!";
+	if (percent < 100) return 'Almost there. One more push and we make it!';
+	return 'We did it! Thank you all. Every extra dollar still helps.';
+}
+
 export function hostWhatsAppMessage(input: {
 	title: string;
 	raised: string;
@@ -45,8 +60,12 @@ export function hostWhatsAppMessage(input: {
 	deadline: string;
 	accounts: MessageAccount[];
 	url: string;
+	/** Share of the goal raised, 0 to 100+. Picks the opening line. */
+	percent?: number;
 }): string {
-	const lines = [`*${input.title}*`, `We've raised ${input.raised} of ${input.goal}.`];
+	const lines = [`*${input.title}*`];
+	if (input.percent !== undefined) lines.push(milestoneLine(input.percent));
+	lines.push(`We've raised ${input.raised} of ${input.goal}.`);
 	if (input.deadline && input.deadline !== 'Ended') lines.push(`${input.deadline}.`);
 	lines.push('');
 	if (input.accounts.length > 0) {

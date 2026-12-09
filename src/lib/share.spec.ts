@@ -3,6 +3,7 @@ import {
 	absoluteUrl,
 	facebookHref,
 	hostWhatsAppMessage,
+	milestoneLine,
 	reminderMessage,
 	whatsappHref
 } from './share';
@@ -75,5 +76,28 @@ describe('reminderMessage', () => {
 		expect(reminderMessage('Choir', 'https://x/c/choir', '')).toBe(
 			'Reminder: chip in to "Choir"\nhttps://x/c/choir'
 		);
+	});
+});
+
+describe('milestoneLine', () => {
+	it('changes with progress', () => {
+		expect(milestoneLine(0)).toMatch(/just started/);
+		expect(milestoneLine(30)).toMatch(/quarter/);
+		expect(milestoneLine(53)).toMatch(/halfway/);
+		expect(milestoneLine(90)).toMatch(/Almost there/);
+		expect(milestoneLine(100)).toMatch(/We did it/);
+	});
+
+	it('leads the host message when a percent is given', () => {
+		const text = hostWhatsAppMessage({
+			title: 'Choir trip',
+			raised: '$3,000',
+			goal: '$6,000',
+			deadline: '',
+			accounts: [],
+			url: 'https://chipin242.com/c/choir',
+			percent: 50
+		});
+		expect(text.split('\n')[1]).toMatch(/halfway/);
 	});
 });
