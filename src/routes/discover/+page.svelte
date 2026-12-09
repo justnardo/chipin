@@ -82,17 +82,35 @@
 			.finally(() => (loaded = true));
 	});
 
+	const causeParam = $derived(page.url.searchParams.get('cause') ?? '');
 	const categoryNames = $derived([...new Set(featured.map((c) => c.category))].sort());
 	const categoryOptions = $derived([
 		{ value: 'All', label: 'All campaigns', count: featured.length },
-		...categoryNames.map((category) => ({
+		...[
+			...categoryNames,
+			...(causeParam && !categoryNames.includes(causeParam) ? [causeParam] : [])
+		].map((category) => ({
 			value: category,
 			label: category,
 			count: featured.filter((c) => c.category === category).length
 		}))
 	]);
 
-	let activeCategory = $state('All');
+	/**
+	 * ?cause=Medical opens the grid on one cause, and ?q= narrows it to a search.
+	 * The menu's cause tiles and search box link here.
+	 */
+	// Follows the link it was opened with, and the pills can still change it.
+	let activeCategory = $derived(causeParam || 'All');
+
+	const query = $derived((page.url.searchParams.get('q') ?? '').trim());
+	function matchesQuery(c: Card): boolean {
+		if (!query) return true;
+		const needle = query.toLowerCase();
+		return [c.title, c.hostName, c.location, c.category].some((field) =>
+			field.toLowerCase().includes(needle)
+		);
+	}
 
 	/**
 	 * ?island=np narrows the grid to one island. The menu's "Causes near you"
@@ -105,7 +123,8 @@
 		featured.filter(
 			(c) =>
 				(activeCategory === 'All' || c.category === activeCategory) &&
-				(island === null || c.island === island)
+				(island === null || c.island === island) &&
+				matchesQuery(c)
 		)
 	);
 
@@ -218,6 +237,10 @@
 			/>
 			<p class="showing" role="status">
 				Showing {filtered.length} of {featured.length}
+				{#if query}
+					for “{query}” ·
+					<a href={resolve('/discover')}>Clear search</a>
+				{/if}
 				{#if island}
 					in {CAMPAIGN_ISLANDS[island]} ·
 					<a href={resolve('/discover')}>All islands</a>
@@ -238,7 +261,10 @@
 		{:else if filtered.length === 0}
 			<div class="empty">
 				<p>
-					No campaigns here yet{island ? ` in ${CAMPAIGN_ISLANDS[island]}` : ''}.
+					{query
+						? `Nothing matches “${query}” yet.`
+						: `No campaigns here yet${island ? ` in ${CAMPAIGN_ISLANDS[island]}` : ''}.`}
+					{#if query}<a href={resolve('/discover')}>See every campaign</a>{/if}
 					{#if island}<a href={resolve('/discover')}>See every island</a>{/if}
 				</p>
 			</div>
