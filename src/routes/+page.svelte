@@ -1,57 +1,41 @@
 <script lang="ts">
 	/**
-	 * The home page, in the mockup's order: header, photo hero, proof strip,
-	 * campaigns, how it works, moments, trust, questions, the start CTA, and
-	 * what is happening right now.
+	 * The home page.
 	 *
-	 * Two things differ from the mockup on purpose.
+	 * Built around one idea, said six ways: your money goes straight from your
+	 * bank to the host's, and ChipIn keeps the page. No stock photographs of
+	 * strangers; the drawings and the moving sea are ChipIn's own, and the only
+	 * photos are the covers hosts chose for their campaigns.
 	 *
-	 * The hero. The mockup ran the photograph the full viewport height and laid a
-	 * veil across the whole frame — 28% ink at the top, 82% at the bottom — then
-	 * set a 6.4rem headline over the painted two-thirds. The picture stopped
-	 * reading as a photograph. Here the photo is a capped full-bleed band and the
-	 * copy sits on an opaque panel that overlaps its lower edge, so the type has
-	 * its own surface and the photograph is untouched everywhere else.
-	 *
-	 * The content. Every card, island, goal, and progress figure comes from
-	 * `PROTOTYPE_CATALOGUE` rather than from strings copied out of the mockup, and
-	 * the island filter is built from the islands that actually have a campaign.
+	 *   1. Hero: the promise, on the night sea, beside an example campaign.
+	 *   2. A moving strip of the facts that matter.
+	 *   3. "What moves you?": causes by type, not by island.
+	 *   4. Open campaigns.
+	 *   5. Where the money goes: the path that never passes through ChipIn.
+	 *   6. Every Bahamian bank.
+	 *   7. For hosts: WhatsApp kit, co-hosts, team pages, the app.
+	 *   8. Why a ChipIn page is worth trusting, and what it cannot promise.
+	 *   9. Questions.
+	 *  10. Start.
 	 */
 	import { browser } from '$app/environment';
-	import { resolve } from '$app/paths';
+	import { asset, resolve } from '$app/paths';
+	import BankMark from '$lib/components/BankMark.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import CampaignCard from '$lib/components/CampaignCard.svelte';
+	import CauseArt from '$lib/components/CauseArt.svelte';
 	import FaqAccordion from '$lib/components/FaqAccordion.svelte';
-	import FilmTrack from '$lib/components/FilmTrack.svelte';
-	import FilterPills from '$lib/components/FilterPills.svelte';
+	import MoneyPath from '$lib/components/MoneyPath.svelte';
 	import SiteFooter from '$lib/components/SiteFooter.svelte';
 	import SiteHeader from '$lib/components/SiteHeader.svelte';
-	import {
-		CAMPAIGN_ISLANDS,
-		PROTOTYPE_CATALOGUE,
-		campaignIsland,
-		catalogueCards,
-		islandsPresent,
-		type CampaignIsland
-	} from '$lib/prototype/campaigns';
+	import TideScene from '$lib/components/TideScene.svelte';
+	import { BANK_CHANNELS } from '$lib/prototype/banks';
+	import { catalogueCards } from '$lib/prototype/campaigns';
+	import { PROTOTYPE_PHOTO_DISCLOSURE } from '$lib/prototype/photos';
 	import { dataMode, loadListedCampaigns, type CardCampaign } from '$lib/data';
 
-	/**
-	 * Live mode: the grid is real, approved campaigns from the database, and the
-	 * fictional activity feed and "is any of this real?" copy give way to the
-	 * true versions. The prototype keeps its catalogue untouched.
-	 */
 	const live = dataMode === 'live';
-	import { PROTOTYPE_PHOTO_DISCLOSURE, photoAlt, photoSize, photoSrc } from '$lib/prototype/photos';
 
-	type Filter = 'all' | CampaignIsland;
-
-	/**
-	 * Money leaves `campaigns.ts` in whole currency units, not cents — the cards
-	 * used to be handed raw cents here and rendered every figure a hundred times
-	 * too large. The conversion happens once in `catalogueCards`, which discover
-	 * shares, so the two grids cannot drift apart again.
-	 */
 	let cards = $state<CardCampaign[]>(live ? [] : catalogueCards());
 	let cardsLoaded = $state(!live);
 
@@ -63,73 +47,88 @@
 			.finally(() => (cardsLoaded = true));
 	});
 
-	const islands = $derived(islandsPresent(cards));
+	const shown = $derived(cards.slice(0, 6));
 
-	let islandFilter = $state<Filter>('all');
-
-	const islandOptions: readonly { value: Filter; label: string; count: number }[] = $derived([
-		{ value: 'all', label: 'All islands', count: cards.length },
-		...islands.map((id) => ({
-			value: id,
-			label: CAMPAIGN_ISLANDS[id],
-			count: cards.filter((entry) => campaignIsland(entry) === id).length
-		}))
-	]);
-
-	const shown = $derived(
-		cards.filter((entry) => islandFilter === 'all' || campaignIsland(entry) === islandFilter)
-	);
-
-	/**
-	 * Only one catalogue entry has a page behind it. Linking the others would
-	 * point at a route that does not exist, so the link is tied to the flag
-	 * rather than assumed from the slug.
-	 */
+	/** Only Rainbow has a page in the prototype; the rest are preview cards. */
 	function hrefFor(entry: CardCampaign): string | undefined {
 		if (live) return resolve('/c/[slug]', { slug: entry.slug });
 		return entry.hasPage ? resolve('/c/rainbow') : undefined;
 	}
 
-	const heroPicture = photoSize('friends', 'full');
+	/* ---- Hero example: counts up once, then a gift pops in. ---------------- */
+	const EXAMPLE_GOAL = 6000;
+	const EXAMPLE_RAISED = 3840;
+	let raised = $state(0);
+	let gifted = $state(false);
 
-	const moments = (
-		[
-			{ id: 'friends', caption: 'The first chip in' },
-			{ id: 'plates', caption: 'Sunday dinner' },
-			{ id: 'kitchen', caption: 'Everyone brings something' },
-			{ id: 'reading', caption: 'After school' },
-			{ id: 'produce', caption: 'Market morning' },
-			{ id: 'table', caption: 'The long table' }
-		] as const
-	).map(({ id, caption }) => ({
-		src: photoSrc(id),
-		alt: photoAlt(id),
-		caption
-	}));
-
-	const steps = [
-		{
-			title: 'Pick a cause you care about',
-			body: 'Every campaign and its bank details are checked by a person at ChipIn before it goes live.'
-		},
-		{
-			title: 'Send from your own bank',
-			body: 'Transfer straight to the host, from here or from abroad. ChipIn never touches the money.'
-		},
-		{
-			title: 'The host confirms it',
-			body: 'Your gift joins the total once it arrives, and you get a thank-you. Share the link on WhatsApp and bring a friend.'
+	$effect(() => {
+		if (!browser) return;
+		const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+		if (still) {
+			raised = EXAMPLE_RAISED;
+			gifted = true;
+			return;
 		}
+		const start = performance.now() + 500;
+		const length = 1600;
+		let frame = 0;
+		const tick = (now: number) => {
+			const t = Math.min(1, Math.max(0, (now - start) / length));
+			raised = Math.round(EXAMPLE_RAISED * (1 - Math.pow(1 - t, 3)));
+			if (t < 1) frame = requestAnimationFrame(tick);
+			else setTimeout(() => (gifted = true), 350);
+		};
+		frame = requestAnimationFrame(tick);
+		return () => cancelAnimationFrame(frame);
+	});
+
+	const shownRaised = $derived(gifted ? EXAMPLE_RAISED + 50 : raised);
+	const pct = $derived(Math.round((shownRaised / EXAMPLE_GOAL) * 100));
+
+	const ticker = [
+		'No platform fees',
+		'Straight to the host’s bank',
+		'Every campaign checked by a person',
+		'Works with every Bahamian bank',
+		'Share it on WhatsApp',
+		'From Grand Bahama to Inagua'
 	];
 
-	const facts = [
+	const causes = [
+		{ id: 'Medical', label: 'Medical', line: 'Surgery, treatment abroad' },
+		{ id: 'Community', label: 'Community & church', line: 'Roofs, parks, clubs' },
+		{ id: 'Education', label: 'School & youth', line: 'Fees, teams, trips' },
+		{ id: 'Funeral', label: 'Funerals', line: 'A dignified goodbye' },
+		{ id: 'Emergency', label: 'Storm & emergency', line: 'Rebuild after the worst' },
+		{ id: 'Other', label: 'Something else', line: 'Dreams and good ideas' }
+	] as const;
+
+	function causeHref(id: string): string {
+		return `${resolve('/discover')}?cause=${encodeURIComponent(id)}`;
+	}
+
+	const banks = BANK_CHANNELS.filter((b) => b.id !== 'other');
+
+	const promises = [
 		{
-			title: 'Progress is a report, not a receipt',
-			body: 'Each figure traces back to whoever entered it, and the page says who that was. ChipIn does not upgrade a host-marked total into a bank confirmation, because it cannot see inside the banks.'
+			n: '01',
+			title: 'A person checks every campaign',
+			body: 'Before a page goes live, someone at ChipIn reviews the story and the bank details it asks you to send to.'
 		},
 		{
+			n: '02',
+			title: 'Hosts can verify who they are',
+			body: 'A verified badge means ChipIn checked the host’s ID. You can see it right beside their name.'
+		},
+		{
+			n: '03',
+			title: 'Only confirmed money counts',
+			body: 'The total moves when the host confirms a gift arrived, and the page says so. No made-up numbers.'
+		},
+		{
+			n: '04',
 			title: 'ChipIn never holds the money',
-			body: 'There is no ChipIn balance and nothing to withdraw. Money moves between the donor and the host directly, through the account details the host provides.'
+			body: 'There is no ChipIn balance and nothing to withdraw, so there is nothing for anyone to run off with.'
 		}
 	];
 
@@ -138,51 +137,33 @@
 			id: 'holds',
 			question: 'Does ChipIn hold my money?',
 			answer:
-				'No. ChipIn never holds, moves, or insures funds. You send money directly to the host through your own bank or wallet, exactly as you would without ChipIn. That means there is no protection to lose — and none to promise.'
-		},
-		{
-			id: 'attested',
-			question: 'What does "host attested" mean?',
-			answer:
-				'It means the host marked that a payment arrived. It is the host’s own record, shown beside the donor’s report. ChipIn does not call that a bank confirmation, a match, or a verified transfer, because it is none of those things.'
+				'No. You send money straight from your own bank or wallet to the host’s account, the same way you would without ChipIn. ChipIn keeps the page, the progress and the thank-you, and never touches the money.'
 		},
 		{
 			id: 'cost',
 			question: 'What does it cost?',
-			answer: live
-				? 'Nothing for personal campaigns. ChipIn is not a payment processor, so no fee is taken out of a gift: your money goes straight from your bank to the host.'
-				: 'Nothing for personal campaigns in this prototype. ChipIn is not a payment processor, so there is no per-transaction fee taken out of a gift. What it costs to run a live version is still open, and will be published before intake opens.'
+			answer:
+				'Nothing to start a personal campaign, and nothing is taken out of a gift. Your bank may charge its usual transfer fee.'
 		},
 		{
-			id: 'islands',
-			question: 'Which islands does ChipIn cover?',
+			id: 'where',
+			question: 'Where does ChipIn work?',
 			answer:
-				'Any of them. A host on any island can start a campaign — the filter above only lists the islands that happen to have one right now, so an empty pill never sends you to a dead end.'
+				'All of The Bahamas, from Grand Bahama to Inagua, with every local bank and wallet. Family abroad can give too, by international transfer. The Caribbean is next.'
 		},
-		live
-			? {
-					id: 'real',
-					question: 'How do I know a campaign is genuine?',
-					answer:
-						'ChipIn reviews every campaign and the accounts donors send to before it appears here, and pauses a campaign if its bank details change. That lowers the risk; it does not remove it. Give to people and causes you can check, and never send money to an account that someone gives you outside the campaign page.'
-				}
-			: {
-					id: 'real',
-					question: 'Is any of this real?',
-					answer:
-						'No. Every campaign, host, and figure on this site is fictional prototype content, and the photographs are illustrative rather than pictures of these campaigns. Nothing here is a live fundraiser, and no money can be sent to any of it.'
-				}
-	];
-
-	/**
-	 * Example activity, drawn from the same catalogue so the rows cannot drift
-	 * from the campaigns they describe. Fictional in every part — the section
-	 * says so above the list rather than below it.
-	 */
-	const activity = [
-		{ entry: PROTOTYPE_CATALOGUE[1], act: 'Donor report added', amount: '$150' },
-		{ entry: PROTOTYPE_CATALOGUE[2], act: 'Host attested a receipt', amount: '$300' },
-		{ entry: PROTOTYPE_CATALOGUE[5], act: 'Campaign created', amount: '$75' }
+		{
+			id: 'real',
+			question: live ? 'How do I know a campaign is genuine?' : 'Is any of this real?',
+			answer: live
+				? 'ChipIn reviews every campaign and its bank details before it appears, and pauses a campaign if those details change. That lowers the risk; it does not remove it. Give to people and causes you can check, and never send money to an account someone gives you outside the campaign page.'
+				: 'Not yet. Every campaign, host and figure in this prototype is a fictional example, and no money can be sent to any of it.'
+		},
+		{
+			id: 'confirmed',
+			question: 'What does “confirmed by the host” mean?',
+			answer:
+				'The host checked their account and marked your gift as arrived. It is their record, shown honestly as theirs. ChipIn cannot see inside the banks, so it never calls a transfer “verified”.'
+		}
 	];
 </script>
 
@@ -190,286 +171,299 @@
 	<title>ChipIn | Everybody puts something in</title>
 	<meta
 		name="description"
-		content="ChipIn gives Bahamian fundraisers a clear home for direct local giving, sharing, and host-attested progress."
+		content="Raise money with your people, straight to your own bank. Free Bahamian fundraising pages for medical bills, funerals, churches, schools and storm relief."
 	/>
 </svelte:head>
 
 <SiteHeader
 	overHero
 	links={[
-		{ label: 'Campaigns', href: '#campaigns' },
+		{ label: 'Causes', href: '#causes' },
 		{ label: 'How it works', href: '#how' },
-		{ label: 'Trust', href: '#trust' }
+		{ label: 'For hosts', href: '#hosts' }
 	]}
 />
 
 <main>
-	<!--
-		The hero band is capped rather than set to 100svh. Three reasons, in order
-		of how much they matter: the photograph is 1400px wide, so a taller band
-		throws away more of the picture than it adds; a band that ends lets the
-		copy sit on its own surface instead of on top of the image; and a capped
-		height means the proof strip is still findable without scrolling past a
-		view-height of type.
-	-->
-	<section class="hero" aria-labelledby="hero-heading">
-		<div class="hero-photo">
-			<img
-				src={photoSrc('friends', 'full')}
-				alt={photoAlt('friends')}
-				width={heroPicture.width}
-				height={heroPicture.height}
-				fetchpriority="high"
-				decoding="async"
-			/>
-		</div>
-
-		<div class="hero-copy shell">
-			<div class="hero-panel">
-				<p class="eyebrow">Made for the way The Bahamas helps</p>
-				<h1 id="hero-heading">Everybody puts something <em>in.</em></h1>
-				<p class="hero-lead">
-					Fundraise for a church roof, a school trip or a neighbour in need. People send money
-					straight from their own bank. No US account, no fees.
+	<!-- 1. Hero ------------------------------------------------------------ -->
+	<section class="hero on-dark" aria-labelledby="hero-heading">
+		<div class="stars" aria-hidden="true"></div>
+		<div class="shell hero-grid">
+			<div class="hero-copy">
+				<p class="kicker"><span class="pulse" aria-hidden="true"></span>Made for The Bahamas</p>
+				<h1 id="hero-heading">
+					Everybody puts something <span class="in"
+						>ı<span class="dot" aria-hidden="true"></span>n</span
+					>.
+				</h1>
+				<p class="lead">
+					Raise money for a surgery, a church roof, a funeral or a team trip. Your people send it
+					straight from their own bank to yours. <strong>No fees. No US account.</strong> ChipIn never
+					touches the money.
 				</p>
 				<div class="hero-actions">
-					<Button href={resolve('/discover')}>Find a cause</Button>
-					<Button variant="secondary" href={resolve('/start')}>Start a campaign</Button>
+					<a class="btn-gold" href={resolve('/discover')}>Find a cause</a>
+					<a class="btn-line" href={resolve('/start')}>Start a campaign</a>
 				</div>
-				<ul class="promises">
-					<li>ChipIn never holds the money</li>
-					<li>Every campaign reviewed</li>
-					<li>Free for personal causes</li>
+				<ul class="ticks">
+					<li>Free to start</li>
+					<li>Checked by a person</li>
+					<li>Every Bahamian bank</li>
 				</ul>
-				<p class="disclosure hero-disclosure">
-					{live ? 'Illustrative photography.' : PROTOTYPE_PHOTO_DISCLOSURE}
-				</p>
+			</div>
+
+			<div class="stage" aria-hidden="true">
+				<div class="phone">
+					<div class="phone-art"><CauseArt cause="Community" /></div>
+					<div class="phone-body">
+						<span class="example">Example</span>
+						<strong class="phone-title">A new roof for the Bain Town centre</strong>
+						<span class="phone-host">
+							<span class="mini-face">BT</span> Bain Town Reading Circle
+							<span class="tick">✓</span>
+						</span>
+						<span class="phone-money"
+							>${shownRaised.toLocaleString('en-US')}<small>
+								of ${EXAMPLE_GOAL.toLocaleString('en-US')}</small
+							></span
+						>
+						<span class="phone-bar"><span style:width="{pct}%"></span></span>
+						<span class="phone-meta"><span>{pct}% there</span><span>9 days left</span></span>
+						<span class="phone-cta">Chip in</span>
+					</div>
+				</div>
+				<div class="toast" class:show={gifted}>
+					<span class="coin-ico"></span>
+					<span><strong>Keisha</strong> chipped in $50</span>
+				</div>
+				<div class="note-bubble">
+					<span>“Proud of y’all. Let’s finish this!”</span>
+				</div>
 			</div>
 		</div>
+		<div class="hero-sea" aria-hidden="true"><TideScene sky={false} height={150} /></div>
 	</section>
 
-	<section class="proof" aria-label="What ChipIn commits to">
-		<div class="shell proof-inner">
-			<div><strong>Direct</strong><span>Money stays between donor and host</span></div>
-			<div><strong>Free</strong><span>No platform fees for personal campaigns</span></div>
-			<div><strong>Clear</strong><span>Progress comes from host-marked receipts</span></div>
-		</div>
-	</section>
-
-	<section class="section shell" id="campaigns" aria-labelledby="campaigns-heading">
-		<div class="section-head">
-			<div>
-				<p class="eyebrow">See what neighbours are building</p>
-				<h2 id="campaigns-heading">A reason to chip in is never far away.</h2>
-			</div>
-			{#if live}
-				<p>
-					Open campaigns from across The Bahamas. Filter by island to see what is happening where
-					you are, and what each host has marked received so far.
-				</p>
-			{:else}
-				<p>
-					Six prototype campaigns from across The Bahamas. Filter by island to see what is happening
-					where you are, and what each host has marked received so far.
-				</p>
-			{/if}
-		</div>
-
-		<FilterPills
-			options={islandOptions}
-			value={islandFilter}
-			label="Filter campaigns by island"
-			onchange={(next) => (islandFilter = next)}
-		/>
-
-		<div class="card-grid campaigns-grid">
-			{#each shown as campaign (campaign.slug)}
-				<CampaignCard
-					title={campaign.title}
-					category={campaign.category}
-					location={campaign.location}
-					image={campaign.coverImage}
-					imageAlt={campaign.coverAlt}
-					received={campaign.received}
-					goal={campaign.goal}
-					href={hrefFor(campaign)}
-					hostName={campaign.hostName}
-					hostAvatar={campaign.hostAvatar}
-					hostKind={campaign.hostKind}
-					hostVerified={campaign.hostVerified}
-					endsAt={campaign.endsAt}
-				/>
+	<!-- 2. Ticker ---------------------------------------------------------- -->
+	<div class="ticker" aria-label="What ChipIn promises">
+		<ul class="ticker-track">
+			{#each [...ticker, ...ticker] as item, i (i)}
+				<li aria-hidden={i >= ticker.length ? 'true' : undefined}>{item}</li>
 			{/each}
+		</ul>
+	</div>
+
+	<!-- 3. Causes ---------------------------------------------------------- -->
+	<section class="section shell" id="causes" aria-labelledby="causes-heading">
+		<div class="head">
+			<p class="eyebrow">What moves you?</p>
+			<h2 id="causes-heading">There is always somebody you can help.</h2>
+		</div>
+		<ul class="cause-row">
+			{#each causes as cause (cause.id)}
+				<li>
+					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved in causeHref -->
+					<a class="cause" href={causeHref(cause.id)}>
+						<span class="cause-art"><CauseArt cause={cause.id} /></span>
+						<strong>{cause.label}</strong>
+						<span>{cause.line}</span>
+					</a>
+				</li>
+			{/each}
+		</ul>
+	</section>
+
+	<!-- 4. Campaigns ------------------------------------------------------- -->
+	<section class="section shell campaigns" id="campaigns" aria-labelledby="campaigns-heading">
+		<div class="head row">
+			<div>
+				<p class="eyebrow">{live ? 'Open right now' : 'Example campaigns'}</p>
+				<h2 id="campaigns-heading">Neighbours, already chipping in.</h2>
+			</div>
+			<a class="see-all" href={resolve('/discover')}>See every campaign →</a>
 		</div>
 
 		{#if !cardsLoaded}
 			<p class="empty" role="status">Loading campaigns…</p>
-		{:else if live && cards.length === 0}
-			<p class="empty">No campaigns are open yet. Be the first to start one.</p>
 		{:else if shown.length === 0}
-			<p class="empty">No campaign is filed under that island yet.</p>
+			<div class="empty-card">
+				<span class="empty-art"><CauseArt cause="Other" /></span>
+				<div>
+					<strong>The first campaigns are on their way.</strong>
+					<p>Be one of the first. It takes about five minutes to set up.</p>
+					<Button href={resolve('/start')}>Start a campaign</Button>
+				</div>
+			</div>
+		{:else}
+			<div class="card-grid">
+				{#each shown as campaign (campaign.slug)}
+					<CampaignCard
+						title={campaign.title}
+						category={campaign.category}
+						location={campaign.location}
+						image={campaign.coverImage}
+						imageAlt={campaign.coverAlt}
+						received={campaign.received}
+						goal={campaign.goal}
+						href={hrefFor(campaign)}
+						hostName={campaign.hostName}
+						hostAvatar={campaign.hostAvatar}
+						hostKind={campaign.hostKind}
+						hostVerified={campaign.hostVerified}
+						endsAt={campaign.endsAt}
+					/>
+				{/each}
+			</div>
+			<p class="disclosure">
+				{live
+					? 'Cover photos may be illustrative. A total is what the host has confirmed arrived, not a bank statement.'
+					: PROTOTYPE_PHOTO_DISCLOSURE}
+			</p>
 		{/if}
+	</section>
 
-		<p class="disclosure campaigns-note">
-			{#if live}
-				A host-marked total is the host's own record of what arrived, not a bank confirmation.
-			{:else}
-				Prototype campaigns. Hosts, goals, and totals are fictional examples, and a host-marked
-				total is not a bank confirmation.
-			{/if}
+	<!-- 5. Where the money goes ------------------------------------------- -->
+	<section class="how" id="how" aria-labelledby="how-heading">
+		<div class="shell how-inner">
+			<div class="head center">
+				<p class="eyebrow">How it works</p>
+				<h2 id="how-heading">Your money never stops at ChipIn.</h2>
+				<p class="sub">
+					It goes from your bank to theirs, the way you already send money. ChipIn makes the page
+					people trust and keeps count, so nobody has to chase screenshots in a group chat.
+				</p>
+			</div>
+			<MoneyPath />
+		</div>
+	</section>
+
+	<!-- 6. Banks ---------------------------------------------------------- -->
+	<section class="banks shell" aria-labelledby="banks-heading">
+		<h2 id="banks-heading" class="banks-title">Works with every bank and wallet you already use</h2>
+		<ul>
+			{#each banks as bank (bank.id)}
+				<li title={bank.name}>
+					<BankMark {bank} size="md" />
+					<span>{bank.shortName}</span>
+				</li>
+			{/each}
+		</ul>
+	</section>
+
+	<!-- 7. For hosts ------------------------------------------------------ -->
+	<section class="hosts on-dark" id="hosts" aria-labelledby="hosts-heading">
+		<div class="shell">
+			<div class="head">
+				<p class="eyebrow on-ink">For hosts</p>
+				<h2 id="hosts-heading">Everything you need to raise it. None of the fees.</h2>
+			</div>
+			<div class="bento">
+				<article class="tile wa">
+					<div class="tile-visual">
+						<div class="chat">
+							<div class="bubble">
+								<strong>*Choir trip to Kingston*</strong>
+								We're halfway there! Thank you all!<br />
+								We've raised $3,000 of $6,000.<br /><br />
+								Chip in here: chipin242.com/c/choir
+								<span class="time">9:41 ✓✓</span>
+							</div>
+							<div class="bubble in-msg">
+								<span class="who">Auntie Pat</span>
+								Just sent $40 from my RBC. Go choir! 🎶
+								<span class="time">9:43</span>
+							</div>
+						</div>
+					</div>
+					<h3>A WhatsApp kit</h3>
+					<p>
+						A ready message with your bank details for every group, and a Status picture that
+						updates with your total.
+					</p>
+				</article>
+
+				<article class="tile team">
+					<div class="tile-visual faces">
+						<span class="f a">NG</span><span class="f b">AR</span><span class="f c">SF</span>
+						<span class="plus">+</span>
+					</div>
+					<h3>Co-hosts</h3>
+					<p>
+						Invite up to five people to confirm gifts and post updates. Only you can change the bank
+						details.
+					</p>
+				</article>
+
+				<article class="tile pages">
+					<div class="tile-visual mini-list">
+						<span><b>Keisha’s 40th</b><i style:--w="64%"></i></span>
+						<span><b>St Agnes youth walk</b><i style:--w="42%"></i></span>
+						<span><b>Uncle Ray’s 5K</b><i style:--w="23%"></i></span>
+					</div>
+					<h3>Team pages</h3>
+					<p>
+						Supporters start their own page for your cause. Every dollar still goes straight to you.
+					</p>
+				</article>
+
+				<article class="tile app">
+					<div class="tile-visual app-visual">
+						<img src={asset('/icons/icon-192.png')} alt="" width="72" height="72" />
+						<span>ChipIn</span>
+					</div>
+					<h3>On your home screen</h3>
+					<p>
+						Install ChipIn like an app, free, with no app store, and check new gifts in one tap.
+					</p>
+				</article>
+			</div>
+			<div class="hosts-cta">
+				<a class="btn-gold" href={resolve('/start')}>Start a campaign, free</a>
+				<span>About five minutes. A person reviews it before it goes live.</span>
+			</div>
+		</div>
+	</section>
+
+	<!-- 8. Trust ---------------------------------------------------------- -->
+	<section class="section shell trust" id="trust" aria-labelledby="trust-heading">
+		<div class="head">
+			<p class="eyebrow">Trust</p>
+			<h2 id="trust-heading">Why people feel safe giving on ChipIn.</h2>
+		</div>
+		<ol class="promises">
+			{#each promises as promise (promise.n)}
+				<li>
+					<span class="n">{promise.n}</span>
+					<h3>{promise.title}</h3>
+					<p>{promise.body}</p>
+				</li>
+			{/each}
+		</ol>
+		<p class="honest">
+			<strong>The honest part:</strong> this lowers the risk; it does not remove it. Give to people and
+			causes you can check, and only ever send money to the account shown on the campaign page.
 		</p>
 	</section>
 
-	<section class="section shell" id="how" aria-labelledby="how-heading">
-		<div class="how">
-			<div class="how-image">
-				<img
-					src={photoSrc('gathering')}
-					alt={photoAlt('gathering')}
-					width="935"
-					height="935"
-					loading="lazy"
-				/>
-				<p class="how-caption">
-					<strong>The community moves the money.</strong> ChipIn keeps the record straight.
-				</p>
-			</div>
-
-			<div class="how-copy">
-				<p class="eyebrow">Straightforward by design</p>
-				<h2 id="how-heading">How chipping in works</h2>
-				<ol>
-					{#each steps as step, index (step.title)}
-						<li>
-							<span class="num" aria-hidden="true">{index + 1}</span>
-							<div>
-								<h3>{step.title}</h3>
-								<p>{step.body}</p>
-							</div>
-						</li>
-					{/each}
-				</ol>
-			</div>
+	<!-- 9. Questions ------------------------------------------------------ -->
+	<section class="section shell faq" id="faq" aria-labelledby="faq-heading">
+		<div class="head">
+			<p class="eyebrow">Questions</p>
+			<h2 id="faq-heading">Straight answers.</h2>
 		</div>
+		<FaqAccordion items={faqs} label="Frequently asked questions" />
 	</section>
 
-	<section class="band section" id="moments" aria-labelledby="moments-heading">
-		<div class="shell">
-			<div class="section-head">
-				<div>
-					<p class="eyebrow">Moments</p>
-					<h2 id="moments-heading">What a chip in actually looks like.</h2>
-				</div>
-				<p>
-					Scenes from the kinds of gatherings these campaigns exist for. Scroll or drag sideways.
-				</p>
+	<!-- 10. Start --------------------------------------------------------- -->
+	<section class="finale on-dark" aria-labelledby="finale-heading">
+		<div class="finale-scene" aria-hidden="true"><TideScene height={260} /></div>
+		<div class="shell finale-inner">
+			<h2 id="finale-heading">Somebody always knows somebody who can help.</h2>
+			<p>Put your cause where your people already are.</p>
+			<div class="hero-actions">
+				<a class="btn-gold" href={resolve('/start')}>Start a campaign</a>
+				<a class="btn-line" href={resolve('/discover')}>Find a cause</a>
 			</div>
-
-			<FilmTrack items={moments} label="Scenes of community gatherings" />
-
-			<p class="disclosure">
-				Illustrative scenes, not photographs of these campaigns. Prototype photography — see the
-				attribution in the footer.
-			</p>
-		</div>
-	</section>
-
-	<section class="band-dark section" id="trust" aria-labelledby="trust-heading">
-		<div class="shell trust">
-			<div>
-				<p class="eyebrow">Trust before growth</p>
-				<h2 id="trust-heading">A clearer page does not make a risky promise.</h2>
-				<p class="trust-lede">
-					ChipIn reviews specific facts about a host or a campaign and labels exactly what was
-					checked. It never calls an outside bank transfer verified, protected, or recoverable.
-				</p>
-				<p><a href={resolve('/c/rainbow')}>See the campaign trust pattern →</a></p>
-
-				<div class="facts">
-					{#each facts as fact (fact.title)}
-						<article>
-							<h3>{fact.title}</h3>
-							<p>{fact.body}</p>
-						</article>
-					{/each}
-				</div>
-			</div>
-
-			<div class="trust-image">
-				<img
-					src={photoSrc('plates')}
-					alt={photoAlt('plates')}
-					width="935"
-					height="935"
-					loading="lazy"
-				/>
-			</div>
-		</div>
-	</section>
-
-	<section class="section shell" id="faq" aria-labelledby="faq-heading">
-		<div class="faq-grid">
-			<div>
-				<p class="eyebrow">Questions</p>
-				<h2 id="faq-heading">The honest answers, including the awkward ones.</h2>
-			</div>
-			<FaqAccordion items={faqs} label="Frequently asked questions" />
-		</div>
-	</section>
-
-	<section class="start-band" aria-labelledby="start-heading">
-		<div class="shell start-inner">
-			<p class="eyebrow">The first chip starts the circle</p>
-			<h2 id="start-heading">Give your fundraiser a home people can trust.</h2>
-			<p class="start-lede">
-				Build a shareable campaign page now in the prototype. Live intake and review still wait on
-				pilot gates — this lets you feel the flow today.
-			</p>
-			<Button href={resolve('/start')}>Start a campaign</Button>
-		</div>
-	</section>
-
-	{#if !live}
-		<section class="band section-tight" id="happening" aria-labelledby="happening-heading">
-			<div class="shell">
-				<div class="section-head">
-					<div>
-						<p class="eyebrow">Prototype activity</p>
-						<h2 id="happening-heading">What is happening across the islands.</h2>
-					</div>
-					<p class="disclosure happening-note">
-						Fictional examples of the activity stream. These are not real contributions, and nothing
-						here is verified or matched.
-					</p>
-				</div>
-
-				<ul class="live-list">
-					{#each activity as row (row.entry.slug)}
-						<li class="live-row">
-							<img
-								src={row.entry.coverImage}
-								alt=""
-								width="935"
-								height="935"
-								loading="lazy"
-								aria-hidden="true"
-							/>
-							<div>
-								<h3>{row.entry.title}</h3>
-								<p>{CAMPAIGN_ISLANDS[campaignIsland(row.entry)]} · {row.act}</p>
-							</div>
-							<span class="money live-amt">{row.amount}</span>
-						</li>
-					{/each}
-				</ul>
-			</div>
-		</section>
-	{/if}
-
-	<section class="band-dark start-cta" aria-label="Start a campaign">
-		<div class="shell start-cta-inner">
-			<p class="start-cta-line">Somebody always knows somebody who can help.</p>
-			<Button variant="on-dark" href={resolve('/start')}>Start a campaign</Button>
 		</div>
 	</section>
 </main>
@@ -477,460 +471,1038 @@
 <SiteFooter />
 
 <style>
-	/*
-	 * ---- Hero ----------------------------------------------------------------
-	 *
-	 * The band height is set in CSS pixels rather than in viewport heights on
-	 * purpose. `svh` on a tall phone produced a 700px-tall window onto a 935px
-	 * photograph, which is a 1.3x crop of an image that can only be upscaled to
-	 * fill it. Capping the band by width keeps the crop close to what the camera
-	 * saw: at 390px wide the band is 280px, at 1440px it is 560px, so the same
-	 * 3:2 scene reads at roughly its own proportions on both.
-	 */
-	.hero {
-		--hero-band: clamp(260px, 40svh, 340px);
+	/* ---- Shared ------------------------------------------------------------ */
+	.section {
+		padding-block: clamp(56px, 9vw, 104px);
+	}
+
+	.head {
+		max-width: 720px;
 		margin-bottom: var(--space-6);
 	}
 
-	.hero-photo {
-		position: relative;
-		height: var(--hero-band);
-		background: var(--paper-2);
-		overflow: hidden;
-	}
-
-	.hero-photo img {
-		width: 100%;
-		height: 100%;
-		object-fit: cover;
-		/* Biased above centre: the table and the glasses are the bottom third of
-		   this frame, and the faces are what must survive the crop. */
-		object-position: center 32%;
-	}
-
-	/*
-	 * The copy panel overlaps the band instead of sitting on a veil across it.
-	 * Nothing is painted over the photograph to make the type legible — the
-	 * panel is opaque --surface, so the ink on it measures 17.5:1 and the lead
-	 * paragraph 5.2:1, and the only part of the picture behind it is the corner
-	 * the panel covers.
-	 */
-	.hero-copy {
-		position: relative;
-		z-index: 1;
-		margin-top: calc(-1 * var(--space-6));
-	}
-
-	.hero-panel {
-		max-width: 40rem;
-		padding: var(--space-6) var(--space-5) var(--space-5);
-		border: 1px solid var(--line);
-		border-radius: var(--radius-lg);
-		background: var(--surface);
-		box-shadow: var(--shadow-lg);
-	}
-
-	h1 {
-		margin-bottom: var(--space-4);
-		font-size: var(--text-hero);
-		line-height: 1.02;
-		letter-spacing: -0.035em;
-		max-width: 16ch;
-	}
-
-	h1 em {
-		color: var(--aqua-deep);
-		font-style: normal;
-	}
-
-	.promises {
+	.head.row {
 		display: flex;
+		max-width: none;
 		flex-wrap: wrap;
-		gap: var(--space-2) var(--space-4);
-		margin: var(--space-5) 0 0;
-		padding: 0;
-		list-style: none;
-		font-size: var(--text-sm);
-		font-weight: 600;
+		align-items: end;
+		justify-content: space-between;
+		gap: var(--space-3);
 	}
 
-	.promises li {
+	.head.center {
+		margin-inline: auto;
+		text-align: center;
+	}
+
+	.head h2 {
+		margin: 0;
+		font-size: clamp(2rem, 4.6vw, 3.25rem);
+		line-height: 1.04;
+		letter-spacing: -0.025em;
+	}
+
+	.sub {
+		margin: var(--space-4) auto 0;
+		max-width: 56ch;
+		color: var(--ink-60);
+		font-size: var(--text-lg);
+	}
+
+	.eyebrow.on-ink {
+		color: var(--aqua-bright);
+	}
+
+	.btn-gold,
+	.btn-line {
+		display: inline-grid;
+		min-height: 56px;
+		place-items: center;
+		padding: 0 26px;
+		border-radius: var(--radius-full);
+		font-size: var(--text-base);
+		font-weight: 800;
+		text-decoration: none;
+		transition:
+			background-color var(--dur-fast) var(--ease),
+			border-color var(--dur-fast) var(--ease),
+			color var(--dur-fast) var(--ease),
+			transform var(--dur-fast) var(--ease);
+	}
+
+	.btn-gold {
+		color: var(--ink);
+		background: var(--gold);
+		box-shadow: 0 10px 30px rgb(242 176 30 / 30%);
+	}
+
+	.btn-gold:hover {
+		background: var(--gold-deep);
+		transform: translateY(-1px);
+	}
+
+	.btn-line {
+		border: 2px solid rgb(251 247 238 / 45%);
+		color: var(--paper);
+	}
+
+	.btn-line:hover {
+		border-color: var(--aqua);
+		color: var(--paper);
+		background: rgb(5 163 155 / 18%);
+	}
+
+	/* ---- 1. Hero ----------------------------------------------------------- */
+	.hero {
+		position: relative;
+		overflow: hidden;
+		padding: calc(72px + clamp(28px, 6vw, 72px)) 0 0;
+		color: var(--paper);
+		background:
+			radial-gradient(1200px 600px at 85% 10%, rgb(5 163 155 / 22%), transparent 60%),
+			radial-gradient(700px 400px at 10% 80%, rgb(242 176 30 / 10%), transparent 60%),
+			linear-gradient(#0c1b1a, #0f2c29 70%, #14423d);
+		isolation: isolate;
+	}
+
+	.stars {
+		position: absolute;
+		inset: 0;
+		z-index: -1;
+		background-image:
+			radial-gradient(1.5px 1.5px at 12% 18%, rgb(251 247 238 / 70%), transparent),
+			radial-gradient(1.5px 1.5px at 32% 8%, rgb(251 247 238 / 50%), transparent),
+			radial-gradient(1px 1px at 52% 22%, rgb(251 247 238 / 60%), transparent),
+			radial-gradient(1.5px 1.5px at 72% 12%, rgb(251 247 238 / 40%), transparent),
+			radial-gradient(1px 1px at 88% 30%, rgb(251 247 238 / 60%), transparent),
+			radial-gradient(1px 1px at 22% 40%, rgb(251 247 238 / 40%), transparent),
+			radial-gradient(1.5px 1.5px at 64% 44%, rgb(251 247 238 / 35%), transparent);
+		animation: twinkle 6s ease-in-out infinite alternate;
+	}
+
+	@keyframes twinkle {
+		to {
+			opacity: 0.5;
+		}
+	}
+
+	.hero-grid {
+		display: grid;
+		gap: clamp(36px, 6vw, 64px);
+		align-items: center;
+		padding-bottom: 56px;
+	}
+
+	.kicker {
 		display: inline-flex;
 		align-items: center;
-		gap: var(--space-2);
+		gap: 10px;
+		margin: 0 0 var(--space-4);
+		padding: 6px 14px 6px 10px;
+		border: 1px solid rgb(251 247 238 / 18%);
+		border-radius: var(--radius-full);
+		background: rgb(251 247 238 / 6%);
+		color: var(--on-ink-soft);
+		font-size: var(--text-sm);
+		font-weight: 700;
 	}
 
-	.promises li::before {
-		width: 9px;
-		height: 9px;
+	.pulse {
+		position: relative;
+		width: 10px;
+		height: 10px;
 		border-radius: 50%;
 		background: var(--gold);
+	}
+
+	.pulse::after {
+		position: absolute;
+		inset: 0;
+		border-radius: 50%;
+		background: var(--gold);
+		animation: ping 2s ease-out infinite;
 		content: '';
 	}
 
-	.hero-lead {
-		max-width: 46ch;
-		margin-bottom: var(--space-5);
-		color: var(--ink-60);
-		font-size: var(--text-md);
+	@keyframes ping {
+		to {
+			opacity: 0;
+			transform: scale(2.6);
+		}
+	}
+
+	.hero h1 {
+		max-width: 11ch;
+		margin: 0;
+		color: var(--paper);
+		font-size: clamp(3rem, 9.5vw, 6.2rem);
+		line-height: 0.95;
+		letter-spacing: -0.045em;
+	}
+
+	/* "in", with the i's dot as a gold coin that drops into place. */
+	.in {
+		position: relative;
+		display: inline-block;
+		color: var(--gold);
+	}
+
+	.in .dot {
+		position: absolute;
+		top: 0.02em;
+		left: 0.035em;
+		width: 0.2em;
+		height: 0.2em;
+		border-radius: 50%;
+		background: var(--paper);
+		box-shadow: inset 0 -0.03em 0 rgb(12 27 26 / 15%);
+		animation: drop 1.1s cubic-bezier(0.3, 1.6, 0.5, 1) 0.6s both;
+	}
+
+	@keyframes drop {
+		from {
+			opacity: 0;
+			transform: translateY(-1.4em);
+		}
+	}
+
+	.lead {
+		max-width: 34em;
+		margin: var(--space-5) 0 0;
+		color: var(--on-ink-soft);
+		font-size: clamp(1.05rem, 1.6vw, 1.25rem);
+		line-height: 1.55;
+	}
+
+	.lead strong {
+		color: var(--paper);
 	}
 
 	.hero-actions {
 		display: flex;
-		flex-direction: column;
-		gap: var(--space-3);
-	}
-
-	.hero-disclosure {
-		margin-top: var(--space-5);
-		padding-top: var(--space-4);
-		border-top: 1px solid var(--line);
-	}
-
-	/* ---- Proof strip ------------------------------------------------------- */
-	.proof {
-		border-block: 1px solid var(--line);
-		background: var(--surface);
-	}
-
-	.proof-inner {
-		display: grid;
-		gap: var(--space-4);
-		padding-block: var(--space-5);
-	}
-
-	.proof-inner div {
-		display: grid;
-		gap: 2px;
-	}
-
-	.proof-inner strong {
-		font-family: var(--font-display);
-		font-size: var(--text-xl);
-		letter-spacing: -0.02em;
-	}
-
-	.proof-inner span {
-		color: var(--ink-60);
-		font-size: var(--text-sm);
-	}
-
-	/* ---- Campaigns --------------------------------------------------------- */
-	.campaigns-grid {
+		flex-wrap: wrap;
+		gap: 12px;
 		margin-top: var(--space-6);
 	}
 
-	.empty {
-		margin-top: var(--space-6);
-		color: var(--ink-60);
-	}
-
-	.campaigns-note {
-		max-width: 62ch;
-		margin-top: var(--space-5);
-	}
-
-	/* ---- How it works ------------------------------------------------------ */
-	.how {
-		display: grid;
-		gap: var(--space-6);
-	}
-
-	.how-image {
-		position: relative;
-		overflow: hidden;
-		/*
-		 * The mockup's 120px/20px corner. Kept as a shape because it is the one
-		 * place the visual language bends, but pulled onto the token scale and
-		 * paired with the same radius on the other corners so it reads as a
-		 * deliberate curve rather than a mis-set border-radius.
-		 */
-		border-radius: 80px var(--radius-lg) var(--radius-lg) var(--radius-lg);
-	}
-
-	.how-image img {
-		display: block;
-		width: 100%;
-		aspect-ratio: 4 / 3;
-		object-fit: cover;
-		object-position: center 38%;
-	}
-
-	.how-caption {
-		position: absolute;
-		inset-inline: var(--space-3);
-		bottom: var(--space-3);
-		margin: 0;
-		padding: var(--space-3) var(--space-4);
-		border-radius: var(--radius-md);
-		background: rgb(251 247 238 / 94%);
-		font-size: var(--text-sm);
-	}
-
-	.how-caption strong {
-		font-family: var(--font-display);
-	}
-
-	.how-copy h2 {
-		max-width: 20ch;
-	}
-
-	.how-copy ol {
-		margin: var(--space-6) 0 0;
+	.ticks {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px 20px;
+		margin: var(--space-5) 0 0;
 		padding: 0;
+		color: var(--on-ink-soft);
+		font-size: var(--text-sm);
 		list-style: none;
 	}
 
-	.how-copy li {
-		display: grid;
-		grid-template-columns: 44px minmax(0, 1fr);
-		gap: var(--space-4);
-		padding-block: var(--space-5);
-		border-top: 1px solid var(--line);
+	.ticks li {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
 	}
 
-	.how-copy li:last-child {
-		border-bottom: 1px solid var(--line);
-	}
-
-	/* Numbered gold coins: the chip in "ChipIn". */
-	.how-copy li .num {
+	.ticks li::before {
 		display: grid;
-		width: 40px;
-		height: 40px;
+		width: 18px;
+		height: 18px;
 		place-items: center;
 		border-radius: 50%;
-		background: radial-gradient(circle at 35% 30%, #ffd66b, var(--gold) 60%, var(--gold-deep));
-		box-shadow: 0 3px 0 var(--gold-deep);
 		color: var(--ink);
-		font-family: var(--font-display);
-		font-size: var(--text-lg);
-		font-weight: 700;
+		background: var(--aqua);
+		font-size: 11px;
+		font-weight: 900;
+		content: '✓';
 	}
 
-	.how-copy li h3 {
-		margin-bottom: var(--space-2);
+	/* The example phone. */
+	.stage {
+		position: relative;
+		width: min(100%, 360px);
+		margin-inline: auto;
+		padding: 20px 0 40px;
 	}
 
-	.how-copy li p {
-		max-width: 50ch;
-		margin: 0;
-		color: var(--ink-60);
-	}
-
-	/* ---- Trust ------------------------------------------------------------- */
-	.trust {
-		display: grid;
-		gap: var(--space-6);
-	}
-
-	.trust h2 {
-		max-width: 20ch;
-	}
-
-	.trust-lede {
-		max-width: 52ch;
-		font-size: var(--text-md);
-	}
-
-	.trust a {
-		font-weight: 700;
-	}
-
-	.facts {
-		display: grid;
-		gap: var(--space-4);
-		margin-top: var(--space-6);
-	}
-
-	.facts article {
-		padding: var(--space-4);
-		border: 1px solid rgb(251 247 238 / 14%);
-		border-radius: var(--radius-md);
-	}
-
-	.facts h3 {
-		margin-bottom: var(--space-2);
-		font-size: var(--text-base);
-	}
-
-	.facts p {
-		margin: 0;
-		font-size: var(--text-sm);
-	}
-
-	.trust-image {
+	.phone {
+		position: relative;
 		overflow: hidden;
-		border-radius: var(--radius-lg);
+		border: 8px solid #1d3532;
+		border-radius: 36px;
+		background: var(--paper);
+		box-shadow:
+			0 40px 80px rgb(0 0 0 / 45%),
+			0 0 0 1px rgb(255 255 255 / 6%);
+		transform: rotate(-3deg);
+		animation: float 7s ease-in-out infinite;
 	}
 
-	.trust-image img {
-		display: block;
-		width: 100%;
-		height: 100%;
-		max-height: 640px;
-		aspect-ratio: 4 / 3;
-		object-fit: cover;
+	@keyframes float {
+		50% {
+			transform: rotate(-3deg) translateY(-10px);
+		}
 	}
 
-	/* ---- Questions --------------------------------------------------------- */
-	.faq-grid {
+	.phone-art {
+		height: 170px;
+	}
+
+	.phone-body {
 		display: grid;
-		gap: var(--space-6);
+		gap: 8px;
+		padding: 16px 18px 20px;
+		color: var(--ink);
 	}
 
-	.faq-grid h2 {
-		max-width: 22ch;
-	}
-
-	/* ---- Start CTA --------------------------------------------------------- */
-	.start-band {
-		background: var(--gold-tint);
-	}
-
-	.start-inner {
-		display: grid;
-		justify-items: center;
-		max-width: 46rem;
-		padding-block: var(--space-9);
-		text-align: center;
-	}
-
-	.start-inner h2 {
-		max-width: 18ch;
-		font-size: var(--text-3xl);
-	}
-
-	.start-lede {
-		max-width: 52ch;
-		margin-bottom: var(--space-5);
+	.example {
+		justify-self: start;
+		padding: 2px 8px;
+		border-radius: var(--radius-full);
+		background: var(--paper-2);
 		color: var(--ink-60);
-		font-size: var(--text-md);
+		font-size: 11px;
+		font-weight: 800;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
 	}
 
-	/* ---- What is happening ------------------------------------------------- */
-	.happening-note {
-		max-width: 44ch;
+	.phone-title {
+		font-family: var(--font-display);
+		font-size: 1.2rem;
+		line-height: 1.15;
 	}
 
-	.live-list {
+	.phone-host {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		color: var(--ink-60);
+		font-size: 13px;
+	}
+
+	.mini-face {
 		display: grid;
-		gap: var(--space-3);
+		width: 22px;
+		height: 22px;
+		place-items: center;
+		border-radius: 50%;
+		color: var(--aqua-deep);
+		background: var(--aqua-tint);
+		font-size: 9px;
+		font-weight: 800;
+	}
+
+	.tick {
+		display: grid;
+		width: 16px;
+		height: 16px;
+		place-items: center;
+		border-radius: 50%;
+		background: var(--gold);
+		color: var(--ink);
+		font-size: 9px;
+		font-weight: 900;
+	}
+
+	.phone-money {
+		margin-top: 4px;
+		font-family: var(--font-display);
+		font-size: 1.9rem;
+		font-weight: 700;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.phone-money small {
+		color: var(--ink-60);
+		font-family: var(--font-body);
+		font-size: 0.9rem;
+		font-weight: 600;
+	}
+
+	.phone-bar {
+		height: 10px;
+		overflow: hidden;
+		border-radius: var(--radius-full);
+		background: var(--paper-2);
+	}
+
+	.phone-bar span {
+		display: block;
+		height: 100%;
+		border-radius: inherit;
+		background: linear-gradient(90deg, var(--aqua-deep), var(--aqua) 80%, var(--gold));
+		transition: width 400ms var(--ease);
+	}
+
+	.phone-meta {
+		display: flex;
+		justify-content: space-between;
+		color: var(--ink-60);
+		font-size: 12px;
+		font-weight: 700;
+	}
+
+	.phone-cta {
+		display: grid;
+		min-height: 44px;
+		margin-top: 6px;
+		place-items: center;
+		border-radius: 12px;
+		color: var(--paper);
+		background: var(--aqua-deep);
+		font-weight: 800;
+	}
+
+	.toast {
+		position: absolute;
+		top: 18%;
+		left: 6px;
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		padding: 10px 16px 10px 10px;
+		border-radius: var(--radius-full);
+		background: var(--surface);
+		color: var(--ink);
+		box-shadow: 0 16px 40px rgb(0 0 0 / 35%);
+		font-size: 14px;
+		opacity: 0;
+		transform: translateY(14px) scale(0.92);
+		transition:
+			opacity 420ms var(--ease),
+			transform 520ms cubic-bezier(0.3, 1.5, 0.5, 1);
+	}
+
+	.toast.show {
+		opacity: 1;
+		transform: none;
+	}
+
+	.coin-ico {
+		width: 26px;
+		height: 26px;
+		border: 3px solid var(--gold-deep);
+		border-radius: 50%;
+		background: var(--gold);
+	}
+
+	.note-bubble {
+		position: absolute;
+		right: -4%;
+		bottom: 8px;
+		max-width: 220px;
+		padding: 12px 14px;
+		border-radius: 18px 18px 4px 18px;
+		background: #dcf8c6;
+		color: #0c1b1a;
+		box-shadow: 0 16px 40px rgb(0 0 0 / 30%);
+		font-size: 13px;
+		font-weight: 600;
+		transform: rotate(2deg);
+	}
+
+	.hero-sea {
+		position: relative;
+		margin-top: -20px;
+		line-height: 0;
+	}
+
+	@media (min-width: 960px) {
+		.hero-grid {
+			grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+			padding-bottom: 20px;
+		}
+
+		.stage {
+			width: 380px;
+		}
+
+		.toast {
+			left: -36px;
+		}
+	}
+
+	/* ---- 2. Ticker --------------------------------------------------------- */
+	.ticker {
+		overflow: hidden;
+		border-block: 1px solid rgb(12 27 26 / 10%);
+		background: var(--gold);
+	}
+
+	.ticker-track {
+		display: flex;
+		width: max-content;
 		margin: 0;
 		padding: 0;
 		list-style: none;
+		animation: marquee 38s linear infinite;
 	}
 
-	.live-row {
-		display: grid;
-		grid-template-columns: 72px minmax(0, 1fr) auto;
-		gap: var(--space-3);
+	.ticker li {
+		display: inline-flex;
 		align-items: center;
-		padding: var(--space-3);
-		border: 1px solid var(--line);
-		border-radius: var(--radius-md);
-		background: var(--surface);
-	}
-
-	.live-row img {
-		width: 72px;
-		height: 72px;
-		border-radius: var(--radius-sm);
-		object-fit: cover;
-	}
-
-	.live-row h3 {
-		margin-bottom: 2px;
-		font-size: var(--text-base);
-	}
-
-	.live-row p {
-		margin: 0;
-		color: var(--ink-60);
-		font-size: var(--text-xs);
-	}
-
-	.live-amt {
+		gap: 22px;
+		padding: 16px 0 16px 22px;
+		color: var(--ink);
 		font-family: var(--font-display);
-		font-size: var(--text-md);
+		font-size: 1.05rem;
 		font-weight: 700;
 		white-space: nowrap;
 	}
 
-	.start-cta-inner {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: space-between;
-		gap: var(--space-4);
-		padding-block: var(--space-6);
+	.ticker li::after {
+		width: 12px;
+		height: 12px;
+		border: 2px solid var(--ink);
+		border-radius: 50%;
+		content: '';
 	}
 
-	.start-cta-line {
-		margin: 0;
+	@keyframes marquee {
+		to {
+			transform: translateX(-50%);
+		}
+	}
+
+	/* ---- 3. Causes --------------------------------------------------------- */
+	.cause-row {
+		display: grid;
+		grid-auto-columns: minmax(200px, 1fr);
+		grid-auto-flow: column;
+		gap: var(--space-3);
+		margin: 0 calc(var(--space-4) * -1);
+		padding: 4px var(--space-4) 12px;
+		overflow-x: auto;
+		list-style: none;
+		scroll-snap-type: x mandatory;
+		scrollbar-width: none;
+	}
+
+	.cause-row li {
+		scroll-snap-align: start;
+	}
+
+	.cause {
+		display: grid;
+		gap: 4px;
+		height: 100%;
+		padding: 10px 10px 16px;
+		border: 1.5px solid var(--line);
+		border-radius: 22px;
+		color: var(--ink);
+		background: var(--surface);
+		text-decoration: none;
+		transition:
+			border-color var(--dur-fast) var(--ease),
+			transform var(--dur-fast) var(--ease),
+			box-shadow var(--dur-fast) var(--ease);
+	}
+
+	.cause:hover {
+		border-color: var(--aqua-deep);
+		box-shadow: 0 14px 30px rgb(12 27 26 / 10%);
+		transform: translateY(-3px);
+	}
+
+	.cause-art {
+		display: block;
+		aspect-ratio: 160 / 112;
+		margin-bottom: 8px;
+		overflow: hidden;
+		border-radius: 14px;
+	}
+
+	.cause strong {
+		padding: 0 6px;
 		font-family: var(--font-display);
 		font-size: var(--text-lg);
+	}
+
+	.cause span:last-child {
+		padding: 0 6px;
+		color: var(--ink-60);
+		font-size: var(--text-sm);
+	}
+
+	@media (min-width: 1100px) {
+		.cause-row {
+			grid-auto-flow: row;
+			grid-template-columns: repeat(6, minmax(0, 1fr));
+			margin: 0;
+			padding: 4px 0 12px;
+			overflow: visible;
+		}
+	}
+
+	/* ---- 4. Campaigns ------------------------------------------------------ */
+	.campaigns {
+		padding-top: 0;
+	}
+
+	.see-all {
+		color: var(--aqua-deep);
+		font-weight: 700;
+		text-decoration: none;
+	}
+
+	.see-all:hover {
+		color: var(--ink);
+		text-decoration: underline;
+		text-decoration-color: var(--gold);
+		text-decoration-thickness: 2px;
+	}
+
+	.empty-card {
+		display: grid;
+		gap: var(--space-5);
+		align-items: center;
+		padding: var(--space-4);
+		border: 1.5px dashed var(--line);
+		border-radius: 24px;
+		background: var(--surface);
+	}
+
+	.empty-art {
+		display: block;
+		height: 160px;
+		overflow: hidden;
+		border-radius: 16px;
+	}
+
+	.empty-card strong {
+		font-family: var(--font-display);
+		font-size: var(--text-xl);
+	}
+
+	.empty-card p {
+		margin: 6px 0 var(--space-4);
+		color: var(--ink-60);
+	}
+
+	@media (min-width: 720px) {
+		.empty-card {
+			grid-template-columns: 260px minmax(0, 1fr);
+		}
+	}
+
+	@media (max-width: 719px) {
+		.campaigns .card-grid {
+			display: grid;
+			grid-auto-columns: 82%;
+			grid-auto-flow: column;
+			grid-template-columns: none;
+			gap: var(--space-3);
+			margin: 0 calc(var(--space-4) * -1);
+			padding: 0 var(--space-4) 8px;
+			overflow-x: auto;
+			scroll-snap-type: x mandatory;
+			scrollbar-width: none;
+		}
+
+		.campaigns .card-grid > :global(*) {
+			scroll-snap-align: start;
+		}
+	}
+
+	.campaigns .disclosure {
+		margin-top: var(--space-4);
+	}
+
+	/* ---- 5. How ------------------------------------------------------------ */
+	.how {
+		padding-block: clamp(56px, 9vw, 104px);
+		background:
+			radial-gradient(800px 300px at 50% 0%, rgb(5 163 155 / 10%), transparent 70%), var(--paper-2);
+	}
+
+	.how-inner {
+		display: grid;
+		gap: var(--space-6);
+	}
+
+	/* ---- 6. Banks ---------------------------------------------------------- */
+	.banks {
+		padding-block: var(--space-7);
+		text-align: center;
+	}
+
+	.banks-title {
+		margin: 0 0 var(--space-5);
+		color: var(--ink-60);
+		font-family: var(--font-body);
+		font-size: var(--text-base);
 		font-weight: 700;
 	}
 
-	/* ---- Wider viewports --------------------------------------------------- */
+	.banks ul {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: 10px;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.banks li {
+		display: inline-flex;
+		align-items: center;
+		gap: 10px;
+		padding: 6px 14px 6px 6px;
+		border: 1px solid var(--line);
+		border-radius: var(--radius-full);
+		background: var(--surface);
+		font-size: var(--text-sm);
+		font-weight: 700;
+	}
+
+	/* ---- 7. Hosts ---------------------------------------------------------- */
+	.hosts {
+		padding-block: clamp(56px, 9vw, 104px);
+		color: var(--paper);
+		background:
+			radial-gradient(900px 500px at 0% 0%, rgb(5 163 155 / 20%), transparent 60%), var(--ink);
+	}
+
+	.hosts h2 {
+		color: var(--paper);
+	}
+
+	.bento {
+		display: grid;
+		gap: var(--space-3);
+	}
+
+	.tile {
+		display: grid;
+		align-content: start;
+		gap: 8px;
+		padding: var(--space-4);
+		border: 1px solid rgb(251 247 238 / 10%);
+		border-radius: 24px;
+		background: rgb(251 247 238 / 5%);
+		transition:
+			border-color var(--dur-fast) var(--ease),
+			background-color var(--dur-fast) var(--ease);
+	}
+
+	.tile:hover {
+		border-color: rgb(5 163 155 / 60%);
+		background: rgb(5 163 155 / 8%);
+	}
+
+	.tile h3 {
+		margin: 8px 0 0;
+		color: var(--paper);
+		font-size: var(--text-xl);
+	}
+
+	.tile p {
+		margin: 0;
+		color: var(--on-ink-soft);
+		font-size: var(--text-sm);
+		line-height: 1.5;
+	}
+
+	.tile-visual {
+		display: grid;
+		min-height: 150px;
+		place-items: center;
+		padding: var(--space-4);
+		border-radius: 18px;
+		background: rgb(0 0 0 / 22%);
+	}
+
+	.wa .tile-visual {
+		background:
+			radial-gradient(circle at 20% 20%, rgb(255 255 255 / 4%) 2px, transparent 3px) 0 0 / 18px 18px,
+			#0b2420;
+	}
+
+	.chat {
+		display: grid;
+		width: 100%;
+		max-width: 340px;
+		gap: 10px;
+	}
+
+	.bubble {
+		position: relative;
+		max-width: 300px;
+		padding: 10px 12px 18px;
+		border-radius: 12px 12px 12px 2px;
+		background: #005c4b;
+		color: #e9edef;
+		font-size: 13px;
+		line-height: 1.45;
+		justify-self: start;
+	}
+
+	.bubble strong {
+		display: block;
+	}
+
+	.bubble.in-msg {
+		justify-self: end;
+		border-radius: 12px 12px 2px 12px;
+		background: #202c33;
+	}
+
+	.who {
+		display: block;
+		color: #f2b01e;
+		font-size: 12px;
+		font-weight: 700;
+	}
+
+	.bubble .time {
+		position: absolute;
+		right: 8px;
+		bottom: 4px;
+		color: #8fd3c4;
+		font-size: 10px;
+	}
+
+	.faces {
+		display: flex;
+		justify-content: center;
+	}
+
+	.f,
+	.plus {
+		display: grid;
+		width: 60px;
+		height: 60px;
+		margin-left: -14px;
+		place-items: center;
+		border: 3px solid var(--ink);
+		border-radius: 50%;
+		font-weight: 800;
+	}
+
+	.f.a {
+		margin-left: 0;
+		color: var(--ink);
+		background: var(--gold);
+	}
+
+	.f.b {
+		color: var(--paper);
+		background: var(--aqua-deep);
+	}
+
+	.f.c {
+		color: var(--ink);
+		background: var(--aqua-tint);
+	}
+
+	.plus {
+		border-style: dashed;
+		border-color: rgb(251 247 238 / 40%);
+		color: var(--paper);
+		background: transparent;
+		font-size: 24px;
+	}
+
+	.mini-list {
+		align-content: center;
+		gap: 12px;
+		place-items: stretch;
+	}
+
+	.mini-list span {
+		display: grid;
+		gap: 6px;
+		font-size: 13px;
+	}
+
+	.mini-list b {
+		color: var(--paper);
+	}
+
+	.mini-list i {
+		position: relative;
+		display: block;
+		height: 8px;
+		border-radius: var(--radius-full);
+		background: rgb(251 247 238 / 12%);
+	}
+
+	.mini-list i::after {
+		position: absolute;
+		inset: 0 auto 0 0;
+		width: var(--w);
+		border-radius: inherit;
+		background: linear-gradient(90deg, var(--aqua), var(--gold));
+		content: '';
+	}
+
+	.app-visual {
+		align-content: center;
+		gap: 8px;
+		background: linear-gradient(160deg, #1c3a36, #0c1b1a);
+	}
+
+	.app-visual img {
+		border-radius: 18px;
+		box-shadow: 0 12px 30px rgb(0 0 0 / 40%);
+	}
+
+	.app-visual span {
+		color: var(--paper);
+		font-size: 13px;
+		font-weight: 600;
+	}
+
+	.hosts-cta {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-4);
+		margin-top: var(--space-6);
+		color: var(--on-ink-soft);
+		font-size: var(--text-sm);
+	}
+
 	@media (min-width: 720px) {
-		.hero {
-			--hero-band: clamp(320px, 50svh, 470px);
-			margin-bottom: var(--space-8);
-		}
-
-		.hero-copy {
-			margin-top: calc(-1 * var(--space-8));
-		}
-
-		.hero-panel {
-			padding: var(--space-7) var(--space-7) var(--space-6);
-		}
-
-		.hero-actions {
-			flex-direction: row;
-			align-items: center;
-		}
-
-		.proof-inner {
-			grid-template-columns: repeat(3, minmax(0, 1fr));
-			padding-block: var(--space-6);
-		}
-
-		.facts {
+		.bento {
 			grid-template-columns: repeat(2, minmax(0, 1fr));
-		}
-
-		.faq-grid {
-			grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
-			gap: var(--space-7);
-		}
-
-		.live-list {
-			grid-template-columns: repeat(3, minmax(0, 1fr));
 		}
 	}
 
-	@media (min-width: 1000px) {
-		.hero {
-			--hero-band: clamp(400px, 56svh, 620px);
+	@media (min-width: 1100px) {
+		.bento {
+			grid-template-columns: 1.4fr 1fr 1fr;
 		}
 
-		.hero-copy {
-			margin-top: calc(-1 * var(--space-9));
+		.wa {
+			grid-row: span 2;
 		}
 
-		.how {
-			grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
-			align-items: center;
-			gap: var(--space-8);
+		.wa .tile-visual {
+			min-height: 340px;
 		}
 
-		.trust {
-			grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
-			align-items: center;
-			gap: var(--space-8);
+		.app {
+			grid-column: 2 / span 2;
+		}
+	}
+
+	/* ---- 8. Trust ---------------------------------------------------------- */
+	.promises {
+		display: grid;
+		gap: var(--space-3);
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.promises li {
+		padding: var(--space-5);
+		border: 1px solid var(--line);
+		border-radius: 22px;
+		background: var(--surface);
+	}
+
+	.promises .n {
+		color: var(--aqua-deep);
+		font-family: var(--font-display);
+		font-size: 2.2rem;
+		font-weight: 700;
+		line-height: 1;
+	}
+
+	.promises h3 {
+		margin: var(--space-3) 0 6px;
+		font-size: var(--text-lg);
+	}
+
+	.promises p {
+		margin: 0;
+		color: var(--ink-60);
+		font-size: var(--text-sm);
+		line-height: 1.55;
+	}
+
+	.honest {
+		max-width: 70ch;
+		margin: var(--space-5) 0 0;
+		padding: var(--space-4) var(--space-5);
+		border-left: 4px solid var(--gold);
+		border-radius: 0 14px 14px 0;
+		background: var(--gold-tint);
+		font-size: var(--text-sm);
+	}
+
+	@media (min-width: 720px) {
+		.promises {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+	}
+
+	@media (min-width: 1100px) {
+		.promises {
+			grid-template-columns: repeat(4, minmax(0, 1fr));
+		}
+	}
+
+	/* ---- 9. FAQ ------------------------------------------------------------ */
+	.faq {
+		padding-top: 0;
+		max-width: 880px;
+	}
+
+	/* ---- 10. Finale -------------------------------------------------------- */
+	.finale {
+		position: relative;
+		overflow: hidden;
+		padding-top: clamp(64px, 10vw, 120px);
+		color: var(--paper);
+		background: var(--ink);
+		text-align: center;
+		isolation: isolate;
+	}
+
+	.finale-scene {
+		position: absolute;
+		inset: auto 0 0;
+		z-index: -1;
+		line-height: 0;
+	}
+
+	.finale-inner {
+		padding-bottom: 290px;
+	}
+
+	.finale h2 {
+		max-width: 16ch;
+		margin: 0 auto;
+		color: var(--paper);
+		font-size: clamp(2.2rem, 5.5vw, 4rem);
+		line-height: 1.02;
+		letter-spacing: -0.03em;
+	}
+
+	.finale p {
+		margin: var(--space-4) 0 0;
+		color: var(--on-ink-soft);
+		font-size: var(--text-lg);
+	}
+
+	.finale .hero-actions {
+		justify-content: center;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.stars,
+		.pulse::after,
+		.in .dot,
+		.phone,
+		.ticker-track {
+			animation: none;
+		}
+
+		.toast {
+			transition: none;
 		}
 	}
 </style>

@@ -8,7 +8,14 @@
 	 * Decorative only (aria-hidden). With reduced motion on, it is a still
 	 * picture: the waves, sun and coins sit where they are.
 	 */
-	let { height = 120 }: { height?: number } = $props();
+	let {
+		height = 120,
+		sky = true
+	}: {
+		height?: number;
+		/** false: waves and falling coins only, over whatever is behind. */
+		sky?: boolean;
+	} = $props();
 
 	/** One period of each wave is 320 wide; the path draws two so it can slide. */
 	function wave(base: number, amp: number): string {
@@ -37,8 +44,8 @@
 
 <svg
 	class="tide"
-	viewBox="0 0 320 120"
-	preserveAspectRatio="xMidYMax slice"
+	viewBox={sky ? '0 0 320 120' : '0 50 320 70'}
+	preserveAspectRatio={sky ? 'xMidYMax slice' : 'none'}
 	style:height="{height}px"
 	aria-hidden="true"
 	focusable="false"
@@ -60,39 +67,43 @@
 		</radialGradient>
 	</defs>
 
-	<rect width="320" height="120" fill="url(#tide-sky)" />
+	{#if sky}
+		<rect width="320" height="120" fill="url(#tide-sky)" />
 
-	{#each stars as star, i (i)}
-		<circle class="star" cx={star.x} cy={star.y} r="1.3" style:animation-delay="{star.d}s" />
-	{/each}
+		{#each stars as star, i (i)}
+			<circle class="star" cx={star.x} cy={star.y} r="1.3" style:animation-delay="{star.d}s" />
+		{/each}
 
-	<g class="sun">
-		<circle cx="262" cy="60" r="56" fill="url(#tide-glow)" />
-		<circle cx="262" cy="60" r="28" fill="url(#tide-sun)" />
-		<circle
-			cx="262"
-			cy="60"
-			r="20"
-			fill="none"
-			stroke="#0c1b1a"
-			stroke-opacity="0.12"
-			stroke-width="3"
-		/>
-	</g>
-
-	{#each drops as drop, i (i)}
-		<g>
-			<circle class="drop" cx={drop.x} cy="22" r="5" style:animation-delay="{drop.delay}s" />
-			<ellipse
-				class="ripple"
-				cx={drop.x}
-				cy="64"
-				rx="14"
-				ry="3.2"
-				style:animation-delay="{drop.delay}s"
+		<g class="sun">
+			<circle cx="262" cy="60" r="56" fill="url(#tide-glow)" />
+			<circle cx="262" cy="60" r="28" fill="url(#tide-sun)" />
+			<circle
+				cx="262"
+				cy="60"
+				r="20"
+				fill="none"
+				stroke="#0c1b1a"
+				stroke-opacity="0.12"
+				stroke-width="3"
 			/>
 		</g>
-	{/each}
+	{/if}
+
+	{#if sky}
+		{#each drops as drop, i (i)}
+			<g>
+				<circle class="drop" cx={drop.x} cy="22" r="5" style:animation-delay="{drop.delay}s" />
+				<ellipse
+					class="ripple"
+					cx={drop.x}
+					cy="64"
+					rx="14"
+					ry="3.2"
+					style:animation-delay="{drop.delay}s"
+				/>
+			</g>
+		{/each}
+	{/if}
 
 	<path class="wave w1" d={wave(62, 6)} fill="#036d67" />
 	<path class="wave w2" d={wave(76, 5)} fill="#05a39b" fill-opacity="0.9" />
