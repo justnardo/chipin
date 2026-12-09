@@ -18,6 +18,7 @@
 	import { resolve } from '$app/paths';
 	import Avatar from '$lib/components/Avatar.svelte';
 	import BrandMark from '$lib/components/BrandMark.svelte';
+	import InstallApp from '$lib/components/InstallApp.svelte';
 	import TideScene from '$lib/components/TideScene.svelte';
 	import { liveMode } from '$lib/backend/config';
 	import { hostSignOut } from '$lib/data';
@@ -326,6 +327,8 @@
 					{/each}
 				</ul>
 			</nav>
+
+			<div class="enter" style:--i="4"><InstallApp /></div>
 		</div>
 
 		<div class="bottom">

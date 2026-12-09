@@ -13,6 +13,7 @@
 	 */
 	import { resolve } from '$app/paths';
 	import BrandMark from './BrandMark.svelte';
+	import InstallApp from './InstallApp.svelte';
 	import { PROTOTYPE_PHOTO_DISCLOSURE } from '$lib/prototype/photos';
 	import { liveMode } from '$lib/backend/config';
 
@@ -51,6 +52,7 @@
 				<a href={resolve('/#how')}>How ChipIn works</a>
 				<a href={resolve('/#trust')}>Trust &amp; safety</a>
 				<a href={resolve('/#faq')}>Questions</a>
+				<InstallApp variant="link" />
 			</div>
 
 			<div class="col">
