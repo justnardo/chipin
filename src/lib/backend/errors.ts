@@ -53,7 +53,16 @@ const MESSAGES: Record<string, string> = {
 	bad_outcome: 'Choose what to do with these reports.',
 	not_verified: 'This host is not verified.',
 	avatar_not_yours: 'That photo belongs to another account. Upload your own.',
-	bad_end_date: 'Pick an end date from tomorrow up to a year from now.'
+	bad_end_date: 'Pick an end date from tomorrow up to a year from now.',
+	too_many_cohosts: 'A campaign can have up to five co-hosts. Remove one to add another.',
+	too_many_invites: 'You have five unused invite links. Cancel them before making more.',
+	invite_not_found:
+		'This invite link has been used, cancelled or has expired. Ask the host for a new one.',
+	sign_in_first: 'Sign in first, then try again.',
+	team_pages_closed: "This campaign isn't taking new team pages right now.",
+	too_many_team_pages: 'You already have three pages for this campaign.',
+	team_page_not_found: 'That team page could not be found.',
+	bad_title: 'Give it a title of at least five letters.'
 };
 
 const GENERIC = 'Something went wrong. Check your connection and try again.';

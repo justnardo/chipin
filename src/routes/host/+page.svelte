@@ -20,14 +20,17 @@
 		hostUser,
 		isAdmin,
 		loadMyCampaigns,
+		loadMyTeamPages,
 		type CardCampaign
 	} from '$lib/data';
+	import { formatGoal } from '$lib/prototype/campaigns';
 	import { refreshSession } from '$lib/session.svelte';
 
 	const live = dataMode === 'live';
 
 	let view = $state<'loading' | 'signed_out' | 'ready' | 'error'>(live ? 'loading' : 'ready');
 	let campaigns = $state<CardCampaign[]>([]);
+	let myPages = $state<Awaited<ReturnType<typeof loadMyTeamPages>>>([]);
 	let reviewer = $state(false);
 
 	type Tone = 'active' | 'received' | 'pending' | 'paused' | 'disputed' | 'closed';
@@ -79,6 +82,7 @@
 			}
 			const [mine, admin] = await Promise.all([loadMyCampaigns(), isAdmin()]);
 			campaigns = mine;
+			void loadMyTeamPages().then((p) => (myPages = p));
 			reviewer = admin;
 			view = 'ready';
 			void refreshSession();
@@ -156,6 +160,9 @@
 							<h2>{c.title}</h2>
 							<StatusChip label={statusOf(c).label} tone={statusOf(c).tone} />
 						</div>
+						{#if c.role === 'cohost'}
+							<p class="cohost">You’re a co-host of this campaign for {c.hostName}.</p>
+						{/if}
 						<p class="note">{statusOf(c).note}</p>
 						{#if c.reviewNote}
 							<p class="review-note"><strong>Reviewer’s note:</strong> {c.reviewNote}</p>
@@ -174,6 +181,24 @@
 			</ul>
 		{/if}
 
+		{#if myPages.length > 0}
+			<section class="card team" aria-labelledby="team-heading">
+				<h2 id="team-heading">Your team pages</h2>
+				<ul>
+					{#each myPages as p (p.slug)}
+						<li>
+							<a href={resolve('/t/[slug]', { slug: p.slug })}>{p.title}</a>
+							<span
+								>for {p.campaignTitle} · {formatGoal(p.raisedCents)} of {formatGoal(
+									p.goalCents
+								)}{p.hidden ? ' · hidden by the host' : ''}</span
+							>
+						</li>
+					{/each}
+				</ul>
+			</section>
+		{/if}
+
 		<button type="button" class="text-button" onclick={signOut}>Sign out</button>
 	{/if}
 </main>
@@ -190,6 +215,40 @@
 
 	h1 {
 		margin: 0;
+	}
+
+	.cohost {
+		margin: 0;
+		color: var(--aqua-deep);
+		font-size: var(--text-sm);
+		font-weight: 600;
+	}
+
+	.team {
+		padding: var(--space-5);
+	}
+
+	.team h2 {
+		margin: 0 0 var(--space-3);
+		font-size: var(--text-lg);
+	}
+
+	.team ul {
+		display: grid;
+		gap: var(--space-3);
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.team li {
+		display: grid;
+		gap: 2px;
+	}
+
+	.team li span {
+		color: var(--ink-60);
+		font-size: var(--text-sm);
 	}
 
 	.review-note {

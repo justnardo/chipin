@@ -30,10 +30,17 @@
 		dataMode,
 		hostProfileId,
 		loadCampaign,
+		loadCampaignTeamPages,
+		loadPublicCohosts,
 		loadRecentGifts,
 		type CampaignView,
-		type PublicGift
+		type PublicGift,
+		type TeamMember,
+		type TeamPage
 	} from '$lib/data';
+	import StatusImageButton from '$lib/components/StatusImageButton.svelte';
+	import TeamPagesList from '$lib/components/TeamPagesList.svelte';
+	import { absoluteUrl, reminderMessage, whatsappHref } from '$lib/share';
 
 	const live = dataMode === 'live';
 
@@ -43,6 +50,8 @@
 	/** Null when the backend keeps the report count private (live mode). */
 	let supporters = $state<number | null>(0);
 	let recent = $state<PublicGift[]>([]);
+	let cohosts = $state<TeamMember[]>([]);
+	let teamPages = $state<TeamPage[]>([]);
 
 	/** The latest confirmed gifts, as the gift line and the list draw them. */
 	const gifts = $derived(
@@ -54,6 +63,11 @@
 		}))
 	);
 	const deadline = $derived(deadlineLabel(campaign?.endsAt));
+	const pageUrl = $derived(
+		campaign && browser
+			? absoluteUrl(resolve('/c/[slug]', { slug: campaign.slug }), window.location.origin)
+			: ''
+	);
 
 	/** Stock photography needs its disclosure; a host's own photo does not. */
 	const stockCover = $derived(!live || COVER_PRESETS.some((p) => p.image === campaign?.coverImage));
@@ -69,8 +83,16 @@
 		const wanted = slug;
 		loaded = false;
 		recent = [];
+		cohosts = [];
+		teamPages = [];
 		loadRecentGifts(wanted).then((list) => {
 			if (wanted === slug) recent = list;
+		});
+		loadPublicCohosts(wanted).then((list) => {
+			if (wanted === slug) cohosts = list;
+		});
+		loadCampaignTeamPages(wanted).then((list) => {
+			if (wanted === slug) teamPages = list;
 		});
 		loadCampaign(wanted)
 			.then((found) => {
@@ -165,9 +187,26 @@
 						{:else}
 							<strong>{campaign.hostName}</strong>
 						{/if}
+						{#if cohosts.length}
+							<span class="with">
+								with {cohosts
+									.map((c) => c.displayName)
+									.join(', ')
+									.replace(/, ([^,]*)$/, ' and $1')}
+							</span>
+						{/if}
 						<br />
 						<span>{campaign.location}</span>
 					</p>
+					{#if cohosts.length}
+						<span class="cohost-faces" aria-hidden="true">
+							{#each cohosts.slice(0, 4) as c, i (i)}
+								<span class="face"
+									><Avatar name={c.displayName} src={c.avatarUrl} kind={c.kind} size={32} /></span
+								>
+							{/each}
+						</span>
+					{/if}
 					{#if campaign.hostVerified}
 						<VerifiedBadge size="sm" />
 					{/if}
@@ -219,6 +258,32 @@
 							message={`${campaign.title}: chip in here`}
 						/>
 					</div>
+					{#if live && campaign.status === 'active'}
+						<div class="extras">
+							<!-- eslint-disable svelte/no-navigation-without-resolve -- external WhatsApp link -->
+							<a
+								class="extra-link"
+								href={whatsappHref('', reminderMessage(campaign.title, pageUrl, deadline))}
+								target="_blank"
+								rel="noopener noreferrer">Remind me later on WhatsApp</a
+							>
+							<!-- eslint-enable svelte/no-navigation-without-resolve -->
+							<StatusImageButton
+								variant="link"
+								label="Post it to your WhatsApp Status"
+								fileName={`chipin-${campaign.slug}.png`}
+								input={() => ({
+									title: campaign!.title,
+									hostName: campaign!.hostName,
+									coverImage: campaign!.coverImage,
+									raisedCents: receivedCents,
+									goalCents: campaign!.goalCents,
+									deadline,
+									link: pageUrl
+								})}
+							/>
+						</div>
+					{/if}
 				</div>
 
 				<section class="confidence" aria-labelledby="confidence-heading">
@@ -255,6 +320,13 @@
 					<p>{campaign.story}</p>
 				</article>
 				<UpdateFeed campaignSlug={campaign.slug} campaignId={live ? campaign.id : undefined} />
+				{#if live && (campaign.allowTeamPages || teamPages.length > 0)}
+					<TeamPagesList
+						pages={teamPages}
+						campaignSlug={campaign.slug}
+						open={campaign.status === 'active' && campaign.allowTeamPages === true}
+					/>
+				{/if}
 				{#if gifts.length > 0}
 					<RecentGifts
 						{gifts}
@@ -442,6 +514,52 @@
 		font-family: var(--font-display);
 		font-size: var(--text-xl);
 		font-weight: 700;
+	}
+
+	.with {
+		color: var(--ink-60);
+	}
+
+	.cohost-faces {
+		display: inline-flex;
+		padding-left: 8px;
+	}
+
+	.cohost-faces .face {
+		display: inline-flex;
+		margin-left: -8px;
+		border-radius: 50%;
+		box-shadow: 0 0 0 2px var(--paper);
+	}
+
+	.extras {
+		display: grid;
+		justify-items: center;
+		gap: 0;
+		margin-top: var(--space-1);
+		padding-top: var(--space-2);
+		border-top: 1px dashed var(--line);
+	}
+
+	.extra-link {
+		display: inline-flex;
+		min-height: var(--control-md);
+		align-items: center;
+		color: var(--aqua-deep);
+		font-size: var(--text-sm);
+		font-weight: 700;
+		text-decoration: none;
+	}
+
+	.extra-link:hover {
+		color: var(--ink);
+		text-decoration: underline;
+		text-decoration-color: var(--gold);
+		text-decoration-thickness: 2px;
+	}
+
+	.extras :global(.status) {
+		justify-items: center;
 	}
 
 	.deadline {

@@ -51,6 +51,7 @@ export type CampaignRow = {
 	host_avatar_path?: string | null;
 	host_kind?: 'person' | 'organisation';
 	expires_at?: string | null;
+	allow_team_pages?: boolean;
 };
 
 export type AccountJson = {
@@ -159,6 +160,10 @@ export type LiveCampaign = PrototypeCampaign & {
 	hostVerified: boolean;
 	/** Host view only: what the reviewer wrote when they declined or paused it. */
 	reviewNote?: string;
+	/** Host view only: whether the signed-in user owns it or helps run it. */
+	role?: 'owner' | 'cohost';
+	/** The owner lets supporters start their own team pages for it. */
+	allowTeamPages?: boolean;
 };
 
 export type ReportView = PrototypeReport & {
@@ -231,6 +236,7 @@ export function mapCampaign(row: CampaignRow, accounts: ReceivingAccount[] = [])
 		hostAvatar: avatarUrl(row.host_avatar_path),
 		hostKind: row.host_kind === 'organisation' ? 'organisation' : 'person',
 		endsAt: row.expires_at ?? undefined,
+		allowTeamPages: row.allow_team_pages === true,
 		coverImage: row.cover_image || fallback.image,
 		coverImageWide: row.cover_image_wide || row.cover_image || fallback.imageWide,
 		coverAlt: row.cover_alt || (row.cover_image ? '' : fallback.alt),

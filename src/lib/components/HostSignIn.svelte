@@ -9,7 +9,18 @@
 	import Field from '$lib/components/Field.svelte';
 	import { sendHostCode, verifyHostCode } from '$lib/data';
 
-	let { onsignedin }: { onsignedin: () => void } = $props();
+	let {
+		onsignedin,
+		eyebrow = 'Hosts',
+		title = 'Sign in to review reports',
+		level = 'h1'
+	}: {
+		onsignedin: () => void;
+		eyebrow?: string;
+		title?: string;
+		/** h2 when the page around it already has its own h1. */
+		level?: 'h1' | 'h2';
+	} = $props();
 
 	let step = $state<'email' | 'code'>('email');
 	let email = $state('');
@@ -46,8 +57,8 @@
 </script>
 
 <section class="card sign-in" aria-labelledby="sign-in-heading">
-	<p class="eyebrow">Hosts</p>
-	<h1 id="sign-in-heading">Sign in to review reports</h1>
+	<p class="eyebrow">{eyebrow}</p>
+	<svelte:element this={level} id="sign-in-heading" class="title">{title}</svelte:element>
 
 	{#if step === 'email'}
 		<p>We'll email you a 6-digit code. No password needed.</p>
@@ -110,7 +121,7 @@
 		background: var(--surface);
 	}
 
-	.sign-in h1 {
+	.sign-in .title {
 		margin: 0;
 		font-size: var(--text-2xl);
 	}
