@@ -42,6 +42,7 @@ export type CampaignRow = {
 	cover_image: string;
 	cover_image_wide: string;
 	cover_alt: string;
+	gallery_images?: string[] | null;
 	status: string;
 	attested_cents: number;
 	published_at: string | null;
@@ -248,6 +249,11 @@ export function mapCampaign(row: CampaignRow, accounts: ReceivingAccount[] = [])
 		coverImage: row.cover_image || fallback.image,
 		coverImageWide: row.cover_image_wide || row.cover_image || fallback.imageWide,
 		coverAlt: row.cover_alt || (row.cover_image ? '' : fallback.alt),
+		galleryImages: Array.isArray(row.gallery_images)
+			? row.gallery_images
+					.filter((u): u is string => typeof u === 'string' && /^(https?:\/\/|\/)/.test(u.trim()))
+					.slice(0, 5)
+			: [],
 		createdAt: row.published_at ?? row.created_at,
 		source: 'session',
 		receivingAccounts: accounts,

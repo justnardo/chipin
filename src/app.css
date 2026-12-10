@@ -603,3 +603,34 @@ h3 {
 		animation-iteration-count: 1 !important;
 	}
 }
+
+/* Category tile tints (see src/lib/categories.ts `tone`). */
+.tone-aqua {
+	color: var(--aqua-deep);
+	background: var(--aqua-tint);
+}
+
+.tone-gold {
+	color: #8a5a00;
+	background: var(--gold-tint);
+}
+
+.tone-coral {
+	color: #a8402f;
+	background: #fbe7e1;
+}
+
+.tone-leaf {
+	color: #1f6b3e;
+	background: #e3f1e6;
+}
+
+.tone-sky {
+	color: #1d5f8a;
+	background: #e2eff8;
+}
+
+.tone-ink {
+	color: #33403f;
+	background: #ebe7de;
+}

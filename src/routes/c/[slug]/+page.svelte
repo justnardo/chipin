@@ -10,7 +10,8 @@
 	import { resolve } from '$app/paths';
 	import AccountabilityStrip from '#lib/components/AccountabilityStrip.svelte';
 	import Avatar from '#lib/components/Avatar.svelte';
-	import ProgressCoinBar from '#lib/components/ProgressCoinBar.svelte';
+	import CampaignGallery from '#lib/components/CampaignGallery.svelte';
+	import CampaignMoneyCard from '#lib/components/CampaignMoneyCard.svelte';
 	import ReportCampaign from '#lib/components/ReportCampaign.svelte';
 	import ShareButtons from '#lib/components/ShareButtons.svelte';
 	import SiteFooter from '#lib/components/SiteFooter.svelte';
@@ -19,12 +20,11 @@
 	import StickyChipInBar from '#lib/components/StickyChipInBar.svelte';
 	import SupportWall from '#lib/components/SupportWall.svelte';
 	import UpdateFeed from '#lib/components/UpdateFeed.svelte';
-	import LatestGift from '#lib/components/LatestGift.svelte';
 	import RecentGifts from '#lib/components/RecentGifts.svelte';
+	import { categoryLabel } from '#lib/categories.ts';
 	import { deadlineLabel, endDateText, timeAgo } from '#lib/deadline.ts';
 	import VerifiedBadge from '#lib/components/VerifiedBadge.svelte';
 	import { coverBand, formatGoal } from '#lib/prototype/campaigns.ts';
-	import { PHOTO_BAND } from '#lib/prototype/photos.ts';
 	import {
 		dataMode,
 		hostProfileId,
@@ -62,6 +62,36 @@
 		}))
 	);
 	const deadline = $derived(deadlineLabel(campaign?.endsAt));
+	const galleryPhotos = $derived.by(() => {
+		if (!campaign) return [];
+		const list = [{ src: coverBand(campaign), alt: campaign.coverAlt || campaign.title }];
+		for (const [i, src] of (campaign.galleryImages ?? []).entries()) {
+			if (src && src !== list[0].src) {
+				list.push({ src, alt: `${campaign.title} photo ${i + 2}` });
+			}
+		}
+		return list;
+	});
+	const supporterInitials = $derived.by(() => {
+		const letters = gifts
+			.map((g) => g.name.trim())
+			.filter((n) => n && n.toLowerCase() !== 'anonymous')
+			.map((n) => n[0].toUpperCase());
+		return letters.length > 0 ? letters.slice(0, 3) : ['N', 'C', 'B'];
+	});
+	const storySummary = $derived.by(() => {
+		if (!campaign) return '';
+		const firstSentence = campaign.story.trim().split(/(?<=[.!?])\s+/)[0] ?? '';
+		if (firstSentence.length >= 24 && firstSentence.length <= 145) return firstSentence;
+		return campaign.title;
+	});
+	let storyExpanded = $state(false);
+	const isLongStory = $derived(Boolean(campaign && campaign.story.length > 420));
+	const displayedStory = $derived.by(() => {
+		if (!campaign) return '';
+		if (!isLongStory || storyExpanded) return campaign.story;
+		return campaign.story.slice(0, 420).trimEnd() + '…';
+	});
 	const pageUrl = $derived(
 		campaign && browser
 			? absoluteUrl(resolve('/c/[slug]', { slug: campaign.slug }), window.location.origin)
@@ -69,9 +99,6 @@
 	);
 
 	const slug = $derived(page.params.slug ?? '');
-	const percent = $derived(
-		campaign?.goalCents ? Math.min(100, Math.round((receivedCents / campaign.goalCents) * 100)) : 0
-	);
 	const profileId = $derived(campaign ? hostProfileId(campaign) : '');
 
 	$effect(() => {
@@ -161,12 +188,12 @@
 					All fundraisers
 				</a>
 				<span aria-hidden="true">/</span>
-				<span>{campaign.category}</span>
+				<span>{categoryLabel(campaign.category)}</span>
 			</nav>
 
 			<header class="campaign-header">
 				<div class="header-badges">
-					<StatusChip label={campaign.category} tone="active" />
+					<StatusChip label={categoryLabel(campaign.category)} tone="active" />
 					<span class="fee-pill">0% platform fee</span>
 					<span class="loc-tag">{campaign.location}</span>
 				</div>
@@ -175,15 +202,16 @@
 
 			<section class="campaign-grid">
 				<div class="main-col">
-					<figure class="cover-frame">
-						<img
-							src={coverBand(campaign)}
-							alt={campaign.coverAlt}
-							width={PHOTO_BAND.width}
-							height={PHOTO_BAND.height}
-							fetchpriority="high"
-						/>
-					</figure>
+					<CampaignGallery
+						photos={galleryPhotos}
+						title={campaign.title}
+						{storySummary}
+						hostName={campaign.hostName}
+						{supporters}
+						{supporterInitials}
+						shareUrl={resolve('/c/[slug]', { slug: campaign.slug })}
+						shareMessage={`${campaign.title}: chip in here`}
+					/>
 
 					<div class="host-strip">
 						<div class="host-identity">
@@ -252,63 +280,22 @@
 				</div>
 
 				<aside class="side-col" aria-label="Fundraiser progress and actions">
-					<div class="money-card">
-						<div class="money-accent" aria-hidden="true"></div>
-						<div class="money-inner">
-							<div class="amount-row">
-								<div>
-									<p class="amount tabular">{formatGoal(receivedCents)}</p>
-									<p class="amount-label">
-										raised of {formatGoal(campaign.goalCents)} goal
-									</p>
-								</div>
-								<span class="pct-pill tabular">{percent}%</span>
-							</div>
-
-							<ProgressCoinBar
-								received={receivedCents / 100}
-								goal={campaign.goalCents / 100}
-								showLabel={false}
-							/>
-
-							<div class="meta-line">
-								<span class="confirmed-tag">
-									<svg viewBox="0 0 16 16" aria-hidden="true"
-										><path d="m3.5 8.5 3 3 6-6.5"></path></svg
-									>
-									Confirmed by host
-								</span>
-								{#if supporters !== null}
-									<span class="tabular">
-										<strong>{supporters}</strong>
-										{supporters === 1 ? 'gift' : 'gifts'}
-									</span>
-								{/if}
-								{#if deadline}
-									<span class="deadline" class:ended={deadline === 'Ended'}>
-										{deadline}{deadline !== 'Ended' && campaign.endsAt
-											? ` · ${endDateText(campaign.endsAt)}`
-											: ''}
-									</span>
-								{/if}
-							</div>
-
-							{#if live && campaign.status === 'active'}
-								<LatestGift {gifts} />
-							{/if}
-
-							<a class="chipin-cta" href={resolve('/c/[slug]/chip-in', { slug: campaign.slug })}>
-								Chip in now
-							</a>
-
-							<div class="share-wrap">
-								<ShareButtons
-									url={resolve('/c/[slug]', { slug: campaign.slug })}
-									message={`${campaign.title}: chip in here`}
-								/>
-							</div>
-
-							{#if live && campaign.status === 'active'}
+					<CampaignMoneyCard
+						received={receivedCents / 100}
+						goal={campaign.goalCents / 100}
+						{supporters}
+						deadlineLabel={deadline
+							? `${deadline}${deadline !== 'Ended' && campaign.endsAt ? ` · ${endDateText(campaign.endsAt)}` : ''}`
+							: ''}
+						deadlineEnded={deadline === 'Ended'}
+						{gifts}
+						showGifts={!live || campaign.status === 'active'}
+						chipInHref={resolve('/c/[slug]/chip-in', { slug: campaign.slug })}
+						shareUrl={resolve('/c/[slug]', { slug: campaign.slug })}
+						shareMessage={`${campaign.title}: chip in here`}
+					>
+						{#snippet extras()}
+							{#if live && campaign && campaign.status === 'active'}
 								<div class="extras">
 									<!-- eslint-disable svelte/no-navigation-without-resolve -- external WhatsApp link -->
 									<a
@@ -336,8 +323,8 @@
 									/>
 								</div>
 							{/if}
-						</div>
-					</div>
+						{/snippet}
+					</CampaignMoneyCard>
 
 					<section class="confidence-card" aria-labelledby="confidence-heading">
 						<p class="eyebrow">Direct Bahamian giving</p>
@@ -399,10 +386,32 @@
 				</aside>
 
 				<div class="story-col">
-					<article class="story-card">
+					<article class="story-card" id="story">
 						<p class="eyebrow">Their story</p>
 						<h2>About this fundraiser</h2>
-						<p class="story-text">{campaign.story}</p>
+						<p class="story-text">{displayedStory}</p>
+						{#if isLongStory}
+							<button
+								type="button"
+								class="read-more-btn"
+								aria-expanded={storyExpanded}
+								onclick={() => (storyExpanded = !storyExpanded)}
+							>
+								{storyExpanded ? 'Show less' : 'Read more'}
+							</button>
+						{/if}
+						<div class="story-cta-bar">
+							<a
+								class="story-chipin-btn"
+								href={resolve('/c/[slug]/chip-in', { slug: campaign.slug })}
+							>
+								Chip in now
+							</a>
+							<ShareButtons
+								url={resolve('/c/[slug]', { slug: campaign.slug })}
+								message={`${campaign.title}: chip in here`}
+							/>
+						</div>
 					</article>
 
 					<UpdateFeed campaignSlug={campaign.slug} campaignId={live ? campaign.id : undefined} />
@@ -416,10 +425,12 @@
 					{/if}
 
 					{#if gifts.length > 0}
-						<RecentGifts
-							{gifts}
-							note="Only gifts the host has confirmed appear here. Each donor chooses whether to show their name."
-						/>
+						<div id="recent-gifts">
+							<RecentGifts
+								{gifts}
+								note="Only gifts the host has confirmed appear here. Each donor chooses whether to show their name."
+							/>
+						</div>
 					{/if}
 
 					<SupportWall
@@ -592,25 +603,7 @@
 		align-content: start;
 	}
 
-	/* ---- Cover & Organizer Strip ---- */
-	.cover-frame {
-		margin: 0;
-		border: 1px solid var(--line);
-		border-radius: var(--radius-lg);
-		background: var(--paper-2);
-		box-shadow: var(--shadow-sm);
-		overflow: hidden;
-	}
-
-	.cover-frame img {
-		display: block;
-		width: 100%;
-		height: auto;
-		aspect-ratio: 16 / 10;
-		object-fit: cover;
-		object-position: center 55%;
-	}
-
+	/* ---- Organizer Strip ---- */
 	.host-strip {
 		display: flex;
 		flex-wrap: wrap;
@@ -675,119 +668,7 @@
 		margin-left: -8px;
 	}
 
-	/* ---- Money Card ---- */
-	.money-card {
-		border: 1px solid var(--line);
-		border-radius: var(--radius-lg);
-		background: var(--surface);
-		box-shadow: var(--shadow-md);
-		overflow: hidden;
-	}
-
-	.money-accent {
-		height: 4px;
-		background: linear-gradient(90deg, var(--aqua) 0%, var(--gold) 100%);
-	}
-
-	.money-inner {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr);
-		gap: var(--space-4);
-		padding: clamp(20px, 2.5vw, 26px);
-	}
-
-	.amount-row {
-		display: flex;
-		align-items: flex-start;
-		justify-content: space-between;
-		gap: var(--space-3);
-	}
-
-	.amount {
-		margin: 0;
-		font-family: var(--font-display);
-		font-size: clamp(1.9rem, 3.5vw, 2.35rem);
-		font-weight: 800;
-		line-height: 1;
-		color: var(--ink);
-	}
-
-	.amount-label {
-		margin: 4px 0 0;
-		color: var(--ink-60);
-		font-size: var(--text-sm);
-		font-weight: 600;
-	}
-
-	.pct-pill {
-		padding: 4px 10px;
-		border-radius: var(--radius-full);
-		background: var(--aqua-tint);
-		color: var(--aqua-deep);
-		font-size: var(--text-xs);
-		font-weight: 800;
-		flex: none;
-	}
-
-	.meta-line {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 8px 14px;
-		color: var(--ink-60);
-		font-size: var(--text-xs);
-		font-weight: 600;
-	}
-
-	.meta-line strong {
-		color: var(--ink);
-	}
-
-	.confirmed-tag {
-		display: inline-flex;
-		align-items: center;
-		gap: 5px;
-		color: var(--aqua-deep);
-		font-weight: 700;
-	}
-
-	.confirmed-tag svg {
-		width: 14px;
-		height: 14px;
-		fill: none;
-		stroke: currentColor;
-		stroke-linecap: round;
-		stroke-linejoin: round;
-		stroke-width: 2.5;
-	}
-
-	.deadline.ended {
-		color: var(--status-disputed);
-	}
-
-	.chipin-cta {
-		display: inline-flex;
-		min-height: 52px;
-		width: 100%;
-		align-items: center;
-		justify-content: center;
-		border-radius: var(--radius-full);
-		background: var(--aqua-deep);
-		color: white;
-		font-size: var(--text-base);
-		font-weight: 800;
-		text-decoration: none;
-		transition: background-color var(--dur-fast) var(--ease);
-	}
-
-	.chipin-cta:hover {
-		background: var(--aqua-press);
-	}
-
-	.share-wrap {
-		padding-top: var(--space-1);
-	}
-
+	/* ---- Money Card Extras ---- */
 	.extras {
 		display: grid;
 		gap: var(--space-2);
@@ -895,6 +776,50 @@
 	.story-card h2 {
 		margin: 0 0 var(--space-4);
 		font-size: clamp(1.3rem, 2.4vw, 1.65rem);
+	}
+
+	.read-more-btn {
+		margin-top: 10px;
+		padding: 0;
+		border: none;
+		background: transparent;
+		color: var(--aqua-deep);
+		font: inherit;
+		font-size: var(--text-sm);
+		font-weight: 700;
+		text-decoration: underline;
+		text-underline-offset: 3px;
+		cursor: pointer;
+	}
+
+	.story-cta-bar {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 12px;
+		margin-top: 18px;
+		padding-top: 16px;
+		border-top: 1px solid var(--line);
+	}
+
+	.story-chipin-btn {
+		display: inline-flex;
+		min-height: 44px;
+		align-items: center;
+		justify-content: center;
+		padding: 10px 24px;
+		border-radius: var(--radius-full);
+		background: var(--aqua-deep);
+		color: #fff;
+		font-family: var(--font-display);
+		font-size: var(--text-base);
+		font-weight: 800;
+		text-decoration: none;
+		transition: background-color var(--dur-fast) var(--ease);
+	}
+
+	.story-chipin-btn:hover {
+		background: var(--aqua-press);
 	}
 
 	.story-text {

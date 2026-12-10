@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { categoryLabel } from '#lib/categories.ts';
 	/**
 	 * A host's home: every campaign they have started, with its review status,
 	 * and the way into each one's report dashboard. In prototype mode, lists
@@ -214,7 +215,7 @@
 										label={c.isDemo ? 'Example fundraiser' : 'Saved in browser'}
 										tone={c.isDemo ? 'active' : 'pending'}
 									/>
-									<span class="meta-tag">{c.category} · {c.location}</span>
+									<span class="meta-tag">{categoryLabel(c.category)} · {c.location}</span>
 								</div>
 								<h2>{c.title}</h2>
 							</div>

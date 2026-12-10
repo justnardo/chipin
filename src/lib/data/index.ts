@@ -392,6 +392,8 @@ export async function loadMyCampaigns(): Promise<CardCampaign[]> {
 export type NewCampaign = live.NewCampaignInput & {
 	/** Compressed host-uploaded cover photo blob; uploaded to Storage in live mode. */
 	coverBlob?: Blob | null;
+	/** Compressed host-uploaded extra gallery photo blobs (up to 5); uploaded in live mode. */
+	galleryBlobs?: Blob[];
 };
 
 /**
@@ -401,6 +403,7 @@ export type NewCampaign = live.NewCampaignInput & {
 let pendingDraft: { userId: string; draft: live.CampaignDraft } | null = null;
 /** Uploaded cover URL cached across retries so re-submitting does not upload duplicates. */
 let pendingCover: { userId: string; blob: Blob; url: string } | null = null;
+let pendingGallery: { userId: string; urls: Map<Blob, string> } | null = null;
 
 /**
  * Live: upload the host's cover photo, create the campaign as a draft, and submit for review.
@@ -426,6 +429,7 @@ export async function createCampaign(
 				// Avoid duplicating a base64 data URL twice in localStorage; coverBand() falls back to coverImage.
 				coverImageWide: input.coverImage.startsWith('data:') ? undefined : input.coverImageWide,
 				coverAlt: input.coverAlt,
+				galleryImages: (input.galleryImages ?? []).slice(0, 5),
 				endsAt: input.endDate ? endOfDayInNassau(input.endDate) : undefined,
 				receivingAccounts: input.accounts
 			});
@@ -462,11 +466,37 @@ export async function createCampaign(
 			return { slug: '', reviewPending: true, error: 'Upload a cover photo for your fundraiser.' };
 		}
 
+		const galleryUrls: string[] = [];
+		if (input.galleryBlobs && input.galleryBlobs.length > 0) {
+			if (!pendingGallery || pendingGallery.userId !== user.id) {
+				pendingGallery = { userId: user.id, urls: new Map() };
+			}
+			for (const blob of input.galleryBlobs.slice(0, 5)) {
+				const cached = pendingGallery.urls.get(blob);
+				if (cached) {
+					galleryUrls.push(cached);
+				} else {
+					const url = await uploadCover(db, user.id, blob);
+					pendingGallery.urls.set(blob, url);
+					galleryUrls.push(url);
+				}
+			}
+		} else if (input.galleryImages && input.galleryImages.length > 0) {
+			for (const url of input.galleryImages.slice(0, 5)) {
+				if (url && !url.startsWith('data:')) galleryUrls.push(url);
+			}
+		}
+
 		const resume = pendingDraft?.userId === user.id ? pendingDraft.draft : null;
 		const created = await live.createCampaign(
 			db,
 			user.id,
-			{ ...input, coverImage, coverImageWide: coverImageWide || coverImage },
+			{
+				...input,
+				coverImage,
+				coverImageWide: coverImageWide || coverImage,
+				galleryImages: galleryUrls
+			},
 			resume,
 			(draft) => {
 				pendingDraft = { userId: user.id, draft };
@@ -474,6 +504,7 @@ export async function createCampaign(
 		);
 		pendingDraft = null;
 		pendingCover = null;
+		pendingGallery = null;
 		return { slug: created.slug, reviewPending: true, error: '' };
 	} catch (err) {
 		return { slug: '', reviewPending: true, error: friendlyMessage(err) };

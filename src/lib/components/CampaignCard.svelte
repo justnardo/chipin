@@ -8,6 +8,7 @@
 	import Avatar from './Avatar.svelte';
 	import ProgressCoinBar from './ProgressCoinBar.svelte';
 	import StatusChip from './StatusChip.svelte';
+	import { categoryLabel } from '#lib/categories.ts';
 	import { deadlineLabel } from '#lib/deadline.ts';
 
 	let {
@@ -65,7 +66,7 @@
 			aspect-ratio is what actually reserves the space, so there is no shift.
 		-->
 		<img src={image} alt={imageAlt} loading="lazy" width="832" height="832" />
-		<StatusChip label={category} tone="active" />
+		<StatusChip label={categoryLabel(category)} tone="active" />
 		{#if hostVerified}
 			<span class="verified" class:org={hostVerifiedKind === 'organisation'}>
 				<svg viewBox="0 0 16 16" aria-hidden="true"

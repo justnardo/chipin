@@ -3,8 +3,8 @@
 import { photoAlt, photoSrc } from './photos';
 import { readList, writeList } from './storage';
 
-export type CampaignCategory =
-	'Community' | 'Medical' | 'Education' | 'Funeral' | 'Emergency' | 'Other';
+import type { CampaignCategory } from '#lib/categories.ts';
+export type { CampaignCategory };
 
 /**
  * Where a campaign is. Separate from `location`, which is host-typed free text
@@ -84,6 +84,8 @@ export type PrototypeCampaign = {
 	 */
 	coverImageWide?: string;
 	coverAlt: string;
+	/** Optional extra photos (up to 5) shown in the swipeable campaign gallery. */
+	galleryImages?: string[];
 	createdAt: string;
 	source: 'builtin' | 'session';
 	/**

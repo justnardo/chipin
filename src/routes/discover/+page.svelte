@@ -5,7 +5,8 @@
 	import { resolve } from '$app/paths';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import CampaignCard from '#lib/components/CampaignCard.svelte';
-	import FilterPills from '#lib/components/FilterPills.svelte';
+	import CategoryIcon from '#lib/components/CategoryIcon.svelte';
+	import { CATEGORIES, categoryLabel } from '#lib/categories.ts';
 	import ProgressCoinBar from '#lib/components/ProgressCoinBar.svelte';
 	import SiteFooter from '#lib/components/SiteFooter.svelte';
 	import SiteHeader from '#lib/components/SiteHeader.svelte';
@@ -149,18 +150,30 @@
 
 	const query = $derived(searchInput.trim());
 
-	const categoryNames = $derived([...new Set(featured.map((c) => c.category))].sort());
-	const categoryOptions = $derived([
-		{ value: 'All', label: 'All causes', count: featured.length },
-		...[
-			...categoryNames,
-			...(causeParam && !categoryNames.includes(causeParam) ? [causeParam] : [])
-		].map((category) => ({
-			value: category,
-			label: category,
-			count: featured.filter((c) => c.category === category).length
-		}))
-	]);
+	const BROWSE_INITIAL = 9;
+	let showAllCategories = $state(false);
+
+	const categoryCounts = $derived.by(() => {
+		const map: Record<string, number> = {};
+		for (const item of featured) {
+			map[item.category] = (map[item.category] ?? 0) + 1;
+		}
+		return map;
+	});
+
+	const browseCategories = $derived(
+		CATEGORIES.filter(
+			(c) => c.id !== 'Other' || (categoryCounts[c.id] ?? 0) > 0 || activeCategory === 'Other'
+		)
+	);
+
+	const activeIndex = $derived(browseCategories.findIndex((c) => c.id === activeCategory));
+	const visibleCategories = $derived(
+		showAllCategories || activeIndex >= BROWSE_INITIAL
+			? browseCategories
+			: browseCategories.slice(0, BROWSE_INITIAL)
+	);
+	const hiddenCategoryCount = $derived(Math.max(0, browseCategories.length - BROWSE_INITIAL));
 
 	const islandOptions = $derived.by(() => {
 		const counts: Partial<Record<CampaignIsland, number>> = {};
@@ -183,9 +196,14 @@
 	function matchesQuery(c: Card): boolean {
 		if (!query) return true;
 		const needle = query.toLowerCase();
-		return [c.title, c.hostName, c.location, c.category, CAMPAIGN_ISLANDS[c.island]].some((field) =>
-			field.toLowerCase().includes(needle)
-		);
+		return [
+			c.title,
+			c.hostName,
+			c.location,
+			c.category,
+			categoryLabel(c.category),
+			CAMPAIGN_ISLANDS[c.island]
+		].some((field) => field.toLowerCase().includes(needle));
 	}
 
 	const filtered = $derived(
@@ -333,14 +351,70 @@
 
 	<section class="shell section-block" id="featured" aria-labelledby="featured-heading">
 		<div class="filters-card">
-			<div class="filter-group">
-				<span class="filter-label">Cause</span>
-				<FilterPills
-					options={categoryOptions}
-					value={activeCategory}
-					label="Filter campaigns by category"
-					onchange={selectCategory}
-				/>
+			<div class="cat-section">
+				<div class="cat-head">
+					<span class="filter-label">Browse by category</span>
+					<div class="cat-head-actions">
+						{#if activeCategory !== 'All'}
+							<button type="button" class="cat-all-btn" onclick={() => selectCategory('All')}>
+								All causes ({featured.length})
+							</button>
+						{/if}
+						{#if hiddenCategoryCount > 0}
+							<button
+								type="button"
+								class="cat-toggle-btn"
+								aria-expanded={showAllCategories || activeIndex >= BROWSE_INITIAL}
+								onclick={() => (showAllCategories = !showAllCategories)}
+							>
+								{showAllCategories || activeIndex >= BROWSE_INITIAL
+									? 'Show fewer'
+									: `All ${browseCategories.length} categories`}
+							</button>
+						{/if}
+					</div>
+				</div>
+
+				<div class="cat-grid" role="group" aria-label="Filter campaigns by category">
+					<button
+						type="button"
+						class="cat-tile"
+						class:active={activeCategory === 'All'}
+						aria-pressed={activeCategory === 'All'}
+						onclick={() => selectCategory('All')}
+					>
+						<span class="cat-icon tone-aqua" aria-hidden="true">
+							<svg viewBox="0 0 24 24" width="20" height="20">
+								<rect x="3" y="3" width="7" height="7" rx="1.5" />
+								<rect x="14" y="3" width="7" height="7" rx="1.5" />
+								<rect x="3" y="14" width="7" height="7" rx="1.5" />
+								<rect x="14" y="14" width="7" height="7" rx="1.5" />
+							</svg>
+						</span>
+						<span class="cat-name">All causes</span>
+						<span class="cat-count tabular">{featured.length}</span>
+					</button>
+
+					{#each visibleCategories as cat (cat.id)}
+						{@const count = categoryCounts[cat.id] ?? 0}
+						<button
+							type="button"
+							class="cat-tile"
+							class:active={activeCategory === cat.id}
+							class:empty={count === 0 && activeCategory !== cat.id}
+							aria-pressed={activeCategory === cat.id}
+							onclick={() => selectCategory(cat.id)}
+						>
+							<span class="cat-icon tone-{cat.tone}" aria-hidden="true">
+								<CategoryIcon category={cat.id} size={20} />
+							</span>
+							<span class="cat-name">{cat.label}</span>
+							{#if count > 0}
+								<span class="cat-count tabular">{count}</span>
+							{/if}
+						</button>
+					{/each}
+				</div>
 			</div>
 
 			{#if islandOptions.length > 1}
@@ -369,6 +443,9 @@
 						Loading fundraisers…
 					{:else}
 						Showing <strong>{filtered.length}</strong> of {featured.length} fundraisers
+						{#if activeCategory !== 'All'}
+							in <strong>{categoryLabel(activeCategory)}</strong>
+						{/if}
 						{#if query}
 							for “{query}”
 						{/if}
@@ -437,7 +514,7 @@
 							loading="eager"
 						/>
 						<div class="spotlight-badges">
-							<StatusChip label={spotlight.category} tone="active" />
+							<StatusChip label={categoryLabel(spotlight.category)} tone="active" />
 							<span class="featured-pill">Featured · 0% fee</span>
 						</div>
 					</div>
@@ -776,6 +853,144 @@
 		font-weight: 800;
 		letter-spacing: 0.08em;
 		text-transform: uppercase;
+	}
+
+	.cat-section {
+		display: grid;
+		gap: 12px;
+	}
+
+	.cat-head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px 14px;
+	}
+
+	.cat-head-actions {
+		display: inline-flex;
+		align-items: center;
+		gap: 12px;
+	}
+
+	.cat-toggle-btn,
+	.cat-all-btn {
+		padding: 4px 10px;
+		border: 1px solid var(--line);
+		border-radius: var(--radius-full);
+		background: var(--paper);
+		color: var(--aqua-deep);
+		font: inherit;
+		font-size: var(--text-xs);
+		font-weight: 700;
+		cursor: pointer;
+		transition:
+			background-color var(--dur-fast) var(--ease),
+			border-color var(--dur-fast) var(--ease);
+	}
+
+	.cat-toggle-btn:hover,
+	.cat-all-btn:hover {
+		border-color: var(--aqua);
+		background: var(--aqua-tint);
+	}
+
+	.cat-grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+		gap: 8px;
+	}
+
+	.cat-tile {
+		position: relative;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 7px;
+		min-height: 82px;
+		padding: 12px 8px 10px;
+		border: 1.5px solid var(--line);
+		border-radius: var(--radius-md);
+		background: var(--surface);
+		color: var(--ink);
+		font: inherit;
+		text-align: center;
+		cursor: pointer;
+		transition:
+			border-color var(--dur-fast) var(--ease),
+			background-color var(--dur-fast) var(--ease),
+			transform var(--dur-fast) var(--ease),
+			box-shadow var(--dur-fast) var(--ease);
+	}
+
+	.cat-tile:hover {
+		border-color: var(--aqua);
+		box-shadow: var(--shadow-sm);
+		transform: translateY(-1px);
+	}
+
+	.cat-tile.active {
+		border-color: var(--aqua-deep);
+		background: var(--aqua-tint);
+		color: var(--aqua-deep);
+	}
+
+	.cat-tile.empty {
+		opacity: 0.78;
+	}
+
+	.cat-tile.empty:hover {
+		opacity: 1;
+	}
+
+	.cat-icon {
+		display: grid;
+		width: 38px;
+		height: 38px;
+		place-items: center;
+		border-radius: 12px;
+	}
+
+	.cat-icon svg {
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 1.7;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+	}
+
+	.cat-name {
+		font-size: var(--text-xs);
+		font-weight: 700;
+		line-height: 1.2;
+	}
+
+	.cat-count {
+		position: absolute;
+		top: 6px;
+		right: 6px;
+		min-width: 18px;
+		height: 18px;
+		padding: 0 5px;
+		border-radius: var(--radius-full);
+		background: var(--paper-2);
+		color: var(--ink-60);
+		font-size: 0.68rem;
+		font-weight: 700;
+		line-height: 18px;
+	}
+
+	.cat-tile.active .cat-count {
+		background: var(--aqua-deep);
+		color: #fff;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.cat-tile:hover {
+			transform: none;
+		}
 	}
 
 	.island-pills {

@@ -31,7 +31,7 @@ type Db = SupabaseClient;
 
 const CAMPAIGN_COLUMNS =
 	'id, slug, host_id, title, story, goal_cents, category, island, location, host_display_name, ' +
-	'cover_image, cover_image_wide, cover_alt, status, attested_cents, published_at, created_at, ' +
+	'cover_image, cover_image_wide, cover_alt, gallery_images, status, attested_cents, published_at, created_at, ' +
 	'host_verified, host_verified_kind, host_bank_matched, host_avatar_path, host_kind, expires_at, allow_team_pages';
 
 /** Statuses a donor may browse. Paused/closed pages still open by link. */
@@ -417,6 +417,7 @@ export type NewCampaignInput = {
 	coverImage: string;
 	coverImageWide: string;
 	coverAlt: string;
+	galleryImages?: string[];
 	/** Which wording of the host confirmation they ticked (see attestation_statement). */
 	attestationVersion: string;
 	/** Optional last day to give, YYYY-MM-DD on the Nassau calendar. */
@@ -466,6 +467,7 @@ function campaignFields(input: NewCampaignInput) {
 		cover_image: input.coverImage,
 		cover_image_wide: input.coverImageWide,
 		cover_alt: input.coverAlt,
+		gallery_images: (input.galleryImages ?? []).slice(0, 5),
 		expires_at: input.endDate ? endOfDayInNassau(input.endDate) : null
 	};
 }
