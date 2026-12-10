@@ -7,16 +7,16 @@
 	 * gets the same "not found" as a bad link, so an id cannot be used to probe
 	 * who has signed up.
 	 */
-	import { browser } from '$app/environment';
+	import { browser } from '$app/env';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
-	import Avatar from '$lib/components/Avatar.svelte';
-	import Button from '$lib/components/Button.svelte';
-	import CampaignCard from '$lib/components/CampaignCard.svelte';
-	import SiteFooter from '$lib/components/SiteFooter.svelte';
-	import ShareButtons from '$lib/components/ShareButtons.svelte';
-	import SiteHeader from '$lib/components/SiteHeader.svelte';
-	import { dataMode, loadHostProfile, type HostProfilePage } from '$lib/data';
+	import Avatar from '#lib/components/Avatar.svelte';
+	import Button from '#lib/components/Button.svelte';
+	import CampaignCard from '#lib/components/CampaignCard.svelte';
+	import SiteFooter from '#lib/components/SiteFooter.svelte';
+	import ShareButtons from '#lib/components/ShareButtons.svelte';
+	import SiteHeader from '#lib/components/SiteHeader.svelte';
+	import { dataMode, loadHostProfile, type HostProfilePage } from '#lib/data/index.ts';
 
 	const live = dataMode === 'live';
 	const id = $derived(page.params.id ?? '');
@@ -83,8 +83,10 @@
 	{:else if !data}
 		<section class="missing">
 			<h1>Host not found</h1>
+
 			<p>This host has no public campaigns yet, or the link is wrong.</p>
-			<Button href={resolve('/discover')}>Browse campaigns</Button>
+
+			<Button href={resolve('discover')}>Browse campaigns</Button>
 		</section>
 	{:else}
 		{@const p = data.profile}
@@ -99,7 +101,7 @@
 				/>
 				{#if p.verified}
 					<span class="tick" title="ID checked by ChipIn">
-						<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.2 3 3 6-6.2" /></svg>
+						<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.2 3 3 6-6.2"></path></svg>
 					</span>
 				{/if}
 			</div>
@@ -111,11 +113,10 @@
 			</p>
 			{#if p.verified}
 				<p class="verified">
-					<svg viewBox="0 0 24 24" aria-hidden="true"
-						><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.2 7.5 9.5 4.3-1.3 7.5-4.9 7.5-9.5V6L12 3Z" /><path
-							d="m9 12 2 2 4-4"
-						/></svg
-					>
+					<svg viewBox="0 0 24 24" aria-hidden="true">
+						<path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.2 7.5 9.5 4.3-1.3 7.5-4.9 7.5-9.5V6L12 3Z"
+						></path><path d="m9 12 2 2 4-4"></path>
+					</svg>
 					Verified host · ID checked by ChipIn
 				</p>
 			{/if}

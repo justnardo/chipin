@@ -11,8 +11,8 @@
 	 * live region that would announce every rotation.
 	 */
 	import { fly } from 'svelte/transition';
-	import Avatar from '$lib/components/Avatar.svelte';
-	import { isAnonymous } from '$lib/avatar';
+	import Avatar from '#lib/components/Avatar.svelte';
+	import { isAnonymous } from '#lib/avatar.ts';
 
 	type Gift = { name: string; amount: number; when: string };
 

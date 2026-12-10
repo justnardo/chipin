@@ -4,7 +4,7 @@
 	 * picture and hands it to the share sheet (WhatsApp → My status), or
 	 * downloads it on a computer.
 	 */
-	import { makeStatusImage, shareOrDownload, type StatusInput } from '$lib/statusImage';
+	import { makeStatusImage, shareOrDownload, type StatusInput } from '#lib/statusImage.ts';
 
 	let {
 		input,

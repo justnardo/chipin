@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { calculateProgress, formatAttestedProgress } from '$lib/progress';
+	import { calculateProgress, formatAttestedProgress } from '#lib/progress.ts';
 
 	let {
 		received,

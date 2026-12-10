@@ -4,8 +4,8 @@
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { backendConfig } from '$lib/backend/config';
-import { toChipInError } from '$lib/backend/errors';
+import { backendConfig } from '#lib/backend/config.ts';
+import { toChipInError } from '#lib/backend/errors.ts';
 
 export const COVER_BUCKET = 'covers';
 export const COVER_MAX_BYTES = 15 * 1024 * 1024;

@@ -5,16 +5,16 @@
 	 * browser-saved drafts plus the Rainbow demo so hosts can jump straight into
 	 * reviewing transfers.
 	 */
-	import { browser } from '$app/environment';
+	import { browser } from '$app/env';
 	import { resolve } from '$app/paths';
-	import HostSignIn from '$lib/components/HostSignIn.svelte';
-	import HostProfileCard from '$lib/components/HostProfileCard.svelte';
-	import HostVerification from '$lib/components/HostVerification.svelte';
-	import NotificationList from '$lib/components/NotificationList.svelte';
-	import ProgressCoinBar from '$lib/components/ProgressCoinBar.svelte';
-	import SiteFooter from '$lib/components/SiteFooter.svelte';
-	import SiteHeader from '$lib/components/SiteHeader.svelte';
-	import StatusChip from '$lib/components/StatusChip.svelte';
+	import HostSignIn from '#lib/components/HostSignIn.svelte';
+	import HostProfileCard from '#lib/components/HostProfileCard.svelte';
+	import HostVerification from '#lib/components/HostVerification.svelte';
+	import NotificationList from '#lib/components/NotificationList.svelte';
+	import ProgressCoinBar from '#lib/components/ProgressCoinBar.svelte';
+	import SiteFooter from '#lib/components/SiteFooter.svelte';
+	import SiteHeader from '#lib/components/SiteHeader.svelte';
+	import StatusChip from '#lib/components/StatusChip.svelte';
 	import {
 		dataMode,
 		hostSignOut,
@@ -23,10 +23,10 @@
 		loadMyCampaigns,
 		loadMyTeamPages,
 		type CardCampaign
-	} from '$lib/data';
-	import { RAINBOW_CAMPAIGN, formatGoal, listSessionCampaigns } from '$lib/prototype/campaigns';
-	import { campaignAttestedCents, loadReports } from '$lib/prototype/reports';
-	import { refreshSession } from '$lib/session.svelte';
+	} from '#lib/data/index.ts';
+	import { RAINBOW_CAMPAIGN, formatGoal, listSessionCampaigns } from '#lib/prototype/campaigns.ts';
+	import { campaignAttestedCents, loadReports } from '#lib/prototype/reports.ts';
+	import { refreshSession } from '#lib/session.svelte.ts';
 
 	const live = dataMode === 'live';
 
@@ -189,9 +189,9 @@
 			</div>
 			<div class="hero-actions">
 				{#if live && reviewer}
-					<a class="pill-secondary" href={resolve('/admin')}>Review queue</a>
+					<a class="pill-secondary" href={resolve('admin')}>Review queue</a>
 				{/if}
-				<a class="pill-primary" href={resolve('/start')}>Start a ChipIn</a>
+				<a class="pill-primary" href={resolve('start')}>Start a ChipIn</a>
 			</div>
 		</div>
 	</section>
@@ -272,7 +272,7 @@
 								Set up a free Bahamian fundraiser in five minutes. Supporters transfer directly to
 								your bank account.
 							</p>
-							<a class="pill-primary" href={resolve('/start')}>Start your first ChipIn</a>
+							<a class="pill-primary" href={resolve('start')}>Start your first ChipIn</a>
 						</section>
 					{:else}
 						<ul class="campaign-list">

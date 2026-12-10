@@ -8,10 +8,16 @@
 	 * so nobody is pressured into posting a picture of themselves to raise money.
 	 */
 	import { resolve } from '$app/paths';
-	import Avatar from '$lib/components/Avatar.svelte';
-	import Field from '$lib/components/Field.svelte';
-	import { BIO_MAX, removeMyPhoto, saveMyProfile, setMyPhoto, type HostKind } from '$lib/data';
-	import { refreshSession, session } from '$lib/session.svelte';
+	import Avatar from '#lib/components/Avatar.svelte';
+	import Field from '#lib/components/Field.svelte';
+	import {
+		BIO_MAX,
+		removeMyPhoto,
+		saveMyProfile,
+		setMyPhoto,
+		type HostKind
+	} from '#lib/data/index.ts';
+	import { refreshSession, session } from '#lib/session.svelte.ts';
 
 	const me = $derived(session.me);
 

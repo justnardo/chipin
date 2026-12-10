@@ -8,9 +8,9 @@
 	 * ChipIn's shape and hover, so they belong to the page rather than to the
 	 * two apps.
 	 */
-	import { browser } from '$app/environment';
+	import { browser } from '$app/env';
 	import { siFacebook, siWhatsapp } from 'simple-icons';
-	import { absoluteUrl, facebookHref, whatsappHref } from '$lib/share';
+	import { absoluteUrl, facebookHref, whatsappHref } from '#lib/share.ts';
 
 	let {
 		/** A site path ("/c/choir-trip") or a full URL. */
@@ -44,13 +44,15 @@
 <div class="share">
 	<div class="pair" class:emphasis>
 		<!-- eslint-disable svelte/no-navigation-without-resolve -- external share links -->
+
 		<a class="btn whatsapp" href={wa} target="_blank" rel="noopener noreferrer">
-			<svg viewBox="0 0 24 24" aria-hidden="true"><path d={siWhatsapp.path} /></svg>
+			<svg viewBox="0 0 24 24" aria-hidden="true"><path d={siWhatsapp.path}></path></svg>
 			WhatsApp
 			<span class="visually-hidden">(opens WhatsApp)</span>
 		</a>
+
 		<a class="btn facebook" href={fb} target="_blank" rel="noopener noreferrer">
-			<svg viewBox="0 0 24 24" aria-hidden="true"><path d={siFacebook.path} /></svg>
+			<svg viewBox="0 0 24 24" aria-hidden="true"><path d={siFacebook.path}></path></svg>
 			Facebook
 			<span class="visually-hidden">(opens Facebook)</span>
 		</a>

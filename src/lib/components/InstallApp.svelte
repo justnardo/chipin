@@ -8,7 +8,7 @@
 	 * has it, or a browser that cannot install, nothing shows.
 	 */
 	import { asset } from '$app/paths';
-	import { install, installOffered, promptInstall } from '$lib/install.svelte';
+	import { install, installOffered, promptInstall } from '#lib/install.svelte.ts';
 
 	let { variant = 'row' }: { variant?: 'row' | 'link' } = $props();
 
@@ -32,7 +32,8 @@
 {#if offered}
 	{#if variant === 'row'}
 		<button type="button" class="row" {onclick}>
-			<img src={asset('/icons/icon-192.png')} alt="" width="40" height="40" />
+			<img src={asset('icons/icon-192.png')} alt="" width="40" height="40" />
+
 			<span class="text">
 				<strong>Get the ChipIn app</strong>
 				<span>Free. On your home screen in seconds.</span>
@@ -51,18 +52,24 @@
 	onclick={onStepsClick}
 >
 	<div class="sheet">
-		<img class="icon" src={asset('/icons/icon-192.png')} alt="" width="64" height="64" />
+		<img class="icon" src={asset('icons/icon-192.png')} alt="" width="64" height="64" />
+
 		<h2 id="install-steps-title">Add ChipIn to your home screen</h2>
 		<p class="lede">It opens like an app. No App Store, nothing to pay.</p>
 		<ol>
 			<li>
 				<span class="n">1</span>
-				<span
-					>Tap <strong>Share</strong>
-					<svg viewBox="0 0 24 24" aria-label="the Share button"
-						><path d="M12 15V3.5M8 7.5l4-4 4 4" /><path d="M7 10.5H5.5v10h13v-10H17" /></svg
-					> in Safari’s toolbar.</span
-				>
+
+				<span>
+					Tap
+					<strong>Share</strong>
+
+					<svg viewBox="0 0 24 24" aria-label="the Share button">
+						<path d="M12 15V3.5M8 7.5l4-4 4 4"></path><path d="M7 10.5H5.5v10h13v-10H17"></path>
+					</svg>
+
+					in Safari’s toolbar.
+				</span>
 			</li>
 			<li>
 				<span class="n">2</span>

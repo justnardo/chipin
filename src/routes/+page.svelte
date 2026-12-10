@@ -17,22 +17,23 @@
 	 *   8. Straight answers: two-column FAQ.
 	 *   9. Closing real-photo CTA banner.
 	 */
-	import { browser } from '$app/environment';
+	import { browser } from '$app/env';
 	import { asset, resolve } from '$app/paths';
-	import Avatar from '$lib/components/Avatar.svelte';
-	import Button from '$lib/components/Button.svelte';
-	import CampaignCard from '$lib/components/CampaignCard.svelte';
-	import FaqAccordion from '$lib/components/FaqAccordion.svelte';
-	import MoneyPath from '$lib/components/MoneyPath.svelte';
-	import ProgressCoinBar from '$lib/components/ProgressCoinBar.svelte';
-	import SiteFooter from '$lib/components/SiteFooter.svelte';
-	import SiteHeader from '$lib/components/SiteHeader.svelte';
-	import StatusChip from '$lib/components/StatusChip.svelte';
-	import { deadlineLabel } from '$lib/deadline';
-	import { BANK_CHANNELS } from '$lib/prototype/banks';
-	import { catalogueCards } from '$lib/prototype/campaigns';
-	import { photoAlt, photoSrc, type PrototypePhotoId } from '$lib/prototype/photos';
-	import { dataMode, loadListedCampaigns, type CardCampaign } from '$lib/data';
+	import type { AssetPath } from '$app/types';
+	import Avatar from '#lib/components/Avatar.svelte';
+	import Button from '#lib/components/Button.svelte';
+	import CampaignCard from '#lib/components/CampaignCard.svelte';
+	import FaqAccordion from '#lib/components/FaqAccordion.svelte';
+	import MoneyPath from '#lib/components/MoneyPath.svelte';
+	import ProgressCoinBar from '#lib/components/ProgressCoinBar.svelte';
+	import SiteFooter from '#lib/components/SiteFooter.svelte';
+	import SiteHeader from '#lib/components/SiteHeader.svelte';
+	import StatusChip from '#lib/components/StatusChip.svelte';
+	import { deadlineLabel } from '#lib/deadline.ts';
+	import { BANK_CHANNELS } from '#lib/prototype/banks.ts';
+	import { catalogueCards } from '#lib/prototype/campaigns.ts';
+	import { photoAlt, photoSrc, type PrototypePhotoId } from '#lib/prototype/photos.ts';
+	import { dataMode, loadListedCampaigns, type CardCampaign } from '#lib/data/index.ts';
 
 	const live = dataMode === 'live';
 
@@ -43,6 +44,7 @@
 
 	$effect(() => {
 		if (!browser || !live) return;
+
 		loadListedCampaigns()
 			.then((list) => (cards = list))
 			.catch(() => (cards = []))
@@ -67,11 +69,11 @@
 
 	function hrefFor(entry: CardCampaign): string | undefined {
 		if (live) return resolve('/c/[slug]', { slug: entry.slug });
-		return entry.hasPage ? resolve('/c/rainbow') : undefined;
+		return entry.hasPage ? resolve('c/rainbow') : undefined;
 	}
 
 	function causeHref(id: string): string {
-		return `${resolve('/discover')}?cause=${encodeURIComponent(id)}`;
+		return `${resolve('discover')}?cause=${encodeURIComponent(id)}`;
 	}
 
 	const money = new Intl.NumberFormat('en-BS', {
@@ -336,7 +338,8 @@
 					<a class="medallion sz-{item.size} pos-l-{idx}" href={causeHref(item.cause)}>
 						<span class="ring-frame">
 							<svg class="ring-svg" viewBox="0 0 124 124" aria-hidden="true">
-								<circle class="ring-track" cx="62" cy="62" r="58" />
+								<circle class="ring-track" cx="62" cy="62" r="58"></circle>
+
 								<circle
 									class="ring-fill {item.ringColor}"
 									cx="62"
@@ -344,7 +347,7 @@
 									r="58"
 									stroke-dasharray={RING_C}
 									stroke-dashoffset={RING_C * (1 - item.pct / 100)}
-								/>
+								></circle>
 							</svg>
 							<img
 								src={photoSrc(item.id, 'square')}
@@ -372,20 +375,20 @@
 					Supporters send straight from their bank to yours with <strong>0% platform fees</strong>.
 				</p>
 				<div class="hero-actions">
-					<a class="cta-primary" href={resolve('/start')}>Start a ChipIn</a>
-					<a class="cta-secondary" href={resolve('/discover')}>Explore fundraisers</a>
+					<a class="cta-primary" href={resolve('start')}>Start a ChipIn</a>
+					<a class="cta-secondary" href={resolve('discover')}>Explore fundraisers</a>
 				</div>
 				<ul class="hero-checks">
 					<li>
-						<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.5 3 3 6-6.5" /></svg>
+						<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.5 3 3 6-6.5"></path></svg>
 						Free to start
 					</li>
 					<li>
-						<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.5 3 3 6-6.5" /></svg>
+						<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.5 3 3 6-6.5"></path></svg>
 						Checked by a person
 					</li>
 					<li>
-						<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.5 3 3 6-6.5" /></svg>
+						<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.5 3 3 6-6.5"></path></svg>
 						Every Bahamian bank
 					</li>
 				</ul>
@@ -397,7 +400,8 @@
 					<a class="medallion sz-{item.size} pos-r-{idx}" href={causeHref(item.cause)}>
 						<span class="ring-frame">
 							<svg class="ring-svg" viewBox="0 0 124 124" aria-hidden="true">
-								<circle class="ring-track" cx="62" cy="62" r="58" />
+								<circle class="ring-track" cx="62" cy="62" r="58"></circle>
+
 								<circle
 									class="ring-fill {item.ringColor}"
 									cx="62"
@@ -405,7 +409,7 @@
 									r="58"
 									stroke-dasharray={RING_C}
 									stroke-dashoffset={RING_C * (1 - item.pct / 100)}
-								/>
+								></circle>
 							</svg>
 							<img
 								src={photoSrc(item.id, 'square')}
@@ -429,7 +433,8 @@
 				<a class="mobile-medallion" href={causeHref(item.cause)}>
 					<span class="ring-frame">
 						<svg class="ring-svg" viewBox="0 0 124 124" aria-hidden="true">
-							<circle class="ring-track" cx="62" cy="62" r="58" />
+							<circle class="ring-track" cx="62" cy="62" r="58"></circle>
+
 							<circle
 								class="ring-fill {item.ringColor}"
 								cx="62"
@@ -437,7 +442,7 @@
 								r="58"
 								stroke-dasharray={RING_C}
 								stroke-dashoffset={RING_C * (1 - item.pct / 100)}
-							/>
+							></circle>
 						</svg>
 						<img
 							src={photoSrc(item.id, 'square')}
@@ -459,10 +464,10 @@
 			<div class="pillar">
 				<span class="pillar-icon gold" aria-hidden="true">
 					<svg viewBox="0 0 24 24">
-						<circle cx="12" cy="12" r="8.5" />
+						<circle cx="12" cy="12" r="8.5"></circle>
 						<path
 							d="M12 7.5v9M14.8 9.8c0-1-1.2-1.8-2.8-1.8s-2.8.8-2.8 1.8c0 2.2 5.6 1.2 5.6 3.6 0 1.1-1.2 2-2.8 2s-2.8-.8-2.8-2"
-						/>
+						></path>
 					</svg>
 				</span>
 				<div class="pillar-text">
@@ -475,8 +480,8 @@
 			<div class="pillar">
 				<span class="pillar-icon aqua" aria-hidden="true">
 					<svg viewBox="0 0 24 24">
-						<path d="M3 9.5 12 4l9 5.5" />
-						<path d="M5 10v8M10 10v8M14 10v8M19 10v8M3 20h18" />
+						<path d="M3 9.5 12 4l9 5.5"></path>
+						<path d="M5 10v8M10 10v8M14 10v8M19 10v8M3 20h18"></path>
 					</svg>
 				</span>
 				<div class="pillar-text">
@@ -489,8 +494,9 @@
 			<div class="pillar">
 				<span class="pillar-icon aqua" aria-hidden="true">
 					<svg viewBox="0 0 24 24">
-						<path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.2 7.5 9.5 4.3-1.3 7.5-4.9 7.5-9.5V6L12 3Z" />
-						<path d="m9 12 2 2 4-4" />
+						<path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.2 7.5 9.5 4.3-1.3 7.5-4.9 7.5-9.5V6L12 3Z"></path>
+
+						<path d="m9 12 2 2 4-4"></path>
 					</svg>
 				</span>
 				<div class="pillar-text">
@@ -503,8 +509,9 @@
 			<div class="pillar">
 				<span class="pillar-icon gold" aria-hidden="true">
 					<svg viewBox="0 0 24 24">
-						<circle cx="12" cy="12" r="9" />
-						<path d="M3.5 12h17M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />
+						<circle cx="12" cy="12" r="9"></circle>
+
+						<path d="M3.5 12h17M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"></path>
 					</svg>
 				</span>
 				<div class="pillar-text">
@@ -523,7 +530,7 @@
 				<p class="eyebrow">{live ? 'Open right now' : 'Example fundraisers'}</p>
 				<h2 id="campaigns-heading">Discover fundraisers inspired by your community</h2>
 			</div>
-			<a class="see-all" href={resolve('/discover')}>See all fundraisers →</a>
+			<a class="see-all" href={resolve('discover')}>See all fundraisers →</a>
 		</div>
 
 		{#if filterCategories.length > 2}
@@ -535,10 +542,8 @@
 						class="filter-pill"
 						class:active={activeCategory === cat}
 						aria-selected={activeCategory === cat}
-						onclick={() => (activeCategory = cat)}
+						onclick={() => (activeCategory = cat)}>{cat}</button
 					>
-						{cat}
-					</button>
 				{/each}
 			</div>
 		{/if}
@@ -547,12 +552,17 @@
 			<p class="empty-note" role="status">Loading campaigns…</p>
 		{:else if filteredCards.length === 0}
 			<div class="empty-box">
-				<p><strong>The first campaigns are on their way.</strong></p>
+				<p>
+					<strong>The first campaigns are on their way.</strong>
+				</p>
+
 				<p>Be one of the first. It takes about five minutes to set up.</p>
-				<Button href={resolve('/start')}>Start a ChipIn</Button>
+
+				<Button href={resolve('start')}>Start a ChipIn</Button>
 			</div>
 		{:else if useSpotlight && featured}
 			{@const featHref = hrefFor(featured)}
+
 			{@const featPct =
 				featured.goal > 0
 					? Math.min(100, Math.round((featured.received / featured.goal) * 100))
@@ -768,7 +778,11 @@
 						{#each banks as bank (bank.id)}
 							<li class="bank-logo-card" title={bank.name}>
 								<div class="logo-box">
-									<img src={asset(`/banks/logos/${bank.id}.svg`)} alt={bank.name} loading="lazy" />
+									<img
+										src={asset(`banks/logos/${bank.id}.svg` as AssetPath)}
+										alt={bank.name}
+										loading="lazy"
+									/>
 								</div>
 								<span class="bank-name">{bank.name}</span>
 							</li>
@@ -838,8 +852,8 @@
 							stroke="#14BEB2"
 							stroke-width="2.4"
 							stroke-linejoin="round"
-						/>
-						<circle cx="24" cy="21" r="7" fill="#F2B01E" />
+						></path>
+						<circle cx="24" cy="21" r="7" fill="#F2B01E"></circle>
 						<path
 							d="m21 21 2.2 2.2 4.2-4.4"
 							fill="none"
@@ -847,7 +861,7 @@
 							stroke-width="2.4"
 							stroke-linecap="round"
 							stroke-linejoin="round"
-						/>
+						></path>
 					</svg>
 				</div>
 				<p class="eyebrow">The ChipIn Trust Standard</p>
@@ -865,26 +879,23 @@
 							<span class="trust-ico" aria-hidden="true">
 								{#if item.icon === 'review'}
 									<svg viewBox="0 0 24 24">
-										<path
-											d="M12 3 4.5 6v5.5c0 4.6 3.2 8.2 7.5 9.5 4.3-1.3 7.5-4.9 7.5-9.5V6L12 3Z"
-										/>
-										<path d="m9 12 2 2 4-4" />
+										<path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.2 7.5 9.5 4.3-1.3 7.5-4.9 7.5-9.5V6L12 3Z"
+										></path>
+										<path d="m9 12 2 2 4-4"></path>
 									</svg>
 								{:else if item.icon === 'badge'}
 									<svg viewBox="0 0 24 24">
-										<circle cx="12" cy="8.5" r="4" />
-										<path d="M5 20a7 7 0 0 1 14 0" />
-										<path d="m16.5 11.5 1.5 1.5 3-3" />
+										<circle cx="12" cy="8.5" r="4"></circle>
+										<path d="M5 20a7 7 0 0 1 14 0"></path>
+										<path d="m16.5 11.5 1.5 1.5 3-3"></path>
 									</svg>
 								{:else if item.icon === 'ledger'}
 									<svg viewBox="0 0 24 24">
-										<rect x="4" y="4" width="16" height="16" rx="3" />
-										<path d="M8 9h8M8 13h5M8 17h3" />
+										<rect x="4" y="4" width="16" height="16" rx="3"></rect>
+										<path d="M8 9h8M8 13h5M8 17h3"></path>
 									</svg>
 								{:else}
-									<svg viewBox="0 0 24 24">
-										<path d="M4 12h16M14 6l6 6-6 6" />
-									</svg>
+									<svg viewBox="0 0 24 24"><path d="M4 12h16M14 6l6 6-6 6"></path></svg>
 								{/if}
 							</span>
 							<span class="trust-tag">{item.tag}</span>
@@ -923,7 +934,7 @@
 				<p>
 					Human review lowers risk; it cannot remove it. Always give to people and causes you can
 					check, and never send money to an account shared outside the campaign page.
-					<a class="honest-link" href={resolve('/trust')}>How verification works →</a>
+					<a class="honest-link" href={resolve('trust')}>How verification works →</a>
 				</p>
 			</div>
 		</div>
@@ -936,7 +947,7 @@
 				<p class="eyebrow">For hosts</p>
 				<h2 id="hosts-heading">Everything you need to rally your people. None of the fees.</h2>
 			</div>
-			<a class="cta-primary" href={resolve('/start')}>Start a ChipIn, free</a>
+			<a class="cta-primary" href={resolve('start')}>Start a ChipIn, free</a>
 		</div>
 
 		<div class="tools-grid">
@@ -972,7 +983,8 @@
 
 			<article class="tool-card">
 				<div class="tool-visual app-preview" aria-hidden="true">
-					<img src={asset('/icons/icon-192.png')} alt="" width="64" height="64" />
+					<img src={asset('icons/icon-192.png')} alt="" width="64" height="64" />
+
 					<span>ChipIn</span>
 				</div>
 				<h3>On your home screen</h3>
@@ -994,7 +1006,7 @@
 					No fine print and no hidden cuts. If something is unclear, we’d rather say it plainly
 					right here.
 				</p>
-				<a class="faq-contact" href={resolve('/contact')}>Ask us directly →</a>
+				<a class="faq-contact" href={resolve('contact')}>Ask us directly →</a>
 			</div>
 			<FaqAccordion items={faqs} label="Frequently asked questions" />
 		</div>
@@ -1019,8 +1031,9 @@
 					and straight to your own Bahamian bank.
 				</p>
 				<div class="closing-actions">
-					<a class="btn cta-gold" href={resolve('/start')}>Start a ChipIn</a>
-					<a class="btn cta-outline-dark" href={resolve('/discover')}>Find a cause</a>
+					<a class="btn cta-gold" href={resolve('start')}>Start a ChipIn</a>
+
+					<a class="btn cta-outline-dark" href={resolve('discover')}>Find a cause</a>
 				</div>
 			</div>
 		</div>

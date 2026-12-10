@@ -10,8 +10,8 @@
 	 * Donors who chose not to show a name appear as "A neighbour" with the gold
 	 * coin, never as a blank.
 	 */
-	import Avatar from '$lib/components/Avatar.svelte';
-	import { isAnonymous } from '$lib/avatar';
+	import Avatar from '#lib/components/Avatar.svelte';
+	import { isAnonymous } from '#lib/avatar.ts';
 
 	type Gift = {
 		name: string;

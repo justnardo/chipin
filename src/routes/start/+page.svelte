@@ -1,22 +1,22 @@
 <script lang="ts">
-	import { deadlineLabel, endOfDayInNassau, nassauDay } from '$lib/deadline';
-	import ShareButtons from '$lib/components/ShareButtons.svelte';
-	import { browser } from '$app/environment';
+	import { deadlineLabel, endOfDayInNassau, nassauDay } from '#lib/deadline.ts';
+	import ShareButtons from '#lib/components/ShareButtons.svelte';
+	import { browser } from '$app/env';
 	import { beforeNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import Avatar from '$lib/components/Avatar.svelte';
-	import HostSignIn from '$lib/components/HostSignIn.svelte';
-	import BankMark from '$lib/components/BankMark.svelte';
-	import BankPicker from '$lib/components/BankPicker.svelte';
-	import CelebrationBurst from '$lib/components/CelebrationBurst.svelte';
-	import DatePicker from '$lib/components/DatePicker.svelte';
-	import Field from '$lib/components/Field.svelte';
-	import SiteFooter from '$lib/components/SiteFooter.svelte';
-	import SiteHeader from '$lib/components/SiteHeader.svelte';
-	import ProgressCoinBar from '$lib/components/ProgressCoinBar.svelte';
-	import StatusChip from '$lib/components/StatusChip.svelte';
-	import { markFirstCampaignLaunch } from '$lib/celebration';
-	import { getBank } from '$lib/prototype/banks';
+	import Avatar from '#lib/components/Avatar.svelte';
+	import HostSignIn from '#lib/components/HostSignIn.svelte';
+	import BankMark from '#lib/components/BankMark.svelte';
+	import BankPicker from '#lib/components/BankPicker.svelte';
+	import CelebrationBurst from '#lib/components/CelebrationBurst.svelte';
+	import DatePicker from '#lib/components/DatePicker.svelte';
+	import Field from '#lib/components/Field.svelte';
+	import SiteFooter from '#lib/components/SiteFooter.svelte';
+	import SiteHeader from '#lib/components/SiteHeader.svelte';
+	import ProgressCoinBar from '#lib/components/ProgressCoinBar.svelte';
+	import StatusChip from '#lib/components/StatusChip.svelte';
+	import { markFirstCampaignLaunch } from '#lib/celebration.ts';
+	import { getBank } from '#lib/prototype/banks.ts';
 	import {
 		CAMPAIGN_ISLANDS,
 		dollarsToGoalCents,
@@ -25,9 +25,9 @@
 		type CampaignCategory,
 		type CampaignIsland,
 		type ReceivingAccount
-	} from '$lib/prototype/campaigns';
-	import { photoAlt, photoSrc, type PrototypePhotoId } from '$lib/prototype/photos';
-	import { prepareCoverImage, type PreparedCover } from '$lib/cover';
+	} from '#lib/prototype/campaigns.ts';
+	import { photoAlt, photoSrc, type PrototypePhotoId } from '#lib/prototype/photos.ts';
+	import { prepareCoverImage, type PreparedCover } from '#lib/cover.ts';
 	import {
 		ATTESTATION_FALLBACK,
 		createCampaign,
@@ -35,7 +35,7 @@
 		hostUser,
 		loadAttestation,
 		type Attestation
-	} from '$lib/data';
+	} from '#lib/data/index.ts';
 
 	const live = dataMode === 'live';
 
@@ -48,6 +48,7 @@
 
 	$effect(() => {
 		if (!browser || !live) return;
+
 		hostUser()
 			.then((user) => (signedIn = user ? 'yes' : 'no'))
 			.catch(() => (signedIn = 'no'));
@@ -351,6 +352,7 @@
 	let allowLeave = false;
 
 	beforeNavigate((navigation) => {
+		if (navigation.shallow && navigation.type === 'goto') return;
 		if (allowLeave || !dirty) return;
 		if (navigation.type === 'leave') {
 			navigation.cancel();
@@ -373,7 +375,6 @@
 		leaveDialog?.close();
 		const target = pendingLeave ?? resolve('/');
 		pendingLeave = null;
-		// eslint-disable-next-line svelte/no-navigation-without-resolve -- the address SvelteKit was already navigating to
 		await goto(target);
 	}
 
@@ -527,15 +528,15 @@
 				</p>
 				<ul class="picker-checks">
 					<li>
-						<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.5 3 3 6-6.5" /></svg>
+						<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.5 3 3 6-6.5"></path></svg>
 						0% platform fee
 					</li>
 					<li>
-						<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.5 3 3 6-6.5" /></svg>
+						<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.5 3 3 6-6.5"></path></svg>
 						Takes ~5 minutes
 					</li>
 					<li>
-						<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.5 3 3 6-6.5" /></svg>
+						<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.5 3 3 6-6.5"></path></svg>
 						Straight to your bank
 					</li>
 				</ul>
@@ -572,7 +573,7 @@
 									<span class="cause-go">
 										Start this fundraiser
 										<svg viewBox="0 0 20 20" aria-hidden="true">
-											<path d="M4.5 10h11M11 5.5 15.5 10 11 14.5" />
+											<path d="M4.5 10h11M11 5.5 15.5 10 11 14.5"></path>
 										</svg>
 									</span>
 								</span>
@@ -632,7 +633,7 @@
 									onclick={() => jumpToStep(item.step)}
 								>
 									<span class="step-dot" aria-hidden="true">
-										<svg viewBox="0 0 16 16"><path d="m3.5 8.5 3 3 6-6.5" /></svg>
+										<svg viewBox="0 0 16 16"><path d="m3.5 8.5 3 3 6-6.5"></path></svg>
 									</span>
 									<span class="step-label">{item.label}</span>
 								</button>
@@ -640,7 +641,7 @@
 								<div class="step-node">
 									<span class="step-dot tabular" aria-hidden="true">
 										{#if isDone}
-											<svg viewBox="0 0 16 16"><path d="m3.5 8.5 3 3 6-6.5" /></svg>
+											<svg viewBox="0 0 16 16"><path d="m3.5 8.5 3 3 6-6.5"></path></svg>
 										{:else}
 											{i + 1}
 										{/if}
@@ -706,9 +707,10 @@
 								<p class="error" role="alert">{error}</p>
 							{/if}
 							<div class="row-actions">
-								<button type="button" class="btn-secondary" onclick={() => (step = 'type')}>
-									Back
-								</button>
+								<button type="button" class="btn-secondary" onclick={() => (step = 'type')}
+									>Back</button
+								>
+
 								<button type="submit" class="btn-primary">Continue to story</button>
 							</div>
 						</form>
@@ -792,9 +794,8 @@
 												class:active={goalCents === Number(preset) * 100}
 												aria-pressed={goalCents === Number(preset) * 100}
 												onclick={() => (goalInput = preset)}
+												>BSD ${Number(preset).toLocaleString('en-US')}</button
 											>
-												BSD ${Number(preset).toLocaleString('en-US')}
-											</button>
 										{/each}
 										<button
 											type="button"
@@ -837,9 +838,9 @@
 												height={uploadedCover.height}
 											/>
 											<span class="uploaded-badge">
-												<svg viewBox="0 0 16 16" aria-hidden="true">
-													<path d="m3.5 8.5 3 3 6-6.5" />
-												</svg>
+												<svg viewBox="0 0 16 16" aria-hidden="true"
+													><path d="m3.5 8.5 3 3 6-6.5"></path></svg
+												>
 												Photo ready
 											</span>
 										</div>
@@ -880,8 +881,8 @@
 									>
 										<span class="upload-icon" aria-hidden="true">
 											<svg viewBox="0 0 24 24">
-												<path d="M4 16.5V18a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-1.5" />
-												<path d="M12 15V4m0 0-4 4m4-4 4 4" />
+												<path d="M4 16.5V18a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-1.5"></path>
+												<path d="M12 15V4m0 0-4 4m4-4 4 4"></path>
 											</svg>
 										</span>
 										<strong class="upload-title">
@@ -904,9 +905,10 @@
 								<p class="error" role="alert">{error}</p>
 							{/if}
 							<div class="row-actions">
-								<button type="button" class="btn-secondary" onclick={() => (step = 'basics')}>
-									Back
-								</button>
+								<button type="button" class="btn-secondary" onclick={() => (step = 'basics')}
+									>Back</button
+								>
+
 								<button type="submit" class="btn-primary">Continue to bank details</button>
 							</div>
 						</form>
@@ -928,8 +930,8 @@
 
 							<div class="privacy-note">
 								<svg viewBox="0 0 24 24" aria-hidden="true">
-									<rect x="5" y="11" width="14" height="10" rx="2.5" />
-									<path d="M8 11V7.5a4 4 0 0 1 8 0V11" />
+									<rect x="5" y="11" width="14" height="10" rx="2.5"></rect>
+									<path d="M8 11V7.5a4 4 0 0 1 8 0V11"></path>
 								</svg>
 								<span>
 									<strong>Protected until chip-in:</strong> bank details appear only inside the transfer
@@ -1018,9 +1020,10 @@
 								<p class="error" role="alert">{error}</p>
 							{/if}
 							<div class="row-actions">
-								<button type="button" class="btn-secondary" onclick={() => (step = 'story')}>
-									Back
-								</button>
+								<button type="button" class="btn-secondary" onclick={() => (step = 'story')}
+									>Back</button
+								>
+
 								<button type="submit" class="btn-primary">Review campaign</button>
 							</div>
 						</form>
@@ -1046,6 +1049,7 @@
 									<dt>Cause</dt>
 									<dd>{cause.label}</dd>
 								</div>
+
 								<div>
 									<dt>Location</dt>
 									<dd>{location.trim() || 'The Bahamas'} · {CAMPAIGN_ISLANDS[island]}</dd>
@@ -1090,9 +1094,10 @@
 								<p class="error" role="alert">{error}</p>
 							{/if}
 							<div class="row-actions">
-								<button type="button" class="btn-secondary" onclick={() => (step = 'banking')}>
-									Edit details
-								</button>
+								<button type="button" class="btn-secondary" onclick={() => (step = 'banking')}
+									>Edit details</button
+								>
+
 								<button
 									type="button"
 									class="btn-primary"
@@ -1121,7 +1126,8 @@
 									<span class="sparkle s2" aria-hidden="true">✦</span>
 									<span class="sparkle s3" aria-hidden="true">✧</span>
 									<svg viewBox="0 0 24 24" aria-hidden="true">
-										<path d="M12 3l2.2 4.6 5.1.7-3.7 3.5.9 5-4.5-2.4-4.5 2.4.9-5-3.7-3.5 5.1-.7Z" />
+										<path d="M12 3l2.2 4.6 5.1.7-3.7 3.5.9 5-4.5-2.4-4.5 2.4.9-5-3.7-3.5 5.1-.7Z"
+										></path>
 									</svg>
 								</button>
 								<div class="celebrate-badges">
@@ -1161,10 +1167,11 @@
 							</div>
 
 							<div class="done-actions">
-								<a class="btn-primary" href={resolve('/host')}>Go to your campaigns</a>
-								<button type="button" class="replay-btn" onclick={() => (celebrationBurst += 1)}>
-									✦ Celebrate again
-								</button>
+								<a class="btn-primary" href={resolve('host')}>Go to your campaigns</a>
+
+								<button type="button" class="replay-btn" onclick={() => (celebrationBurst += 1)}
+									>✦ Celebrate again</button
+								>
 							</div>
 						</section>
 					{:else if published}
@@ -1180,9 +1187,9 @@
 									<span class="sparkle s1" aria-hidden="true">✦</span>
 									<span class="sparkle s2" aria-hidden="true">✦</span>
 									<span class="sparkle s3" aria-hidden="true">✧</span>
-									<svg viewBox="0 0 24 24" aria-hidden="true">
-										<path d="m5.5 12.5 4.2 4.2L18.8 7.5" />
-									</svg>
+									<svg viewBox="0 0 24 24" aria-hidden="true"
+										><path d="m5.5 12.5 4.2 4.2L18.8 7.5"></path></svg
+									>
 								</button>
 								<div class="celebrate-badges">
 									{#if published.isFirst}
@@ -1239,9 +1246,10 @@
 							<div class="done-actions">
 								<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- publishedHref comes from resolve() -->
 								<a class="open-page" href={publishedHref}>Open your campaign page →</a>
-								<button type="button" class="replay-btn" onclick={() => (celebrationBurst += 1)}>
-									✦ Celebrate again
-								</button>
+
+								<button type="button" class="replay-btn" onclick={() => (celebrationBurst += 1)}
+									>✦ Celebrate again</button
+								>
 							</div>
 						</section>
 					{/if}
@@ -1264,9 +1272,9 @@
 								{:else}
 									<div class="preview-empty">
 										<svg viewBox="0 0 24 24" aria-hidden="true">
-											<rect x="3" y="5" width="18" height="14" rx="3" />
-											<circle cx="9" cy="10.5" r="1.5" />
-											<path d="m21 15-4.5-4.5L9 18" />
+											<rect x="3" y="5" width="18" height="14" rx="3"></rect>
+											<circle cx="9" cy="10.5" r="1.5"></circle>
+											<path d="m21 15-4.5-4.5L9 18"></path>
 										</svg>
 										<strong>Your campaign photo</strong>
 										<span>

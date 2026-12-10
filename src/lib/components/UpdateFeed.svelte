@@ -1,23 +1,20 @@
 <script lang="ts">
-	import { browser } from '$app/environment';
-	import Field from '$lib/components/Field.svelte';
-	import { loadUpdates, postUpdate } from '$lib/data';
+	import { browser } from '$app/env';
+	import Field from '#lib/components/Field.svelte';
+	import { loadUpdates, postUpdate } from '#lib/data/index.ts';
 	import {
 		formatUpdateDate,
 		RAINBOW_UPDATE_SEED,
 		type CampaignUpdate
-	} from '$lib/prototype/updates';
+	} from '#lib/prototype/updates.ts';
 
 	let {
 		campaignSlug,
 		campaignId = undefined,
 		isHost = false
-	}: {
-		campaignSlug: string;
+
 		/** Live campaigns: read and post through the shared table. */
-		campaignId?: string;
-		isHost?: boolean;
-	} = $props();
+	}: { campaignSlug: string; campaignId?: string; isHost?: boolean } = $props();
 
 	let posting = $state(false);
 
@@ -87,13 +84,14 @@
 				{/if}
 				<div class="compose-actions">
 					<button type="submit" disabled={posting}>{posting ? 'Posting…' : 'Post update'}</button>
+
 					<button type="button" class="ghost" onclick={() => (formOpen = false)}>Cancel</button>
 				</div>
 			</form>
 		{:else}
-			<button type="button" class="new-update" onclick={() => (formOpen = true)}>
-				Post an update
-			</button>
+			<button type="button" class="new-update" onclick={() => (formOpen = true)}
+				>Post an update</button
+			>
 		{/if}
 	{/if}
 

@@ -4,20 +4,20 @@
 	 * face, their words, their progress, and a clear line that the money goes
 	 * to the campaign's own reviewed accounts, not to them.
 	 */
-	import { browser } from '$app/environment';
+	import { browser } from '$app/env';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
-	import Avatar from '$lib/components/Avatar.svelte';
-	import Button from '$lib/components/Button.svelte';
-	import ProgressCoinBar from '$lib/components/ProgressCoinBar.svelte';
-	import ShareButtons from '$lib/components/ShareButtons.svelte';
-	import SiteFooter from '$lib/components/SiteFooter.svelte';
-	import SiteHeader from '$lib/components/SiteHeader.svelte';
-	import StatusImageButton from '$lib/components/StatusImageButton.svelte';
-	import VerifiedBadge from '$lib/components/VerifiedBadge.svelte';
-	import { dataMode, loadTeamPage, type TeamPageWithCampaign } from '$lib/data';
-	import { formatGoal } from '$lib/prototype/campaigns';
-	import { absoluteUrl } from '$lib/share';
+	import Avatar from '#lib/components/Avatar.svelte';
+	import Button from '#lib/components/Button.svelte';
+	import ProgressCoinBar from '#lib/components/ProgressCoinBar.svelte';
+	import ShareButtons from '#lib/components/ShareButtons.svelte';
+	import SiteFooter from '#lib/components/SiteFooter.svelte';
+	import SiteHeader from '#lib/components/SiteHeader.svelte';
+	import StatusImageButton from '#lib/components/StatusImageButton.svelte';
+	import VerifiedBadge from '#lib/components/VerifiedBadge.svelte';
+	import { dataMode, loadTeamPage, type TeamPageWithCampaign } from '#lib/data/index.ts';
+	import { formatGoal } from '#lib/prototype/campaigns.ts';
+	import { absoluteUrl } from '#lib/share.ts';
 
 	const live = dataMode === 'live';
 	const slug = $derived(page.params.slug ?? '');
@@ -44,6 +44,7 @@
 			? Math.min(100, Math.round((data.raisedCents / data.goalCents) * 100))
 			: 0
 	);
+
 	const open = $derived(data?.campaign.status === 'active');
 	const firstName = $derived(data ? data.displayName.split(/\s+/)[0] : '');
 </script>
@@ -69,7 +70,7 @@
 					? 'Check your connection and try again.'
 					: 'It may have been hidden by the campaign host, or the link is wrong.'}
 			</p>
-			<Button href={resolve('/discover')}>Browse campaigns</Button>
+			<Button href={resolve('discover')}>Browse campaigns</Button>
 		</section>
 	{:else}
 		{#if data.hidden}

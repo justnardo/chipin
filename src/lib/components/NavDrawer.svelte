@@ -8,13 +8,13 @@
 	 */
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import Avatar from '$lib/components/Avatar.svelte';
-	import BrandMark from '$lib/components/BrandMark.svelte';
-	import InstallApp from '$lib/components/InstallApp.svelte';
-	import { liveMode } from '$lib/backend/config';
-	import { hostSignOut } from '$lib/data';
-	import { photoSrc, type PrototypePhotoId } from '$lib/prototype/photos';
-	import { refreshSession, session } from '$lib/session.svelte';
+	import Avatar from '#lib/components/Avatar.svelte';
+	import BrandMark from '#lib/components/BrandMark.svelte';
+	import InstallApp from '#lib/components/InstallApp.svelte';
+	import { liveMode } from '#lib/backend/config.ts';
+	import { hostSignOut } from '#lib/data/index.ts';
+	import { photoSrc, type PrototypePhotoId } from '#lib/prototype/photos.ts';
+	import { refreshSession, session } from '#lib/session.svelte.ts';
 
 	let {
 		open = $bindable(false),
@@ -46,7 +46,7 @@
 		await hostSignOut();
 		await refreshSession();
 		close();
-		await goto(resolve('/'), { invalidateAll: true });
+		await goto(resolve('/'), { refreshAll: true });
 	}
 
 	const me = $derived(session.me);
@@ -82,7 +82,7 @@
 	];
 
 	function causeHref(id: string): string {
-		const base = resolve('/discover');
+		const base = resolve('discover');
 		return id ? `${base}?cause=${encodeURIComponent(id)}` : base;
 	}
 
@@ -91,10 +91,11 @@
 	async function search(event: SubmitEvent) {
 		event.preventDefault();
 		const q = query.trim();
-		const target = q ? `${resolve('/discover')}?q=${encodeURIComponent(q)}` : resolve('/discover');
+
+		const target = q ? `${resolve('discover')}?q=${encodeURIComponent(q)}` : resolve('discover');
+
 		close();
 		query = '';
-		// eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved above
 		await goto(target);
 	}
 </script>
@@ -116,13 +117,13 @@
 			</a>
 			<button type="button" class="close" onclick={close}>
 				<span class="visually-hidden">Close menu</span>
-				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg>
 			</button>
 		</div>
 
 		<div class="middle">
 			{#if signedIn}
-				<a class="me enter" style:--i="0" href={resolve('/host')} onclick={close}>
+				<a class="me enter" style:--i="0" href={resolve('host')} onclick={close}>
 					<Avatar
 						name={me?.displayName ?? ''}
 						src={me?.avatarUrl}
@@ -136,11 +137,14 @@
 						<strong>{firstName}</strong>
 						<span class="me-link">Your profile and campaigns</span>
 					</span>
-					<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg>
+
+					<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"
+						><path d="m9 5 7 7-7 7"></path></svg
+					>
 				</a>
 
 				{#if me && me.waiting > 0}
-					<a class="waiting enter" style:--i="1" href={resolve('/host')} onclick={close}>
+					<a class="waiting enter" style:--i="1" href={resolve('host')} onclick={close}>
 						<span class="count" aria-hidden="true">{me.waiting}</span>
 						<span>
 							<strong>{me.waiting === 1 ? '1 new gift' : `${me.waiting} new gifts`}</strong>
@@ -167,8 +171,8 @@
 						<div class="rail-end">
 							<span class="end-icon bank">
 								<svg viewBox="0 0 24 24">
-									<path d="M3 9.5 12 4l9 5.5" />
-									<path d="M5 10v8M10 10v8M14 10v8M19 10v8M3 20h18" />
+									<path d="M3 9.5 12 4l9 5.5"></path>
+									<path d="M5 10v8M10 10v8M14 10v8M19 10v8M3 20h18"></path>
 								</svg>
 							</span>
 							<span>Your bank</span>
@@ -186,7 +190,7 @@
 								<svg viewBox="0 0 24 24">
 									<path
 										d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10Z"
-									/>
+									></path>
 								</svg>
 							</span>
 							<span>Host bank</span>
@@ -200,8 +204,8 @@
 			<form class="search enter" style:--i="1" role="search" onsubmit={search}>
 				<label class="visually-hidden" for="drawer-search">Search fundraisers</label>
 				<svg viewBox="0 0 24 24" aria-hidden="true">
-					<circle cx="11" cy="11" r="7" />
-					<path d="m20 20-3.5-3.5" />
+					<circle cx="11" cy="11" r="7"></circle>
+					<path d="m20 20-3.5-3.5"></path>
 				</svg>
 				<input
 					id="drawer-search"
@@ -216,7 +220,8 @@
 			<section class="causes enter" style:--i="2" aria-labelledby="drawer-causes">
 				<div class="label-row">
 					<p class="label" id="drawer-causes">Browse by cause</p>
-					<a class="label-link" href={resolve('/discover')} onclick={close}>See all →</a>
+
+					<a class="label-link" href={resolve('discover')} onclick={close}>See all →</a>
 				</div>
 				<ul>
 					{#each causes as cause (cause.id)}
@@ -241,26 +246,28 @@
 				<p class="nav-label">Explore ChipIn</p>
 				<ul>
 					<li>
-						<a class="row" href={resolve('/host')} onclick={close}>
+						<a class="row" href={resolve('host')} onclick={close}>
 							<svg viewBox="0 0 24 24" aria-hidden="true">
-								<rect x="3.5" y="4.5" width="17" height="15" rx="3" />
-								<path d="M8 9.5h8M8 13.5h5" />
+								<rect x="3.5" y="4.5" width="17" height="15" rx="3"></rect>
+								<path d="M8 9.5h8M8 13.5h5"></path>
 							</svg>
 							<span>Your campaigns</span>
 							{#if signedIn && me && me.liveCampaigns > 0}
 								<span class="pill">{me.liveCampaigns} live</span>
 							{/if}
-							<svg class="row-chev" viewBox="0 0 24 24" aria-hidden="true">
-								<path d="m9 6 6 6-6 6" />
-							</svg>
+
+							<svg class="row-chev" viewBox="0 0 24 24" aria-hidden="true"
+								><path d="m9 6 6 6-6 6"></path></svg
+							>
 						</a>
 					</li>
 					{#if signedIn}
 						<li>
-							<a class="row" href={resolve('/host#notifications')} onclick={close}>
+							<a class="row" href={resolve('host#notifications')} onclick={close}>
 								<svg viewBox="0 0 24 24" aria-hidden="true">
-									<path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9Z" />
-									<path d="M10 20a2.2 2.2 0 0 0 4 0" />
+									<path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9Z"></path>
+
+									<path d="M10 20a2.2 2.2 0 0 0 4 0"></path>
 								</svg>
 								<span>Notifications</span>
 								{#if me && me.unread > 0}
@@ -268,76 +275,85 @@
 										{me.unread > 99 ? '99+' : me.unread}<span class="visually-hidden"> unread</span>
 									</span>
 								{/if}
-								<svg class="row-chev" viewBox="0 0 24 24" aria-hidden="true">
-									<path d="m9 6 6 6-6 6" />
-								</svg>
+
+								<svg class="row-chev" viewBox="0 0 24 24" aria-hidden="true"
+									><path d="m9 6 6 6-6 6"></path></svg
+								>
 							</a>
 						</li>
 					{/if}
 					<li>
-						<a class="row" href={resolve('/discover')} onclick={close}>
+						<a class="row" href={resolve('discover')} onclick={close}>
 							<svg viewBox="0 0 24 24" aria-hidden="true">
-								<circle cx="11" cy="11" r="7" />
-								<path d="m20 20-3.5-3.5" />
+								<circle cx="11" cy="11" r="7"></circle>
+								<path d="m20 20-3.5-3.5"></path>
 							</svg>
 							<span>Discover fundraisers</span>
-							<svg class="row-chev" viewBox="0 0 24 24" aria-hidden="true">
-								<path d="m9 6 6 6-6 6" />
-							</svg>
+
+							<svg class="row-chev" viewBox="0 0 24 24" aria-hidden="true"
+								><path d="m9 6 6 6-6 6"></path></svg
+							>
 						</a>
 					</li>
 					<li>
-						<a class="row" href={resolve('/#how')} onclick={close}>
-							<svg viewBox="0 0 24 24" aria-hidden="true">
-								<path d="M5 12h14M13 6l6 6-6 6" />
-							</svg>
+						<a class="row" href={resolve('#how')} onclick={close}>
+							<svg viewBox="0 0 24 24" aria-hidden="true"
+								><path d="M5 12h14M13 6l6 6-6 6"></path></svg
+							>
 							<span>How ChipIn works</span>
-							<svg class="row-chev" viewBox="0 0 24 24" aria-hidden="true">
-								<path d="m9 6 6 6-6 6" />
-							</svg>
+
+							<svg class="row-chev" viewBox="0 0 24 24" aria-hidden="true"
+								><path d="m9 6 6 6-6 6"></path></svg
+							>
 						</a>
 					</li>
 					<li>
-						<a class="row" href={resolve('/trust')} onclick={close}>
+						<a class="row" href={resolve('trust')} onclick={close}>
 							<svg viewBox="0 0 24 24" aria-hidden="true">
-								<path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.2 7.5 9.5 4.3-1.3 7.5-4.9 7.5-9.5V6L12 3Z" />
-								<path d="m9 12 2 2 4-4" />
+								<path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.2 7.5 9.5 4.3-1.3 7.5-4.9 7.5-9.5V6L12 3Z"
+								></path>
+
+								<path d="m9 12 2 2 4-4"></path>
 							</svg>
 							<span>Trust &amp; verification</span>
-							<svg class="row-chev" viewBox="0 0 24 24" aria-hidden="true">
-								<path d="m9 6 6 6-6 6" />
-							</svg>
+
+							<svg class="row-chev" viewBox="0 0 24 24" aria-hidden="true"
+								><path d="m9 6 6 6-6 6"></path></svg
+							>
 						</a>
 					</li>
 					<li>
-						<a class="row" href={resolve('/#faq')} onclick={close}>
+						<a class="row" href={resolve('#faq')} onclick={close}>
 							<svg viewBox="0 0 24 24" aria-hidden="true">
-								<circle cx="12" cy="12" r="8.5" />
-								<path d="M9.6 9.5a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.4M12 16.8v.2" />
+								<circle cx="12" cy="12" r="8.5"></circle>
+
+								<path d="M9.6 9.5a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.4M12 16.8v.2"></path>
 							</svg>
 							<span>Questions</span>
-							<svg class="row-chev" viewBox="0 0 24 24" aria-hidden="true">
-								<path d="m9 6 6 6-6 6" />
-							</svg>
+
+							<svg class="row-chev" viewBox="0 0 24 24" aria-hidden="true"
+								><path d="m9 6 6 6-6 6"></path></svg
+							>
 						</a>
 					</li>
 					<li>
-						<a class="row" href={resolve('/contact')} onclick={close}>
+						<a class="row" href={resolve('contact')} onclick={close}>
 							<svg viewBox="0 0 24 24" aria-hidden="true">
-								<rect x="3.5" y="5.5" width="17" height="13" rx="2.5" />
-								<path d="m5 7.5 7 5 7-5" />
+								<rect x="3.5" y="5.5" width="17" height="13" rx="2.5"></rect>
+								<path d="m5 7.5 7 5 7-5"></path>
 							</svg>
 							<span>Contact us</span>
-							<svg class="row-chev" viewBox="0 0 24 24" aria-hidden="true">
-								<path d="m9 6 6 6-6 6" />
-							</svg>
+
+							<svg class="row-chev" viewBox="0 0 24 24" aria-hidden="true"
+								><path d="m9 6 6 6-6 6"></path></svg
+							>
 						</a>
 					</li>
 					{#each pageLinks as link (link.href)}
 						<li>
 							<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- caller resolves -->
 							<a class="row" href={link.href} onclick={close}>
-								<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg>
+								<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"></path></svg>
 								<span>{link.label}</span>
 							</a>
 						</li>
@@ -350,17 +366,19 @@
 
 		<div class="bottom">
 			{#if signedIn}
-				<a class="start" href={resolve('/start')} onclick={close}>Start a ChipIn</a>
+				<a class="start" href={resolve('start')} onclick={close}>Start a ChipIn</a>
+
 				<div class="small-links">
-					<a href={resolve('/contact')} onclick={close}>Contact ChipIn</a>
+					<a href={resolve('contact')} onclick={close}>Contact ChipIn</a>
 					<button type="button" onclick={signOut}>Sign out</button>
 				</div>
 			{:else}
 				<div class="pair" class:solo={!liveMode}>
 					{#if liveMode}
-						<a class="sign-in" href={resolve('/host')} onclick={close}>Sign in</a>
+						<a class="sign-in" href={resolve('host')} onclick={close}>Sign in</a>
 					{/if}
-					<a class="start" href={resolve('/start')} onclick={close}>Start a ChipIn</a>
+
+					<a class="start" href={resolve('start')} onclick={close}>Start a ChipIn</a>
 				</div>
 				<p class="fine">Free to start · No account needed to chip in.</p>
 			{/if}

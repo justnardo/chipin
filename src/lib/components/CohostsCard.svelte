@@ -4,10 +4,10 @@
 	 * one-time link (send it on WhatsApp) and can remove them. A co-host sees
 	 * the team and can leave.
 	 */
-	import { browser } from '$app/environment';
+	import { browser } from '$app/env';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import Avatar from '$lib/components/Avatar.svelte';
+	import Avatar from '#lib/components/Avatar.svelte';
 	import {
 		createCohostInvite,
 		currentUserId,
@@ -15,8 +15,8 @@
 		removeCohost,
 		revokeCohostInvites,
 		type TeamMember
-	} from '$lib/data';
-	import { absoluteUrl, whatsappHref } from '$lib/share';
+	} from '#lib/data/index.ts';
+	import { absoluteUrl, whatsappHref } from '#lib/share.ts';
 
 	let {
 		campaignId,
@@ -77,7 +77,7 @@
 			return;
 		}
 		if (leaving) {
-			await goto(resolve('/host'));
+			await goto(resolve('host'));
 			return;
 		}
 		notice = `${member.displayName} is no longer a co-host.`;

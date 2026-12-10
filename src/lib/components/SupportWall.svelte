@@ -1,10 +1,10 @@
 <script lang="ts">
-	import { browser } from '$app/environment';
-	import Avatar from '$lib/components/Avatar.svelte';
-	import { isAnonymous } from '$lib/avatar';
-	import Field from '$lib/components/Field.svelte';
-	import { loadSupport, postSupport, replyToSupport, setSupportHidden } from '$lib/data';
-	import { RAINBOW_SUPPORT_SEED, type SupportMessage } from '$lib/prototype/support';
+	import { browser } from '$app/env';
+	import Avatar from '#lib/components/Avatar.svelte';
+	import { isAnonymous } from '#lib/avatar.ts';
+	import Field from '#lib/components/Field.svelte';
+	import { loadSupport, postSupport, replyToSupport, setSupportHidden } from '#lib/data/index.ts';
+	import { RAINBOW_SUPPORT_SEED, type SupportMessage } from '#lib/prototype/support.ts';
 
 	let {
 		campaignSlug,
@@ -13,12 +13,13 @@
 		hostName = '',
 		hostAvatar = '',
 		hostKind = 'person'
+
+		/** Live campaigns: everyone shares one wall, kept in the database. */
+		/** Shown on the host's thank-you replies, with their face. */
 	}: {
 		campaignSlug: string;
-		/** Live campaigns: everyone shares one wall, kept in the database. */
 		campaignId?: string;
 		isHost?: boolean;
-		/** Shown on the host's thank-you replies, with their face. */
 		hostName?: string;
 		hostAvatar?: string;
 		hostKind?: 'person' | 'organisation';
@@ -176,15 +177,16 @@
 					<button type="submit" class="primary" disabled={posting}
 						>{posting ? 'Posting…' : 'Post your note'}</button
 					>
+
 					<button type="button" class="ghost" onclick={() => (composing = false)}>Cancel</button>
 				</div>
 			</form>
 		{:else}
 			<div class="invite card">
 				<span class="invite-icon" aria-hidden="true">
-					<svg viewBox="0 0 24 24"
-						><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z" /></svg
-					>
+					<svg viewBox="0 0 24 24">
+						<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z"></path>
+					</svg>
 				</span>
 				<div class="invite-text">
 					<strong>Send {hostName || 'the host'} some love</strong>
@@ -245,20 +247,21 @@
 									<textarea bind:value={replyDrafts[entry.id]} rows="2" required></textarea>
 								</Field>
 								<div class="composer-actions">
-									<button type="button" class="primary" onclick={() => submitReply(entry.id)}>
-										Post reply
-									</button>
-									<button type="button" class="ghost" onclick={() => (openReply = null)}>
-										Cancel
-									</button>
+									<button type="button" class="primary" onclick={() => submitReply(entry.id)}
+										>Post reply</button
+									>
+
+									<button type="button" class="ghost" onclick={() => (openReply = null)}
+										>Cancel</button
+									>
 								</div>
 							</div>
 						{:else}
 							<div class="host-actions">
 								{#if !live || entry.replies.length === 0}
-									<button type="button" class="link" onclick={() => (openReply = entry.id)}>
-										Say thank you
-									</button>
+									<button type="button" class="link" onclick={() => (openReply = entry.id)}
+										>Say thank you</button
+									>
 								{/if}
 								{#if live}
 									<button type="button" class="link quiet" onclick={() => toggleHidden(entry)}>

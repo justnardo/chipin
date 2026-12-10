@@ -8,7 +8,7 @@
 	import Avatar from './Avatar.svelte';
 	import ProgressCoinBar from './ProgressCoinBar.svelte';
 	import StatusChip from './StatusChip.svelte';
-	import { deadlineLabel } from '$lib/deadline';
+	import { deadlineLabel } from '#lib/deadline.ts';
 
 	let {
 		title,

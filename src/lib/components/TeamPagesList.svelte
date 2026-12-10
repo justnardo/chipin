@@ -4,9 +4,9 @@
 	 * an invitation to start your own page.
 	 */
 	import { resolve } from '$app/paths';
-	import Avatar from '$lib/components/Avatar.svelte';
-	import type { TeamPage } from '$lib/data';
-	import { formatGoal } from '$lib/prototype/campaigns';
+	import Avatar from '#lib/components/Avatar.svelte';
+	import type { TeamPage } from '#lib/data/index.ts';
+	import { formatGoal } from '#lib/prototype/campaigns.ts';
 
 	let { pages, campaignSlug, open }: { pages: TeamPage[]; campaignSlug: string; open: boolean } =
 		$props();

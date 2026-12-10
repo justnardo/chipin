@@ -426,7 +426,7 @@ export function saveCampaign(
  * Cents to whole currency units, at the boundary where money is displayed.
  *
  * Every amount in the prototype is held in cents, but the progress bar and
- * `formatAttestedProgress` in `$lib/progress` speak whole currency units. That
+ * `formatAttestedProgress` in `#lib/progress.ts` speak whole currency units. That
  * conversion was written out by hand wherever the two met, and the home page's
  * grid forgot it: the card read "$524,000 marked received by the campaign host
  * of $800,000 goal" for a campaign whose own page said $5,240 of $8,000. A

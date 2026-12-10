@@ -3,22 +3,22 @@
 	 * A co-host invite. Shows which campaign it is for, asks the person to sign
 	 * in (or uses their session), takes the name the team will see, and joins.
 	 */
-	import { browser } from '$app/environment';
+	import { browser } from '$app/env';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
-	import Field from '$lib/components/Field.svelte';
-	import HostSignIn from '$lib/components/HostSignIn.svelte';
-	import SiteFooter from '$lib/components/SiteFooter.svelte';
-	import SiteHeader from '$lib/components/SiteHeader.svelte';
+	import Field from '#lib/components/Field.svelte';
+	import HostSignIn from '#lib/components/HostSignIn.svelte';
+	import SiteFooter from '#lib/components/SiteFooter.svelte';
+	import SiteHeader from '#lib/components/SiteHeader.svelte';
 	import {
 		acceptCohostInvite,
 		dataMode,
 		hostUser,
 		previewCohostInvite,
 		type InvitePreview
-	} from '$lib/data';
-	import { refreshSession, session } from '$lib/session.svelte';
+	} from '#lib/data/index.ts';
+	import { refreshSession, session } from '#lib/session.svelte.ts';
 
 	const live = dataMode === 'live';
 	const token = $derived(page.params.token ?? '');
@@ -82,7 +82,7 @@
 				It may have been used already, cancelled, or it’s more than seven days old. Ask the host to
 				send you a new one.
 			</p>
-			<a class="ghost" href={resolve('/discover')}>Browse campaigns</a>
+			<a class="ghost" href={resolve('discover')}>Browse campaigns</a>
 		</section>
 	{:else if invite}
 		<section class="card box">

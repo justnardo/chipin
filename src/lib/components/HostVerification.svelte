@@ -10,9 +10,9 @@
 	 * locked private bucket and are deleted as soon as ChipIn decides.
 	 */
 	import { resolve } from '$app/paths';
-	import Field from '$lib/components/Field.svelte';
-	import StatusChip from '$lib/components/StatusChip.svelte';
-	import VerifiedBadge from '$lib/components/VerifiedBadge.svelte';
+	import Field from '#lib/components/Field.svelte';
+	import StatusChip from '#lib/components/StatusChip.svelte';
+	import VerifiedBadge from '#lib/components/VerifiedBadge.svelte';
 	import {
 		ID_TYPES,
 		checkPhoto,
@@ -21,7 +21,7 @@
 		type HostVerification,
 		type IdType,
 		type VerificationKind
-	} from '$lib/data';
+	} from '#lib/data/index.ts';
 
 	let status = $state<HostVerification | null>(null);
 	let loaded = $state(false);
@@ -57,11 +57,14 @@
 			error = 'Enter your registered church, charity, school, or organisation name.';
 			return;
 		}
+
 		error =
 			checkPhoto(idPhoto, 'photo of your ID') ||
 			checkPhoto(selfie, 'selfie') ||
 			(kind === 'organisation' ? checkPhoto(orgDoc, 'organisation document') : '');
+
 		if (error || !idPhoto || !selfie || (kind === 'organisation' && !orgDoc)) return;
+
 		sending = true;
 		error = await submitVerification(idType, idPhoto, selfie, {
 			kind,
@@ -88,7 +91,7 @@
 				<h2 id="verify-title">
 					{status.kind === 'organisation' ? 'Verified organisation badge' : 'Verified host badge'}
 				</h2>
-				<a class="guide-link" href={resolve('/trust')}>How verification works →</a>
+				<a class="guide-link" href={resolve('trust')}>How verification works →</a>
 			</div>
 			{#if status.state === 'approved'}
 				<VerifiedBadge size="sm" kind={status.kind} bankMatched={status.bankNameMatched} />
@@ -224,14 +227,15 @@
 					</Field>
 
 					<p class="privacy">
-						<svg viewBox="0 0 16 16" aria-hidden="true"
-							><rect x="3" y="7" width="10" height="7" rx="1.5" /><path
+						<svg viewBox="0 0 16 16" aria-hidden="true">
+							<rect x="3" y="7" width="10" height="7" rx="1.5"></rect><path
 								d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"
-							/></svg
-						>
-						Only ChipIn reviewers can see these photos, and they are deleted immediately after we decide.
-						We also check if your receiving bank account name matches your verified identity. The badge
-						confirms who you are, not how funds are used.
+							></path>
+						</svg>
+
+						Only ChipIn reviewers can see these photos, and they are deleted immediately after we
+						decide. We also check if your receiving bank account name matches your verified
+						identity. The badge confirms who you are, not how funds are used.
 					</p>
 
 					{#if error}
@@ -240,9 +244,10 @@
 
 					<div class="actions">
 						<button type="button" class="ghost" onclick={() => (formOpen = false)}>Cancel</button>
-						<button type="submit" class="primary" disabled={sending}>
-							{sending ? 'Uploading…' : 'Send for review'}
-						</button>
+
+						<button type="submit" class="primary" disabled={sending}
+							>{sending ? 'Uploading…' : 'Send for review'}</button
+						>
 					</div>
 				</form>
 			{/if}

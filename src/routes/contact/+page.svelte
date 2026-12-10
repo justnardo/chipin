@@ -1,9 +1,9 @@
 <script lang="ts">
-	import { browser } from '$app/environment';
+	import { browser } from '$app/env';
 	import { resolve } from '$app/paths';
-	import Field from '$lib/components/Field.svelte';
-	import SiteFooter from '$lib/components/SiteFooter.svelte';
-	import SiteHeader from '$lib/components/SiteHeader.svelte';
+	import Field from '#lib/components/Field.svelte';
+	import SiteFooter from '#lib/components/SiteFooter.svelte';
+	import SiteHeader from '#lib/components/SiteHeader.svelte';
 	import {
 		buildContactBody,
 		buildContactMailto,
@@ -13,8 +13,8 @@
 		getContactTopic,
 		validateContactForm,
 		type ContactTopicId
-	} from '$lib/contact';
-	import { CAMPAIGN_ISLANDS } from '$lib/prototype/campaigns';
+	} from '#lib/contact.ts';
+	import { CAMPAIGN_ISLANDS } from '#lib/prototype/campaigns.ts';
 
 	let topic = $state<ContactTopicId>('starting');
 	let name = $state('');
@@ -109,7 +109,7 @@
 			{#if prepared}
 				<div class="sent-state" role="status" aria-live="polite">
 					<span class="sent-badge" aria-hidden="true">
-						<svg viewBox="0 0 24 24"><path d="m5.5 12.5 4.2 4.2L18.8 7.5" /></svg>
+						<svg viewBox="0 0 24 24"><path d="m5.5 12.5 4.2 4.2L18.8 7.5"></path></svg>
 					</span>
 					<p class="sent-eyebrow">Ready to send</p>
 					<h2>Your message is ready for {activeTopic.email}</h2>
@@ -162,10 +162,8 @@
 									class="topic-pill"
 									class:active={topic === item.id}
 									aria-pressed={topic === item.id}
-									onclick={() => (topic = item.id)}
+									onclick={() => (topic = item.id)}>{item.label}</button
 								>
-									{item.label}
-								</button>
 							{/each}
 						</div>
 						<p class="topic-hint">{activeTopic.hint}</p>
@@ -316,8 +314,8 @@
 					<a href={`mailto:${CONTACT_EMAILS.support}`}>{CONTACT_EMAILS.support}</a>.
 				</p>
 				<div class="quick-links">
-					<a href={resolve('/#faq')}>Read FAQ →</a>
-					<a href={resolve('/discover')}>Browse fundraisers →</a>
+					<a href={resolve('#faq')}>Read FAQ →</a>
+					<a href={resolve('discover')}>Browse fundraisers →</a>
 				</div>
 			</section>
 		</aside>

@@ -13,7 +13,7 @@
 	 * Decorative by default (`alt=""`): the name is almost always printed beside
 	 * it. Pass `label` when the avatar stands alone.
 	 */
-	import { initials, isAnonymous, paletteFor, type AvatarKind } from '$lib/avatar';
+	import { initials, isAnonymous, paletteFor, type AvatarKind } from '#lib/avatar.ts';
 
 	let {
 		name = '',

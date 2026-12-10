@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import BankMark from '$lib/components/BankMark.svelte';
-	import Field from '$lib/components/Field.svelte';
-	import StatusChip from '$lib/components/StatusChip.svelte';
-	import { getBank, isOverdue, resolveRail, settlementWindow } from '$lib/prototype/banks';
+	import BankMark from '#lib/components/BankMark.svelte';
+	import Field from '#lib/components/Field.svelte';
+	import StatusChip from '#lib/components/StatusChip.svelte';
+	import { getBank, isOverdue, resolveRail, settlementWindow } from '#lib/prototype/banks.ts';
 	import {
 		activeAllocations,
 		formatBsd,
@@ -17,7 +17,7 @@
 		type HostAction,
 		type MatchingMethod,
 		type PrototypeReport
-	} from '$lib/prototype/reports';
+	} from '#lib/prototype/reports.ts';
 
 	let {
 		report,

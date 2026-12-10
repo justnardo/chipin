@@ -11,8 +11,8 @@
 	 * Quick-picks first, ChipIn's branded calendar behind "Another day" so the
 	 * picker looks and behaves identically on desktop and mobile browsers.
 	 */
-	import { localIsoDay } from '$lib/calendar';
-	import DatePicker from '$lib/components/DatePicker.svelte';
+	import { localIsoDay } from '#lib/calendar.ts';
+	import DatePicker from '#lib/components/DatePicker.svelte';
 
 	let { value = $bindable(''), id = 'transfer-date' }: { value?: string; id?: string } = $props();
 

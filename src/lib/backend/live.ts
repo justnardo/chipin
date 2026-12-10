@@ -1,6 +1,6 @@
 /**
  * Live backend calls. Every function takes the Supabase client as its first
- * argument so tests can hand in a fake; pages go through `$lib/data` instead
+ * argument so tests can hand in a fake; pages go through `#lib/data/index.ts` instead
  * of calling these directly.
  *
  * Donor and host writes all go through database functions (rpc). The only
@@ -9,9 +9,9 @@
  */
 
 import type { SupabaseClient, User } from '@supabase/supabase-js';
-import type { HostAction } from '$lib/prototype/reports';
+import type { HostAction } from '#lib/prototype/reports.ts';
 import { PROOF_BUCKET } from './config';
-import { endOfDayInNassau } from '$lib/deadline';
+import { endOfDayInNassau } from '#lib/deadline.ts';
 import { ChipInError, toChipInError } from './errors';
 import {
 	editedFieldsToServer,

@@ -4,13 +4,13 @@
 	 * and link (for groups and family chats), and a Status image of today's
 	 * progress. Free: plain WhatsApp links and a picture drawn in the browser.
 	 */
-	import { browser } from '$app/environment';
+	import { browser } from '$app/env';
 	import { resolve } from '$app/paths';
-	import StatusImageButton from '$lib/components/StatusImageButton.svelte';
-	import { deadlineLabel } from '$lib/deadline';
-	import { getBank } from '$lib/prototype/banks';
-	import { formatGoal, type ReceivingAccount } from '$lib/prototype/campaigns';
-	import { absoluteUrl, hostWhatsAppMessage, whatsappHref } from '$lib/share';
+	import StatusImageButton from '#lib/components/StatusImageButton.svelte';
+	import { deadlineLabel } from '#lib/deadline.ts';
+	import { getBank } from '#lib/prototype/banks.ts';
+	import { formatGoal, type ReceivingAccount } from '#lib/prototype/campaigns.ts';
+	import { absoluteUrl, hostWhatsAppMessage, whatsappHref } from '#lib/share.ts';
 
 	let {
 		campaign

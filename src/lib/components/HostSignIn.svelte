@@ -6,8 +6,8 @@
 	 * passwords to forget or reuse. The display name is only used the first time,
 	 * to create the host profile; donors never see a host's email.
 	 */
-	import Field from '$lib/components/Field.svelte';
-	import { sendHostCode, verifyHostCode } from '$lib/data';
+	import Field from '#lib/components/Field.svelte';
+	import { sendHostCode, verifyHostCode } from '#lib/data/index.ts';
 
 	let {
 		onsignedin,

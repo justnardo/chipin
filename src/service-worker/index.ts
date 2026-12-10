@@ -1,8 +1,3 @@
-/// <reference types="@sveltejs/kit" />
-/// <reference no-default-lib="true"/>
-/// <reference lib="esnext" />
-/// <reference lib="webworker" />
-
 /**
  * What makes ChipIn installable, and quick to open again.
  *
@@ -17,9 +12,16 @@
  *   offline, so a visitor never sees an old page while they have signal.
  * - Not cached: the receipt reader (15MB) and the photos. They load as normal.
  */
-import { base, build, files, version } from '$service-worker';
+import { version } from '$app/env';
+import { assets, immutable } from '$app/manifest';
+import { self as sw } from '$app/service-worker';
 
-const sw = self as unknown as ServiceWorkerGlobalScope;
+/**
+ * The manifest lists files relative to the base path, and this worker is served
+ * from the base path, so resolving each entry against its own address keeps it
+ * correct when the site is hosted under a subpath.
+ */
+const toPathname = (path: string) => new URL(path, sw.location.href).pathname;
 
 const CACHE = `chipin-${version}`;
 /**
@@ -27,13 +29,13 @@ const CACHE = `chipin-${version}`;
  * a host may serve a prerendered home page there, and that page would boot as
  * the home page whatever address it was opened at.
  */
-const SHELL = `${base}/200.html`;
+const SHELL = toPathname('200.html');
 
 const PRECACHE = [
-	...build,
-	...files.filter(
-		(file) => file.startsWith(`${base}/icons/`) || file === `${base}/manifest.webmanifest`
-	),
+	...immutable.map((file) => toPathname(file.path)),
+	...assets
+		.filter((file) => file.path.startsWith('icons/') || file.path === 'manifest.webmanifest')
+		.map((file) => toPathname(file.path)),
 	SHELL
 ];
 
@@ -90,7 +92,7 @@ function offlineResponse(): Response {
 	return new Response(
 		'<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>ChipIn</title>' +
 			'<body style="font-family:system-ui;background:#FBF7EE;color:#0C1B1A;display:grid;place-items:center;min-height:100vh;margin:0;padding:24px;text-align:center">' +
-			'<div><h1 style="margin:0 0 8px">You are offline</h1><p>ChipIn needs a connection. Try again when you have signal.</p></div>',
+			'<div><h1>You are offline</h1><p>ChipIn needs a connection. Try again when you have signal.</p></div>',
 		{ status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } }
 	);
 }

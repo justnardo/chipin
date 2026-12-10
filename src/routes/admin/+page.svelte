@@ -8,16 +8,16 @@
 	 * Only admins see anything: the page asks the database, and the database's
 	 * own rules decide (public.is_admin). Hiding the page is not the protection.
 	 */
-	import { browser } from '$app/environment';
+	import { browser } from '$app/env';
 	import { resolve } from '$app/paths';
-	import BankMark from '$lib/components/BankMark.svelte';
-	import Field from '$lib/components/Field.svelte';
-	import HostSignIn from '$lib/components/HostSignIn.svelte';
-	import SiteFooter from '$lib/components/SiteFooter.svelte';
-	import SiteHeader from '$lib/components/SiteHeader.svelte';
-	import StatusChip from '$lib/components/StatusChip.svelte';
-	import { UNKNOWN_CHANNEL, getBank } from '$lib/prototype/banks';
-	import { CAMPAIGN_ISLANDS, formatGoal } from '$lib/prototype/campaigns';
+	import BankMark from '#lib/components/BankMark.svelte';
+	import Field from '#lib/components/Field.svelte';
+	import HostSignIn from '#lib/components/HostSignIn.svelte';
+	import SiteFooter from '#lib/components/SiteFooter.svelte';
+	import SiteHeader from '#lib/components/SiteHeader.svelte';
+	import StatusChip from '#lib/components/StatusChip.svelte';
+	import { UNKNOWN_CHANNEL, getBank } from '#lib/prototype/banks.ts';
+	import { CAMPAIGN_ISLANDS, formatGoal } from '#lib/prototype/campaigns.ts';
 	import {
 		ID_TYPES,
 		dataMode,
@@ -34,7 +34,7 @@
 		type CampaignReportRow,
 		type CampaignView,
 		type VerificationReviewRow
-	} from '$lib/data';
+	} from '#lib/data/index.ts';
 
 	const live = dataMode === 'live';
 
@@ -233,7 +233,7 @@
 		<section class="card">
 			<h1>Review queue</h1>
 			<p>This page is for ChipIn reviewers.</p>
-			<a class="ghost" href={resolve('/host')}>Your campaigns</a>
+			<a class="ghost" href={resolve('host')}>Your campaigns</a>
 		</section>
 	{:else if view === 'error'}
 		<section class="card">
@@ -262,8 +262,10 @@
 			>
 				Reports <span class="count" class:hot={reportGroups.length > 0}>{reportGroups.length}</span>
 			</button>
+
 			<button type="button" role="tab" aria-selected={tab === 'ids'} onclick={() => (tab = 'ids')}>
-				ID checks <span class="count" class:hot={checks.length > 0}>{checks.length}</span>
+				ID checks
+				<span class="count" class:hot={checks.length > 0}>{checks.length}</span>
 			</button>
 		</div>
 

@@ -14,12 +14,12 @@
 	 */
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import BrandMark from '$lib/components/BrandMark.svelte';
-	import Avatar from '$lib/components/Avatar.svelte';
-	import Button from '$lib/components/Button.svelte';
-	import NavDrawer from '$lib/components/NavDrawer.svelte';
-	import { liveMode } from '$lib/backend/config';
-	import { session, startSession } from '$lib/session.svelte';
+	import BrandMark from '#lib/components/BrandMark.svelte';
+	import Avatar from '#lib/components/Avatar.svelte';
+	import Button from '#lib/components/Button.svelte';
+	import NavDrawer from '#lib/components/NavDrawer.svelte';
+	import { liveMode } from '#lib/backend/config.ts';
+	import { session, startSession } from '#lib/session.svelte.ts';
 	import type { Snippet } from 'svelte';
 
 	let {
@@ -75,13 +75,13 @@
 
 	const me = $derived(session.me);
 	const pathname = $derived(page.url.pathname);
-	const discoverHref = resolve('/discover');
-	const hostHref = resolve('/host');
-	const contactHref = resolve('/contact');
+	const discoverHref = resolve('discover');
+	const hostHref = resolve('host');
+	const contactHref = resolve('contact');
 	const defaultLinks: Array<{ label: string; href: string }> = [
-		{ label: 'How it works', href: resolve('/#how') },
-		{ label: 'Causes', href: resolve('/#causes') },
-		{ label: 'Trust', href: resolve('/trust') }
+		{ label: 'How it works', href: resolve('#how') },
+		{ label: 'Causes', href: resolve('#causes') },
+		{ label: 'Trust', href: resolve('trust') }
 	];
 	const navLinks = $derived(links.length > 0 ? links : defaultLinks);
 </script>
@@ -121,8 +121,8 @@
 		<div class="actions">
 			{#if trailing}{@render trailing()}{/if}
 			{#if liveMode && session.signedIn}
-				<span class="desktop-only"
-					><a class="me" href={resolve('/host')} title="Your profile and campaigns">
+				<span class="desktop-only">
+					<a class="me" href={resolve('host')} title="Your profile and campaigns">
 						<Avatar
 							name={me?.displayName ?? ''}
 							src={me?.avatarUrl}
@@ -140,7 +140,7 @@
 			{/if}
 			{#if showStartAction}
 				<span class="desktop-only">
-					<Button href={resolve('/start')} size="sm" variant="secondary">Start a campaign</Button>
+					<Button href={resolve('start')} size="sm" variant="secondary">Start a campaign</Button>
 				</span>
 			{/if}
 			<button
@@ -152,9 +152,7 @@
 				aria-label="Open menu"
 				onclick={() => (menuOpen = true)}
 			>
-				<svg viewBox="0 0 24 24" aria-hidden="true">
-					<path d="M4 7h16M4 12h16M4 17h10" />
-				</svg>
+				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"></path></svg>
 				<span class="menu-label">Menu</span>
 				{#if me && me.unread + me.waiting > 0}
 					<span class="dot" aria-hidden="true"></span>

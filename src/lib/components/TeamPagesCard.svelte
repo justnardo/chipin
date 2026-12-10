@@ -3,17 +3,17 @@
 	 * Host tools: team fundraising. The owner turns it on; then supporters can
 	 * start their own pages for the campaign. The whole team can hide a page.
 	 */
-	import { browser } from '$app/environment';
+	import { browser } from '$app/env';
 	import { resolve } from '$app/paths';
-	import Avatar from '$lib/components/Avatar.svelte';
+	import Avatar from '#lib/components/Avatar.svelte';
 	import {
 		loadCampaignTeamPages,
 		setAllowTeamPages,
 		setTeamPageHidden,
 		type TeamPage
-	} from '$lib/data';
-	import { formatGoal } from '$lib/prototype/campaigns';
-	import { absoluteUrl, whatsappHref } from '$lib/share';
+	} from '#lib/data/index.ts';
+	import { formatGoal } from '#lib/prototype/campaigns.ts';
+	import { absoluteUrl, whatsappHref } from '#lib/share.ts';
 
 	let {
 		campaignId,

@@ -10,7 +10,7 @@
 	 * The image loads only when the host asks for it, through a 60-second signed
 	 * link, so screenshots are never sitting in the page or the browser cache.
 	 */
-	import { screenshotLink, type ReportCheck, type ReportView } from '$lib/data';
+	import { screenshotLink, type ReportCheck, type ReportView } from '#lib/data/index.ts';
 
 	let { report }: { report: ReportView } = $props();
 

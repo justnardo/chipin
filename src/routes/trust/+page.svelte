@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import AccountabilityStrip from '$lib/components/AccountabilityStrip.svelte';
-	import SiteFooter from '$lib/components/SiteFooter.svelte';
-	import SiteHeader from '$lib/components/SiteHeader.svelte';
-	import VerifiedBadge from '$lib/components/VerifiedBadge.svelte';
+	import AccountabilityStrip from '#lib/components/AccountabilityStrip.svelte';
+	import SiteFooter from '#lib/components/SiteFooter.svelte';
+	import SiteHeader from '#lib/components/SiteHeader.svelte';
+	import VerifiedBadge from '#lib/components/VerifiedBadge.svelte';
 
 	const STEPS = [
 		{
@@ -65,8 +65,8 @@
 				never pretend to guarantee.
 			</p>
 			<div class="hero-actions">
-				<a class="btn-primary" href={resolve('/host')}>Verify your host account</a>
-				<a class="btn-secondary" href={resolve('/discover')}>Browse fundraisers</a>
+				<a class="btn-primary" href={resolve('host')}>Verify your host account</a>
+				<a class="btn-secondary" href={resolve('discover')}>Browse fundraisers</a>
 			</div>
 		</div>
 	</section>
@@ -225,8 +225,8 @@
 				</p>
 			</div>
 			<div class="cta-btns">
-				<a class="btn-primary" href={resolve('/start')}>Start a ChipIn</a>
-				<a class="btn-secondary" href={resolve('/contact')}>Contact our safety team</a>
+				<a class="btn-primary" href={resolve('start')}>Start a ChipIn</a>
+				<a class="btn-secondary" href={resolve('contact')}>Contact our safety team</a>
 			</div>
 		</div>
 	</section>

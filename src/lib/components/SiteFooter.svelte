@@ -21,7 +21,7 @@
 	] as const;
 
 	function causeHref(id: string): string {
-		return `${resolve('/discover')}?cause=${encodeURIComponent(id)}`;
+		return `${resolve('discover')}?cause=${encodeURIComponent(id)}`;
 	}
 </script>
 
@@ -44,7 +44,7 @@
 					<span class="locale-dot" aria-hidden="true"></span>
 					BSD $ · The Bahamas
 				</span>
-				<a class="btn footer-cta" href={resolve('/start')}>Start a ChipIn</a>
+				<a class="btn footer-cta" href={resolve('start')}>Start a ChipIn</a>
 			</div>
 		</div>
 
@@ -60,19 +60,19 @@
 
 			<div class="col">
 				<h2>Donors</h2>
-				<a href={resolve('/discover')}>Discover fundraisers</a>
-				<a href={resolve('/#how')}>How ChipIn works</a>
-				<a href={resolve('/trust')}>Trust &amp; verification</a>
-				<a href={resolve('/#faq')}>Questions</a>
+				<a href={resolve('discover')}>Discover fundraisers</a>
+				<a href={resolve('#how')}>How ChipIn works</a>
+				<a href={resolve('trust')}>Trust &amp; verification</a>
+				<a href={resolve('#faq')}>Questions</a>
 				<InstallApp variant="link" />
 			</div>
 
 			<div class="col">
 				<h2>Hosts</h2>
-				<a href={resolve('/start')}>Start a ChipIn</a>
-				<a href={resolve('/c/rainbow')}>Example campaign</a>
-				<a href={resolve('/c/rainbow/host')}>Host dashboard</a>
-				<a href={resolve('/contact')}>Contact us</a>
+				<a href={resolve('start')}>Start a ChipIn</a>
+				<a href={resolve('c/rainbow')}>Example campaign</a>
+				<a href={resolve('c/rainbow/host')}>Host dashboard</a>
+				<a href={resolve('contact')}>Contact us</a>
 			</div>
 
 			<div class="coverage-card">

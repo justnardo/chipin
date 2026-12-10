@@ -1,4 +1,5 @@
-import { base } from '$app/paths';
+import { asset } from '$app/paths';
+import type { AssetPath } from '$app/types';
 
 /**
  * The prototype's local imagery, served from ChipIn's own origin.
@@ -86,11 +87,11 @@ const SOURCE_SIZE: Record<PrototypePhotoId, { width: number; height: number }> =
 export const PHOTO_BAND = { width: 1248, height: 593 } as const;
 
 /**
- * Same `${base}/…` shape as the bank marks, so a subpath deploy still resolves.
+ * Resolved with `asset`, like the bank marks, so a subpath deploy still resolves.
  */
 export function photoSrc(id: PrototypePhotoId, aspect: PhotoAspect = 'square'): string {
 	const suffix = aspect === 'full' ? '' : `-${aspect}`;
-	return `${base}/photos/${id}${suffix}.jpg`;
+	return asset(`photos/${id}${suffix}.jpg` as AssetPath);
 }
 
 export function photoAlt(id: PrototypePhotoId): string {

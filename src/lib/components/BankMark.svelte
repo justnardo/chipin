@@ -1,6 +1,7 @@
 <script lang="ts">
-	import { base } from '$app/paths';
-	import type { BankChannel } from '$lib/prototype/banks';
+	import { asset } from '$app/paths';
+	import type { AssetPath } from '$app/types';
+	import type { BankChannel } from '#lib/prototype/banks.ts';
 
 	let {
 		bank,
@@ -44,6 +45,7 @@
 	 * cancels that out and keeps the emblem undistorted.
 	 */
 	const maskSize = $derived(win ? `${(100 / win.w) * 100}% ${(100 / win.h) * 100}%` : '');
+
 	const maskPos = $derived(
 		win
 			? `${win.w < 100 ? (win.x / (100 - win.w)) * 100 : 0}% ` +
@@ -55,7 +57,7 @@
 	// keyed-by-index each blocks, so a plain flag set by one bank's missing file
 	// would stick to the next bank rendered by the same instance.
 	let failedSrc = $state('');
-	const logoSrc = $derived(`${base}/banks/${bank.id}.svg`);
+	const logoSrc = $derived(asset(`banks/${bank.id}.svg` as AssetPath));
 	const hasFile = $derived(failedSrc !== logoSrc);
 
 	/**
