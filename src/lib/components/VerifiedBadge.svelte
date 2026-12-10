@@ -1,36 +1,78 @@
 <script lang="ts">
 	/**
-	 * "Verified host": ChipIn checked this host's government ID against a selfie.
+	 * "Verified host" / "Verified organisation" badge.
 	 *
-	 * Tapping it says exactly what that means and what it does not. A badge that
-	 * reads as "ChipIn vouches for this campaign" would put trust where none was
-	 * earned, and the blame on ChipIn when a verified host misuses money.
+	 * Tapping it explains exactly what ChipIn checked (identity, optional organisation
+	 * authority, and optional receiving bank-account name match) AND what it does not
+	 * guarantee (how funds are spent, since ChipIn is non-custodial).
 	 */
-	let { size = 'md' }: { size?: 'sm' | 'md' } = $props();
+	import { resolve } from '$app/paths';
+	import { badgeLabel, badgeSummary, type VerificationKind } from '$lib/trust';
+
+	let {
+		size = 'md',
+		kind = 'person',
+		bankMatched = false
+	}: {
+		size?: 'sm' | 'md';
+		kind?: VerificationKind;
+		bankMatched?: boolean;
+	} = $props();
 
 	let open = $state(false);
+	let wrapEl = $state<HTMLSpanElement | null>(null);
 	const panelId = `verified-${Math.random().toString(36).slice(2, 8)}`;
+
+	const label = $derived(badgeLabel(kind));
+	const summary = $derived(badgeSummary({ kind, bankMatched }));
+
+	function handleWindowPointerDown(event: PointerEvent) {
+		if (!open || !wrapEl) return;
+		if (!wrapEl.contains(event.target as Node)) open = false;
+	}
+
+	function handleKeydown(event: KeyboardEvent) {
+		if (open && event.key === 'Escape') open = false;
+	}
 </script>
 
-<span class="wrap">
+<svelte:window onpointerdown={handleWindowPointerDown} onkeydown={handleKeydown} />
+
+<span class="wrap" bind:this={wrapEl}>
 	<button
 		type="button"
 		class="badge {size}"
+		class:org={kind === 'organisation'}
 		aria-expanded={open}
 		aria-controls={panelId}
 		onclick={() => (open = !open)}
 	>
-		<svg viewBox="0 0 16 16" aria-hidden="true">
-			<circle cx="8" cy="8" r="7" />
-			<path d="m4.9 8.2 2.1 2.1 4.1-4.3" />
-		</svg>
-		Verified host
+		{#if kind === 'organisation'}
+			<svg viewBox="0 0 18 18" aria-hidden="true">
+				<path class="shield" d="M9 1.6 3 4v4.6c0 3.7 2.5 6.6 6 7.8 3.5-1.2 6-4.1 6-7.8V4L9 1.6Z" />
+				<path class="mark" d="m6.2 9.1 2 2 3.8-4" />
+			</svg>
+		{:else}
+			<svg viewBox="0 0 16 16" aria-hidden="true">
+				<circle cx="8" cy="8" r="7" />
+				<path class="mark" d="m4.9 8.2 2.1 2.1 4.1-4.3" />
+			</svg>
+		{/if}
+		{label}
 	</button>
 	{#if open}
-		<span class="panel" id={panelId} role="note">
-			ChipIn checked this host’s government ID against a photo of them. It confirms who they are,
-			not how the money is used, so give to people and causes you trust.
-		</span>
+		<div class="panel" id={panelId} role="note">
+			<p class="panel-head">{summary.headline}</p>
+			<ul>
+				{#each summary.details as line (line)}
+					<li>{line}</li>
+				{/each}
+			</ul>
+			<p class="panel-boundary">{summary.boundary}</p>
+			<a class="panel-link" href={resolve('/trust')} onclick={() => (open = false)}>
+				How verification works →
+			</a>
+		</div>
 	{/if}
 </span>
 
@@ -60,6 +102,12 @@
 			border-color var(--dur-fast) var(--ease);
 	}
 
+	.badge.org {
+		border-color: rgb(3 109 103 / 45%);
+		background: linear-gradient(135deg, var(--aqua-tint), var(--gold-tint));
+		color: var(--ink);
+	}
+
 	.badge.md {
 		min-height: 32px;
 		font-size: var(--text-sm);
@@ -85,29 +133,70 @@
 		fill: var(--gold);
 	}
 
-	path {
+	.shield {
+		fill: var(--aqua-deep);
+	}
+
+	.mark {
 		fill: none;
 		stroke: var(--ink);
 		stroke-linecap: round;
 		stroke-linejoin: round;
-		stroke-width: 1.8;
+		stroke-width: 1.85;
+	}
+
+	.badge.org .mark {
+		stroke: var(--gold-tint);
 	}
 
 	.panel {
 		position: absolute;
-		z-index: 5;
-		top: calc(100% + 6px);
+		z-index: 30;
+		top: calc(100% + 8px);
 		left: 0;
-		width: max-content;
-		max-width: min(34ch, calc(100vw - 32px));
-		padding: var(--space-3);
+		display: grid;
+		gap: 8px;
+		width: min(310px, calc(100vw - 32px));
+		padding: 14px;
 		border: 1px solid var(--border);
 		border-radius: var(--radius-md);
 		background: var(--surface);
-		box-shadow: var(--shadow-sm);
+		box-shadow: var(--shadow-md);
 		color: var(--ink);
-		font-size: var(--text-sm);
+		font-size: var(--text-xs);
 		font-weight: 400;
-		line-height: 1.45;
+		line-height: 1.48;
+		text-align: left;
+	}
+
+	.panel-head {
+		margin: 0;
+		font-weight: 800;
+		color: var(--ink);
+	}
+
+	.panel ul {
+		display: grid;
+		gap: 4px;
+		margin: 0;
+		padding-left: 1.15em;
+		color: var(--ink);
+	}
+
+	.panel-boundary {
+		margin: 0;
+		padding-top: 8px;
+		border-top: 1px solid var(--line);
+		color: var(--ink-60);
+	}
+
+	.panel-link {
+		color: var(--aqua-deep);
+		font-weight: 800;
+		text-decoration: none;
+	}
+
+	.panel-link:hover {
+		text-decoration: underline;
 	}
 </style>

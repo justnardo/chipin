@@ -49,8 +49,11 @@
 	let reports = $state<CampaignReportRow[]>([]);
 	let checks = $state<VerificationReviewRow[]>([]);
 	/** Short-lived photo links, fetched only when a reviewer opens a check. */
-	let photos = $state<Record<string, { id: string | null; selfie: string | null }>>({});
+	let photos = $state<
+		Record<string, { id: string | null; selfie: string | null; orgDoc: string | null }>
+	>({});
 	let notes = $state<Record<string, string>>({});
+	let bankMatched = $state<Record<string, boolean>>({});
 
 	/** Open reports grouped by campaign, most-reported first. */
 	const reportGroups = $derived.by(() => {
@@ -81,11 +84,12 @@
 	}
 
 	async function showPhotos(c: VerificationReviewRow) {
-		const [id, selfie] = await Promise.all([
+		const [id, selfie, orgDoc] = await Promise.all([
 			verificationPhoto(c.idPath),
-			verificationPhoto(c.selfiePath)
+			verificationPhoto(c.selfiePath),
+			c.orgDocPath ? verificationPhoto(c.orgDocPath) : Promise.resolve(null)
 		]);
-		photos = { ...photos, [c.id]: { id, selfie } };
+		photos = { ...photos, [c.id]: { id, selfie, orgDoc } };
 	}
 
 	async function settle(
@@ -122,7 +126,7 @@
 			return;
 		}
 		busy = c.id;
-		const error = await decideVerification(c.id, decision, note);
+		const error = await decideVerification(c.id, decision, note, Boolean(bankMatched[c.id]));
 		busy = null;
 		if (error) {
 			messages = { ...messages, [c.id]: error };
@@ -303,8 +307,9 @@
 			{/each}
 		{:else if tab === 'ids'}
 			<p class="lede">
-				Check that the face in the selfie matches the ID, the ID looks genuine and the name matches
-				the host. The photos are deleted within minutes of your decision.
+				Check that the face in the selfie matches the ID, the ID (and organisation proof, if any)
+				looks genuine, and whether the legal/organisation name matches their receiving bank account.
+				Documents are deleted within minutes of your decision.
 			</p>
 			{#if checks.length === 0}
 				<section class="card"><p class="none">No ID checks waiting.</p></section>
@@ -312,24 +317,36 @@
 			{#each checks as c (c.id)}
 				<article class="card item">
 					<div class="item-head">
-						<h2>{c.hostName}</h2>
+						<h2>
+							{c.hostName}
+							{#if c.verificationKind === 'organisation' && c.orgName}
+								· {c.orgName}
+							{/if}
+						</h2>
 						<StatusChip
 							label={c.status === 'flagged' ? 'Flagged by your agent' : 'Waiting for review'}
 							tone={c.status === 'flagged' ? 'disputed' : 'pending'}
 						/>
 					</div>
 					<p class="meta">
+						{c.verificationKind === 'organisation' ? 'Organisation check' : 'Individual host'} ·
 						{idLabel(c.idType)} · {c.hostEmail}{c.hostPhone ? ` · ${c.hostPhone}` : ''} · sent {when(
 							c.submittedAt
 						)}
 						· {c.liveCampaigns} live campaign{c.liveCampaigns === 1 ? '' : 's'}
 					</p>
+					{#if c.receivingAccountNames.length > 0}
+						<p class="meta">
+							<strong>Receiving bank account names:</strong>
+							{c.receivingAccountNames.join(', ')}
+						</p>
+					{/if}
 					{#if c.agentNote}
 						<p class="agent-note"><strong>Agent’s note:</strong> {c.agentNote}</p>
 					{/if}
 					{#if photos[c.id]}
 						<div class="photos">
-							{#each [['ID', photos[c.id].id], ['Selfie', photos[c.id].selfie]] as [label, url] (label)}
+							{#each [['ID', photos[c.id].id], ['Selfie', photos[c.id].selfie], ...(c.orgDocPath ? [['Organisation document', photos[c.id].orgDoc] as const] : [])] as [label, url] (label)}
 								<figure>
 									{#if url}
 										<img src={url} alt="{label} uploaded by {c.hostName}" />
@@ -343,6 +360,10 @@
 					{:else}
 						<button type="button" class="ghost" onclick={() => showPhotos(c)}>Show photos</button>
 					{/if}
+					<label class="bank-match-check">
+						<input type="checkbox" bind:checked={bankMatched[c.id]} />
+						<span>Receiving bank account name matches this verified ID / organisation</span>
+					</label>
 					<Field label="Note" hint="Required to decline. The host sees it.">
 						<input type="text" maxlength="500" bind:value={notes[c.id]} />
 					</Field>
@@ -356,7 +377,9 @@
 							disabled={busy !== null}
 							onclick={() => decideCheck(c, 'approve')}
 						>
-							Approve: verified host
+							{c.verificationKind === 'organisation'
+								? 'Approve: verified organisation'
+								: 'Approve: verified host'}
 						</button>
 						<button
 							type="button"
@@ -664,6 +687,25 @@
 		color: var(--ink-60);
 		font-size: var(--text-sm);
 		font-weight: 600;
+	}
+
+	.bank-match-check {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		padding: 10px 12px;
+		border: 1px solid var(--line);
+		border-radius: var(--radius-md);
+		background: var(--paper);
+		font-size: var(--text-sm);
+		font-weight: 600;
+		cursor: pointer;
+	}
+
+	.bank-match-check input {
+		width: 18px;
+		height: 18px;
+		accent-color: var(--aqua-deep);
 	}
 
 	.danger {

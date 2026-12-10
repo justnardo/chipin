@@ -81,7 +81,7 @@
 	const defaultLinks: Array<{ label: string; href: string }> = [
 		{ label: 'How it works', href: resolve('/#how') },
 		{ label: 'Causes', href: resolve('/#causes') },
-		{ label: 'Trust', href: resolve('/#trust') }
+		{ label: 'Trust', href: resolve('/trust') }
 	];
 	const navLinks = $derived(links.length > 0 ? links : defaultLinks);
 </script>

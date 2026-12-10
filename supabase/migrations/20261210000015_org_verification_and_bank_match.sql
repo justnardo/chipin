@@ -1,0 +1,403 @@
+-- Verified Organisation tier + receiving bank-account name match check.
+--
+-- Extends host verification so Bahamian churches, registered NPOs, schools,
+-- and community organisations can earn the "Verified organisation" badge with
+-- supporting organisation proof alongside an authorised officer's ID + selfie,
+-- and lets reviewers record whether the verified legal/organisation name matches
+-- the host's receiving bank account name.
+--
+-- All RPC additions use default parameters so existing callers and SQL tests
+-- continue to work without breaking changes.
+
+alter table public.hosts
+	add column if not exists bank_name_matched boolean not null default false;
+
+alter table public.campaigns
+	add column if not exists host_bank_matched boolean not null default false;
+
+alter table public.host_verifications
+	add column if not exists verification_kind text not null default 'person'
+		check (verification_kind in ('person', 'organisation')),
+	add column if not exists org_name text not null default ''
+		check (char_length(org_name) <= 140),
+	add column if not exists org_doc_path text unique,
+	add column if not exists bank_name_matched boolean not null default false;
+
+-- Prevent hosts from setting bank_name_matched directly (mirrors verified_at guard).
+create or replace function private.protect_host_verification_columns()
+returns trigger language plpgsql set search_path = '' as $$
+begin
+	if auth.uid() is not null and not public.is_admin() then
+		if new.bank_name_matched is distinct from old.bank_name_matched then
+			perform private.fail('not_allowed');
+		end if;
+	end if;
+	return new;
+end;
+$$;
+
+drop trigger if exists hosts_protect_bank_match on public.hosts;
+create trigger hosts_protect_bank_match
+	before update on public.hosts
+	for each row execute function private.protect_host_verification_columns();
+
+-- Mirror host_bank_matched onto newly inserted campaigns alongside host_verified.
+create or replace function private.on_campaign_insert()
+returns trigger language plpgsql set search_path = '' as $$
+begin
+	if auth.uid() is not null and not public.is_admin() then
+		new.host_id := auth.uid();
+	end if;
+	new.status := 'draft';
+	new.attested_cents := 0;
+	new.accounts_version := 1;
+	new.published_at := null;
+	select
+		coalesce(h.verified_at is not null, false),
+		coalesce(h.bank_name_matched, false),
+		h.avatar_path,
+		coalesce(h.kind, 'person')
+	into new.host_verified, new.host_bank_matched, new.host_avatar_path, new.host_kind
+	from public.hosts h where h.id = new.host_id;
+	new.host_verified := coalesce(new.host_verified, false);
+	new.host_bank_matched := coalesce(new.host_bank_matched, false);
+	new.host_kind := coalesce(new.host_kind, 'person');
+	return new;
+end;
+$$;
+
+-- Include org_doc_path in storage slot + reviewer read guards.
+create or replace function public.verification_slot_is_open(p_path text)
+returns boolean language sql stable security definer set search_path = '' as $$
+	select exists (
+		select 1 from public.host_verifications v
+		where v.host_id = auth.uid() and v.status = 'collecting' and v.slot_expires_at > now()
+			and (v.id_path = p_path or v.selfie_path = p_path or v.org_doc_path = p_path)
+	);
+$$;
+
+create or replace function public.can_view_verification(p_path text)
+returns boolean language sql stable security definer set search_path = '' as $$
+	select public.is_reviewer() and exists (
+		select 1 from public.host_verifications v
+		where v.status in ('pending', 'flagged') and v.purged_at is null
+			and (v.id_path = p_path or v.selfie_path = p_path or v.org_doc_path = p_path)
+	);
+$$;
+
+-- Start verification: supports individual ('person') and organisation ('organisation').
+drop function if exists public.host_start_verification(text);
+create function public.host_start_verification(
+	p_id_type text,
+	p_kind text default 'person',
+	p_org_name text default ''
+)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+	vid uuid := gen_random_uuid();
+	base text;
+	clean_kind text := coalesce(nullif(btrim(p_kind), ''), 'person');
+	clean_org text := left(btrim(coalesce(p_org_name, '')), 140);
+	org_path text := null;
+begin
+	if not exists (select 1 from public.hosts h where h.id = auth.uid()) then
+		perform private.fail('not_a_host');
+	end if;
+	if exists (select 1 from public.hosts h where h.id = auth.uid() and h.verified_at is not null) then
+		perform private.fail('already_verified');
+	end if;
+	if exists (select 1 from public.host_verifications v
+		where v.host_id = auth.uid() and v.status in ('pending', 'flagged')) then
+		perform private.fail('verification_in_review');
+	end if;
+	if (select count(*) from public.host_verifications v
+		where v.host_id = auth.uid() and v.created_at > now() - interval '1 day') >= 5 then
+		perform private.fail('rate_limited');
+	end if;
+	if p_id_type is null or p_id_type not in ('passport', 'drivers_licence', 'voter_card', 'other_government_id') then
+		perform private.fail('bad_id_type');
+	end if;
+	if clean_kind not in ('person', 'organisation') then
+		perform private.fail('bad_verification_kind');
+	end if;
+	if clean_kind = 'organisation' and char_length(clean_org) < 2 then
+		perform private.fail('org_name_required');
+	end if;
+
+	update public.host_verifications set status = 'abandoned', purge_after = now()
+	where host_id = auth.uid() and status = 'collecting';
+
+	base := auth.uid()::text || '/' || vid::text || '/';
+	if clean_kind = 'organisation' then
+		org_path := base || 'org-' || gen_random_uuid();
+	end if;
+
+	insert into public.host_verifications (
+		id, host_id, id_type, verification_kind, org_name, id_path, selfie_path, org_doc_path, slot_expires_at
+	)
+	values (
+		vid, auth.uid(), p_id_type, clean_kind,
+		case when clean_kind = 'organisation' then clean_org else '' end,
+		base || 'id-' || gen_random_uuid(),
+		base || 'selfie-' || gen_random_uuid(),
+		org_path,
+		now() + interval '30 minutes'
+	);
+
+	return jsonb_build_object(
+		'verification_id', vid,
+		'verification_kind', clean_kind,
+		'id_upload_path', (select id_path from public.host_verifications where id = vid),
+		'selfie_upload_path', (select selfie_path from public.host_verifications where id = vid),
+		'org_doc_upload_path', org_path,
+		'upload_before', now() + interval '30 minutes'
+	);
+end;
+$$;
+revoke all on function public.host_start_verification(text, text, text) from public, anon;
+grant execute on function public.host_start_verification(text, text, text) to authenticated;
+
+-- Submit verification: also requires org_doc_path when verification_kind = 'organisation'.
+create or replace function public.host_submit_verification(p_verification_id uuid)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+	v public.host_verifications;
+	h public.hosts;
+begin
+	select * into v from public.host_verifications where id = p_verification_id and host_id = auth.uid() for update;
+	if not found then
+		perform private.fail('verification_not_found');
+	end if;
+	if v.status <> 'collecting' then
+		perform private.fail('transition_not_allowed', v.status || ' -> pending');
+	end if;
+	if v.slot_expires_at < now() then
+		perform private.fail('upload_window_closed');
+	end if;
+	if not exists (select 1 from storage.objects o where o.bucket_id = 'host-verifications' and o.name = v.id_path)
+		or not exists (select 1 from storage.objects o where o.bucket_id = 'host-verifications' and o.name = v.selfie_path)
+		or (v.org_doc_path is not null and not exists (
+			select 1 from storage.objects o where o.bucket_id = 'host-verifications' and o.name = v.org_doc_path
+		)) then
+		perform private.fail('photos_missing');
+	end if;
+	update public.host_verifications set status = 'pending', submitted_at = now() where id = v.id;
+	select * into h from public.hosts where id = v.host_id;
+	perform private.log_admin_action('host', 'verification_submitted', 'verification', v.id, '',
+		jsonb_build_object('id_type', v.id_type, 'verification_kind', v.verification_kind));
+	perform private.notify_owners('verification_submitted',
+		case when v.verification_kind = 'organisation'
+			then 'Organisation verification waiting for review'
+			else 'Host verification waiting for review' end,
+		h.display_name || case when v.verification_kind = 'organisation'
+			then ' uploaded organisation proof, ID, and selfie for the Verified organisation badge.'
+			else ' uploaded their ID and selfie for the Verified host badge.' end,
+		'/admin/verifications/' || v.id, null, true, 'ver:' || v.id, 'Review verification',
+		jsonb_build_object('host_name', h.display_name, 'headline', 'New verification to review'));
+	return jsonb_build_object('verification_id', v.id, 'status', 'pending');
+end;
+$$;
+
+-- Host verification status: includes kind and bank_name_matched.
+create or replace function public.host_verification_status()
+returns jsonb language sql stable security definer set search_path = '' as $$
+	select jsonb_build_object(
+		'verified', h.verified_at is not null,
+		'verified_at', h.verified_at,
+		'kind', coalesce(h.kind, 'person'),
+		'bank_name_matched', coalesce(h.bank_name_matched, false),
+		'latest', (select jsonb_build_object(
+				'id', v.id,
+				'status', case when v.status = 'flagged' then 'pending' else v.status end,
+				'id_type', v.id_type,
+				'verification_kind', v.verification_kind,
+				'org_name', v.org_name,
+				'bank_name_matched', v.bank_name_matched,
+				'submitted_at', v.submitted_at,
+				'decided_at', v.decided_at,
+				'note', case when v.status = 'rejected' then v.decision_note else '' end)
+			from public.host_verifications v where v.host_id = h.id
+			order by v.created_at desc limit 1))
+	from public.hosts h where h.id = auth.uid();
+$$;
+
+-- Reviewer queue: exposes organisation details + host receiving account names for name-match check.
+drop function if exists public.admin_list_verifications(text);
+create function public.admin_list_verifications(p_status text default 'pending')
+returns table(
+	id uuid, host_id uuid, host_name text, host_email text, host_phone text, id_type text,
+	verification_kind text, org_name text, org_doc_path text, receiving_account_names text[],
+	status text, id_path text, selfie_path text, submitted_at timestamptz, agent_grade jsonb,
+	decision_note text, live_campaigns bigint
+)
+language plpgsql stable security definer set search_path = '' as $$
+begin
+	if not public.is_reviewer() then
+		perform private.fail('not_allowed');
+	end if;
+	return query
+	select
+		v.id, h.id, h.display_name, u.email::text, h.phone, v.id_type,
+		v.verification_kind, v.org_name, v.org_doc_path,
+		coalesce((
+			select array_agg(distinct a.account_name order by a.account_name)
+			from public.receiving_accounts a
+			join public.campaigns c on c.id = a.campaign_id
+			where c.host_id = h.id and a.retired_at is null
+		), array[]::text[]),
+		v.status, v.id_path, v.selfie_path,
+		v.submitted_at, v.agent_grade, v.decision_note,
+		(select count(*) from public.campaigns c where c.host_id = h.id and c.status in ('active', 'paused'))
+	from public.host_verifications v
+	join public.hosts h on h.id = v.host_id
+	join auth.users u on u.id = h.id
+	where (p_status is null and v.status in ('pending', 'flagged')) or v.status = p_status
+	order by v.submitted_at nulls last
+	limit 200;
+end;
+$$;
+revoke all on function public.admin_list_verifications(text) from public, anon;
+grant execute on function public.admin_list_verifications(text) to authenticated;
+
+-- Review verification: records bank_name_matched and promotes organisation kind when approved.
+drop function if exists public.review_verification(uuid, text, text, jsonb);
+create function public.review_verification(
+	p_verification_id uuid,
+	p_decision text,
+	p_note text default '',
+	p_grade jsonb default null,
+	p_bank_name_matched boolean default false
+)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+	v public.host_verifications;
+	h public.hosts;
+	my_role text;
+	actor public.actor_kind;
+	matched boolean := coalesce(p_bank_name_matched, false);
+	badge_name text;
+begin
+	select a.role into my_role from public.admins a where a.user_id = auth.uid();
+	if my_role is null then
+		perform private.fail('not_allowed');
+	end if;
+	actor := 'admin';
+	if p_decision not in ('approve', 'reject', 'flag') then
+		perform private.fail('bad_decision');
+	end if;
+	if my_role = 'agent' and p_decision = 'reject' then
+		perform private.fail('agent_cannot_reject');
+	end if;
+	if my_role = 'owner' and p_decision = 'flag' then
+		perform private.fail('owner_decides');
+	end if;
+	if p_grade is not null and jsonb_typeof(p_grade) <> 'object' then
+		perform private.fail('bad_grade');
+	end if;
+	select * into v from public.host_verifications where id = p_verification_id for update;
+	if not found then
+		perform private.fail('verification_not_found');
+	end if;
+	if not (v.status = 'pending' or (v.status = 'flagged' and my_role = 'owner')) then
+		perform private.fail('transition_not_allowed', v.status || ' -> ' || p_decision);
+	end if;
+	if p_decision in ('reject', 'flag') and char_length(btrim(coalesce(p_note, ''))) < 5 then
+		perform private.fail('reason_required');
+	end if;
+	select * into h from public.hosts where id = v.host_id;
+
+	if p_decision = 'flag' then
+		update public.host_verifications set status = 'flagged',
+			agent_grade = coalesce(p_grade, '{}'::jsonb) || jsonb_build_object('flag_note', btrim(p_note), 'flagged_at', now())
+		where id = v.id;
+		perform private.log_admin_action(actor, 'verification_flagged', 'verification', v.id, btrim(p_note),
+			jsonb_build_object('by_role', my_role, 'grade', p_grade));
+		perform private.notify_owners('verification_flagged', 'Verification flagged for you',
+			'Your review agent flagged ' || h.display_name || '''s verification for a closer look.',
+			'/admin/verifications/' || v.id, null, true, 'verflag:' || v.id, 'Review verification',
+			jsonb_build_object('quote', btrim(p_note), 'quote_by', 'Review agent', 'host_name', h.display_name));
+		return jsonb_build_object('status', 'flagged');
+	end if;
+
+	update public.host_verifications set
+		status = case p_decision when 'approve' then 'approved' else 'rejected' end,
+		bank_name_matched = case p_decision when 'approve' then matched else false end,
+		agent_grade = case when p_grade is null then agent_grade else agent_grade || p_grade end,
+		decided_at = now(), decided_by = auth.uid(), decision_note = left(btrim(coalesce(p_note, '')), 1000),
+		purge_after = now()
+	where id = v.id;
+	perform private.log_admin_action(actor, 'verification_' || p_decision || 'd', 'verification', v.id,
+		btrim(coalesce(p_note, '')),
+		jsonb_build_object(
+			'by_role', my_role,
+			'host_id', h.id,
+			'verification_kind', v.verification_kind,
+			'bank_name_matched', matched,
+			'grade', p_grade
+		));
+
+	badge_name := case when v.verification_kind = 'organisation'
+		then 'Verified organisation' else 'Verified host' end;
+
+	if p_decision = 'approve' then
+		update public.hosts set
+			verified_at = now(),
+			bank_name_matched = matched,
+			kind = case when v.verification_kind = 'organisation' then 'organisation' else kind end
+		where id = h.id;
+		update public.campaigns set
+			host_verified = true,
+			host_bank_matched = matched,
+			host_kind = case when v.verification_kind = 'organisation' then 'organisation' else host_kind end
+		where host_id = h.id;
+		perform private.notify_user(h.id, 'verification_approved', 'You now have the ' || badge_name || ' badge',
+			'Your check is complete and the ' || badge_name || ' badge now shows on your campaigns. '
+				|| 'Your verification documents have been scheduled for immediate deletion.',
+			'/host', null, null, true, 'verok:' || v.id, 'Go to your dashboard',
+			jsonb_build_object('host_name', h.display_name));
+	else
+		perform private.notify_user(h.id, 'verification_rejected', 'We could not verify your details yet',
+			'Your campaigns stay open, but the ' || badge_name || ' badge needs another try. '
+				|| 'Your uploaded documents have been scheduled for deletion.',
+			'/host/verify', null, null, true, 'verno:' || v.id, 'Try again',
+			jsonb_build_object('quote', btrim(p_note), 'quote_by', 'ChipIn review team', 'host_name', h.display_name));
+	end if;
+	return jsonb_build_object('status', case p_decision when 'approve' then 'approved' else 'rejected' end);
+end;
+$$;
+revoke all on function public.review_verification(uuid, text, text, jsonb, boolean) from public, anon;
+grant execute on function public.review_verification(uuid, text, text, jsonb, boolean) to authenticated;
+
+-- Revocation also clears bank_name_matched / host_bank_matched.
+create or replace function public.admin_revoke_verification(p_host_id uuid, p_reason text)
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+	if not public.is_admin() then
+		perform private.fail('not_allowed');
+	end if;
+	if p_reason is null or char_length(btrim(p_reason)) < 5 then
+		perform private.fail('reason_required');
+	end if;
+	update public.hosts set verified_at = null, bank_name_matched = false
+	where id = p_host_id and verified_at is not null;
+	if not found then
+		perform private.fail('not_verified');
+	end if;
+	update public.campaigns set host_verified = false, host_bank_matched = false where host_id = p_host_id;
+	perform private.log_admin_action('admin', 'verification_revoked', 'host', p_host_id, btrim(p_reason));
+end;
+$$;
+
+-- Purge all uploaded verification files including optional org_doc_path.
+create or replace function public.verification_files_due_for_purge(p_limit integer default 200)
+returns table(id uuid, paths text[])
+language sql stable security definer set search_path = '' as $$
+	select v.id, array_remove(array[v.id_path, v.selfie_path, v.org_doc_path], null)
+	from public.host_verifications v
+	where v.purged_at is null and (
+		v.purge_after <= now()
+		or (v.status = 'collecting' and v.slot_expires_at < now() - interval '1 hour')
+	)
+	order by v.purge_after nulls first
+	limit greatest(1, least(p_limit, 1000));
+$$;

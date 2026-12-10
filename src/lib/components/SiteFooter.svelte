@@ -62,7 +62,7 @@
 				<h2>Donors</h2>
 				<a href={resolve('/discover')}>Discover fundraisers</a>
 				<a href={resolve('/#how')}>How ChipIn works</a>
-				<a href={resolve('/#trust')}>Trust &amp; safety</a>
+				<a href={resolve('/trust')}>Trust &amp; verification</a>
 				<a href={resolve('/#faq')}>Questions</a>
 				<InstallApp variant="link" />
 			</div>

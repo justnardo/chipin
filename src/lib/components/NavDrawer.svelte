@@ -298,12 +298,12 @@
 						</a>
 					</li>
 					<li>
-						<a class="row" href={resolve('/#trust')} onclick={close}>
+						<a class="row" href={resolve('/trust')} onclick={close}>
 							<svg viewBox="0 0 24 24" aria-hidden="true">
 								<path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.2 7.5 9.5 4.3-1.3 7.5-4.9 7.5-9.5V6L12 3Z" />
 								<path d="m9 12 2 2 4-4" />
 							</svg>
-							<span>Trust and safety</span>
+							<span>Trust &amp; verification</span>
 							<svg class="row-chev" viewBox="0 0 24 24" aria-hidden="true">
 								<path d="m9 6 6 6-6 6" />
 							</svg>

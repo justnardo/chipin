@@ -1,13 +1,15 @@
 <script lang="ts">
 	/**
-	 * The host's way to the Verified host badge: a photo of a government ID and
-	 * a selfie holding it, reviewed by ChipIn.
+	 * The host's way to earn the Verified host or Verified organisation badge:
+	 * - Individual host: photo of a government ID + selfie holding it.
+	 * - Organisation (church, NPO, school, community group): organisation name +
+	 *   official registration/letterhead document + authorised officer's ID & selfie.
 	 *
-	 * Verification is optional. Unverified hosts keep every feature; the badge
-	 * only shows donors that ChipIn checked who the host is, and lists their
-	 * campaigns first. The photos go to a private bucket nobody else can read
-	 * and are deleted as soon as ChipIn decides.
+	 * Reviewers also check whether the verified legal/organisation name matches
+	 * the host's receiving bank account name. All uploaded documents sit in a
+	 * locked private bucket and are deleted as soon as ChipIn decides.
 	 */
+	import { resolve } from '$app/paths';
 	import Field from '$lib/components/Field.svelte';
 	import StatusChip from '$lib/components/StatusChip.svelte';
 	import VerifiedBadge from '$lib/components/VerifiedBadge.svelte';
@@ -17,20 +19,25 @@
 		loadVerification,
 		submitVerification,
 		type HostVerification,
-		type IdType
+		type IdType,
+		type VerificationKind
 	} from '$lib/data';
 
 	let status = $state<HostVerification | null>(null);
 	let loaded = $state(false);
 	let formOpen = $state(false);
+	let kind = $state<VerificationKind>('person');
+	let orgName = $state('');
 	let idType = $state<IdType>('passport');
 	let idPhoto = $state<File | null>(null);
 	let selfie = $state<File | null>(null);
+	let orgDoc = $state<File | null>(null);
 	let sending = $state(false);
 	let error = $state('');
 
 	async function refresh() {
 		status = await loadVerification();
+		if (status?.kind) kind = status.kind;
 		loaded = true;
 	}
 
@@ -46,15 +53,27 @@
 	async function submit(event: SubmitEvent) {
 		event.preventDefault();
 		if (sending) return;
-		error = checkPhoto(idPhoto, 'photo of your ID') || checkPhoto(selfie, 'selfie');
-		if (error || !idPhoto || !selfie) return;
+		if (kind === 'organisation' && orgName.trim().length < 2) {
+			error = 'Enter your registered church, charity, school, or organisation name.';
+			return;
+		}
+		error =
+			checkPhoto(idPhoto, 'photo of your ID') ||
+			checkPhoto(selfie, 'selfie') ||
+			(kind === 'organisation' ? checkPhoto(orgDoc, 'organisation document') : '');
+		if (error || !idPhoto || !selfie || (kind === 'organisation' && !orgDoc)) return;
 		sending = true;
-		error = await submitVerification(idType, idPhoto, selfie);
+		error = await submitVerification(idType, idPhoto, selfie, {
+			kind,
+			orgName: kind === 'organisation' ? orgName.trim() : '',
+			orgDoc: kind === 'organisation' ? orgDoc : null
+		});
 		sending = false;
 		if (error) return;
 		formOpen = false;
 		idPhoto = null;
 		selfie = null;
+		orgDoc = null;
 		await refresh();
 	}
 
@@ -65,9 +84,14 @@
 {#if loaded && status}
 	<section class="card verify" aria-labelledby="verify-title">
 		<div class="head">
-			<h2 id="verify-title">Verified host badge</h2>
+			<div>
+				<h2 id="verify-title">
+					{status.kind === 'organisation' ? 'Verified organisation badge' : 'Verified host badge'}
+				</h2>
+				<a class="guide-link" href={resolve('/trust')}>How verification works →</a>
+			</div>
 			{#if status.state === 'approved'}
-				<VerifiedBadge size="sm" />
+				<VerifiedBadge size="sm" kind={status.kind} bankMatched={status.bankNameMatched} />
 			{:else if status.state === 'pending'}
 				<StatusChip label="With ChipIn for review" tone="pending" />
 			{:else if status.state === 'rejected'}
@@ -77,24 +101,29 @@
 
 		{#if status.state === 'approved'}
 			<p>
-				You were verified on {date(status.verifiedAt)}. The badge shows on all your campaigns, and
-				they are listed first on ChipIn.
+				You were verified on {date(status.verifiedAt)}. Your badge shows on all your campaigns, and
+				they are listed first on ChipIn.{status.bankNameMatched
+					? ' Your receiving bank account name is also matched to your verified details.'
+					: ''}
 			</p>
 		{:else if status.state === 'pending'}
 			<p>
-				ChipIn has your photos{status.submittedAt ? ` from ${date(status.submittedAt)}` : ''} and will
-				email you when it has decided, usually within a day. Your campaigns work as normal in the meantime.
+				ChipIn has your verification documents{status.submittedAt
+					? ` from ${date(status.submittedAt)}`
+					: ''} and will email you when a reviewer has decided, usually within a day. Your campaigns work
+				as normal in the meantime.
 			</p>
 		{:else}
 			{#if status.state === 'rejected'}
 				<p class="note-box">
-					<strong>ChipIn could not verify your ID yet.</strong>
+					<strong>ChipIn could not verify your details yet.</strong>
 					{status.note ? ` ${status.note}` : ''} You can try again with clearer photos.
 				</p>
 			{:else}
 				<p>
-					Show donors that ChipIn has checked who you are. Verified hosts get a badge on their
-					campaigns and are listed first. It is optional: you can keep fundraising without it.
+					Show donors that ChipIn checked who you are — and matched your receiving bank account name
+					to your verified identity or organisation. Verified hosts get a badge on every campaign
+					and are listed first. It is optional: you can keep fundraising without it.
 				</p>
 			{/if}
 
@@ -104,7 +133,63 @@
 				</button>
 			{:else}
 				<form class="form" onsubmit={submit} novalidate>
-					<Field label="Which ID are you using?">
+					<fieldset class="tier-fieldset">
+						<legend>Who is hosting these campaigns?</legend>
+						<div class="tier-pair" role="group" aria-label="Verification type">
+							<button
+								type="button"
+								class="tier-btn"
+								class:active={kind === 'person'}
+								aria-pressed={kind === 'person'}
+								onclick={() => (kind = 'person')}
+							>
+								<strong>Individual host</strong>
+								<span>Verified host · Government ID + selfie</span>
+							</button>
+							<button
+								type="button"
+								class="tier-btn"
+								class:active={kind === 'organisation'}
+								aria-pressed={kind === 'organisation'}
+								onclick={() => (kind = 'organisation')}
+							>
+								<strong>Church, charity, or school</strong>
+								<span>Verified organisation · Org proof + officer ID</span>
+							</button>
+						</div>
+					</fieldset>
+
+					{#if kind === 'organisation'}
+						<Field
+							label="Registered organisation name"
+							hint="Use the exact church, NPO, school, or community group name on your bank account."
+						>
+							<input
+								type="text"
+								maxlength="140"
+								placeholder="e.g. Rainbow Community Centre"
+								bind:value={orgName}
+								required
+							/>
+						</Field>
+
+						<Field
+							label="Organisation proof document"
+							hint="Photo of your Bahamas NPO certificate, church/school letterhead, or official authorisation letter."
+						>
+							<input
+								type="file"
+								accept="image/jpeg,image/png,image/webp"
+								onchange={(e) => (orgDoc = pick(e))}
+							/>
+						</Field>
+					{/if}
+
+					<Field
+						label={kind === 'organisation'
+							? 'Which government ID is the authorised officer using?'
+							: 'Which ID are you using?'}
+					>
 						<select bind:value={idType}>
 							{#each ID_TYPES as t (t.value)}
 								<option value={t.value}>{t.label}</option>
@@ -113,8 +198,8 @@
 					</Field>
 
 					<Field
-						label="Photo of your ID"
-						hint="The page with your photo and name. All four corners in view, no glare."
+						label={kind === 'organisation' ? 'Photo of officer’s ID' : 'Photo of your ID'}
+						hint="The page with photo and legal name. All four corners in view, no glare."
 					>
 						<input
 							type="file"
@@ -125,8 +210,10 @@
 					</Field>
 
 					<Field
-						label="A selfie holding your ID"
-						hint="Your face and the ID both clear in the same photo."
+						label={kind === 'organisation'
+							? 'Selfie of officer holding the ID'
+							: 'A selfie holding your ID'}
+						hint="Face and ID both clear in the same photo."
 					>
 						<input
 							type="file"
@@ -142,8 +229,9 @@
 								d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"
 							/></svg
 						>
-						Only ChipIn reviewers can see these photos, and they are deleted as soon as we decide. The
-						badge confirms who you are, not how the money is used.
+						Only ChipIn reviewers can see these photos, and they are deleted immediately after we decide.
+						We also check if your receiving bank account name matches your verified identity. The badge
+						confirms who you are, not how funds are used.
 					</p>
 
 					{#if error}
@@ -171,7 +259,7 @@
 	.head {
 		display: flex;
 		flex-wrap: wrap;
-		align-items: center;
+		align-items: start;
 		justify-content: space-between;
 		gap: var(--space-3);
 	}
@@ -179,6 +267,19 @@
 	h2 {
 		margin: 0;
 		font-size: var(--text-lg);
+	}
+
+	.guide-link {
+		display: inline-block;
+		margin-top: 2px;
+		color: var(--aqua-deep);
+		font-size: var(--text-xs);
+		font-weight: 700;
+		text-decoration: none;
+	}
+
+	.guide-link:hover {
+		text-decoration: underline;
 	}
 
 	p {
@@ -199,6 +300,64 @@
 	.form {
 		display: grid;
 		gap: var(--space-4);
+	}
+
+	.tier-fieldset {
+		display: grid;
+		gap: var(--space-2);
+		margin: 0;
+		padding: 0;
+		border: 0;
+	}
+
+	.tier-fieldset legend {
+		padding: 0;
+		font-size: var(--text-sm);
+		font-weight: 600;
+	}
+
+	.tier-pair {
+		display: grid;
+		gap: 10px;
+	}
+
+	@media (min-width: 560px) {
+		.tier-pair {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+	}
+
+	.tier-btn {
+		display: grid;
+		gap: 3px;
+		padding: 12px 14px;
+		border: 1.5px solid var(--border);
+		border-radius: var(--radius-md);
+		background: var(--paper);
+		color: var(--ink);
+		text-align: left;
+		cursor: pointer;
+		transition:
+			border-color var(--dur-fast) var(--ease),
+			background-color var(--dur-fast) var(--ease);
+	}
+
+	.tier-btn strong {
+		font-size: var(--text-sm);
+	}
+
+	.tier-btn span {
+		color: var(--ink-60);
+		font-size: var(--text-xs);
+	}
+
+	.tier-btn:hover {
+		border-color: var(--aqua-deep);
+	}
+
+	.tier-btn.active {
+		border-color: var(--aqua-deep);
+		background: var(--aqua-tint);
 	}
 
 	input[type='file'] {

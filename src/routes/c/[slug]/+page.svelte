@@ -8,6 +8,7 @@
 	import { browser } from '$app/environment';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
+	import AccountabilityStrip from '$lib/components/AccountabilityStrip.svelte';
 	import Avatar from '$lib/components/Avatar.svelte';
 	import ProgressCoinBar from '$lib/components/ProgressCoinBar.svelte';
 	import ReportCampaign from '$lib/components/ReportCampaign.svelte';
@@ -235,10 +236,20 @@
 								</span>
 							{/if}
 							{#if campaign.hostVerified}
-								<VerifiedBadge size="sm" />
+								<VerifiedBadge
+									size="sm"
+									kind={campaign.hostKind}
+									bankMatched={campaign.hostBankMatched}
+								/>
 							{/if}
 						</div>
 					</div>
+
+					<AccountabilityStrip
+						confirmedGifts={supporters ?? (recent.length > 0 ? recent.length : null)}
+						verifiedCohosts={cohosts.filter((c) => !c.isOwner && c.verified).length}
+						bankMatched={campaign.hostBankMatched === true}
+					/>
 				</div>
 
 				<aside class="side-col" aria-label="Fundraiser progress and actions">

@@ -64,11 +64,11 @@
 		<img src={image} alt={imageAlt} loading="lazy" width="832" height="832" />
 		<StatusChip label={category} tone="active" />
 		{#if hostVerified}
-			<span class="verified">
+			<span class="verified" class:org={hostKind === 'organisation'}>
 				<svg viewBox="0 0 16 16" aria-hidden="true"
 					><circle cx="8" cy="8" r="7" /><path d="m4.9 8.2 2.1 2.1 4.1-4.3" /></svg
 				>
-				Verified host
+				{hostKind === 'organisation' ? 'Verified organisation' : 'Verified host'}
 			</span>
 		{/if}
 	</div>
