@@ -72,6 +72,19 @@ export function shiftMonth(
 	return { year: d.getFullYear(), month: d.getMonth() };
 }
 
+/** Format today +/- offsetDays on the browser's local calendar as YYYY-MM-DD. */
+export function localIsoDay(offsetDays = 0, now: Date = new Date()): string {
+	return toIsoDate(now.getFullYear(), now.getMonth(), now.getDate() + offsetDays);
+}
+
+/** Whether iso is a valid calendar date within the optional inclusive [min, max] bounds. */
+export function isDateInRange(iso: string, min = '', max = ''): boolean {
+	if (!parseIsoDate(iso)) return false;
+	if (min && iso < min) return false;
+	if (max && iso > max) return false;
+	return true;
+}
+
 /** Whether any day in (year, month) falls within the optional [min, max] bounds. */
 export function monthInBounds(year: number, month: number, min = '', max = ''): boolean {
 	const first = toIsoDate(year, month, 1);

@@ -8,6 +8,7 @@
 	import ReceiptScanner from '$lib/components/ReceiptScanner.svelte';
 	import ShareButtons from '$lib/components/ShareButtons.svelte';
 	import BankMark from '$lib/components/BankMark.svelte';
+	import { isDateInRange, localIsoDay } from '$lib/calendar';
 	import { getBank, resolveRail, settlementWindow } from '$lib/prototype/banks';
 	import { accountTail, type ReceivingAccount } from '$lib/prototype/campaigns';
 	import { screenshotContributed, type ExtractedReceipt } from '$lib/prototype/receipt';
@@ -271,6 +272,11 @@
 		}
 		if (!transferDate) {
 			error = 'Choose the date you sent the transfer.';
+			return;
+		}
+		const todayLocal = localIsoDay(0);
+		if (!isDateInRange(transferDate, '', todayLocal)) {
+			error = 'The transfer date cannot be in the future. Choose the date you sent it.';
 			return;
 		}
 		error = '';

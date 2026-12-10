@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
 	buildMonthGrid,
 	formatDisplayDate,
+	isDateInRange,
+	localIsoDay,
 	monthInBounds,
 	parseIsoDate,
 	shiftMonth,
@@ -42,6 +44,22 @@ describe('calendar helpers', () => {
 		expect(monthInBounds(2026, 10, '2026-12-11', '2027-12-10')).toBe(false);
 		expect(monthInBounds(2026, 11, '2026-12-11', '2027-12-10')).toBe(true);
 		expect(monthInBounds(2028, 0, '2026-12-11', '2027-12-10')).toBe(false);
+	});
+
+	it('validates dates against inclusive min/max bounds', () => {
+		expect(isDateInRange('2026-12-10', '', '2026-12-10')).toBe(true);
+		expect(isDateInRange('2026-12-11', '', '2026-12-10')).toBe(false);
+		expect(isDateInRange('2031-05-01', '', '2026-12-10')).toBe(false);
+		expect(isDateInRange('2026-12-10', '2026-12-11', '2027-12-10')).toBe(false);
+		expect(isDateInRange('2026-12-11', '2026-12-11', '2027-12-10')).toBe(true);
+		expect(isDateInRange('2026-02-30', '', '2026-12-10')).toBe(false);
+	});
+
+	it('computes offset local calendar days cleanly across month boundaries', () => {
+		const jan1 = new Date(2027, 0, 1, 22, 30, 0);
+		expect(localIsoDay(0, jan1)).toBe('2027-01-01');
+		expect(localIsoDay(-1, jan1)).toBe('2026-12-31');
+		expect(localIsoDay(1, jan1)).toBe('2027-01-02');
 	});
 
 	it('formats a readable display date', () => {

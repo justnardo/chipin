@@ -10,6 +10,7 @@
 		buildMonthGrid,
 		formatDisplayDate,
 		formatMonthHeading,
+		isDateInRange,
 		monthInBounds,
 		parseIsoDate,
 		shiftMonth
@@ -46,20 +47,22 @@
 
 	const todayIso = $derived(today || nassauDay(0));
 
-	function initialMonth(): { year: number; month: number } {
-		const anchor = parseIsoDate(value) ?? parseIsoDate(min) ?? parseIsoDate(todayIso);
+	function anchorMonth(): { year: number; month: number } {
+		const validValue = value && isDateInRange(value, min, max) ? parseIsoDate(value) : null;
+		const anchor = validValue ?? parseIsoDate(min) ?? parseIsoDate(max) ?? parseIsoDate(todayIso);
 		if (anchor) return { year: anchor.year, month: anchor.month };
 		const now = new Date();
 		return { year: now.getFullYear(), month: now.getMonth() };
 	}
 
 	let open = $state(false);
-	let viewYear = $state(initialMonth().year);
-	let viewMonth = $state(initialMonth().month);
+	let viewYear = $state(anchorMonth().year);
+	let viewMonth = $state(anchorMonth().month);
 	let rootEl = $state<HTMLDivElement | null>(null);
 	let triggerEl = $state<HTMLButtonElement | null>(null);
 	let popoverEl = $state<HTMLDivElement | null>(null);
 
+	const outOfRange = $derived(Boolean(value && !isDateInRange(value, min, max)));
 	const displayText = $derived(formatDisplayDate(value));
 	const monthTitle = $derived(formatMonthHeading(viewYear, viewMonth));
 	const cells = $derived(buildMonthGrid(viewYear, viewMonth, { min, max, today: todayIso }));
@@ -70,11 +73,9 @@
 	const canNext = $derived(monthInBounds(nextTarget.year, nextTarget.month, min, max));
 
 	function openPicker() {
-		const anchor = parseIsoDate(value) ?? parseIsoDate(min) ?? parseIsoDate(todayIso);
-		if (anchor) {
-			viewYear = anchor.year;
-			viewMonth = anchor.month;
-		}
+		const anchor = anchorMonth();
+		viewYear = anchor.year;
+		viewMonth = anchor.month;
 		open = true;
 		requestAnimationFrame(() => {
 			popoverEl?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -144,7 +145,12 @@
 <svelte:window onpointerdown={handleWindowPointerDown} onkeydown={handleKeydown} />
 
 <div class="date-picker" bind:this={rootEl}>
-	<div class="trigger-wrap" class:is-open={open} class:has-value={Boolean(value)}>
+	<div
+		class="trigger-wrap"
+		class:is-open={open}
+		class:is-invalid={outOfRange}
+		class:has-value={Boolean(value)}
+	>
 		<button
 			bind:this={triggerEl}
 			{id}
@@ -152,6 +158,7 @@
 			class="trigger"
 			aria-haspopup="dialog"
 			aria-expanded={open}
+			aria-invalid={outOfRange ? 'true' : undefined}
 			aria-label={displayText ? `${ariaLabel}: ${displayText}` : ariaLabel}
 			onclick={togglePicker}
 		>
@@ -295,6 +302,11 @@
 	.trigger-wrap:focus-within {
 		border-color: var(--aqua-deep);
 		box-shadow: 0 0 0 3px var(--aqua-tint);
+	}
+
+	.trigger-wrap.is-invalid {
+		border-color: var(--status-dispute);
+		box-shadow: 0 0 0 3px var(--dispute-tint);
 	}
 
 	.trigger {
