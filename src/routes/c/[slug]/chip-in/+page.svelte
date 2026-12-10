@@ -1133,8 +1133,10 @@
 		width: 100%;
 		min-width: 0;
 		border: 0;
+		border-radius: 0;
 		padding: 0;
 		background: transparent;
+		box-shadow: none;
 		color: var(--ink);
 		font-family: var(--font-display);
 		font-size: clamp(2.1rem, 6vw, 2.75rem);
@@ -1142,7 +1144,10 @@
 		font-variant-numeric: tabular-nums;
 	}
 
+	.amount-box input:hover,
 	.amount-box input:focus {
+		border: 0;
+		box-shadow: none;
 		outline: none;
 	}
 

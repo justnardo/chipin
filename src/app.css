@@ -186,9 +186,7 @@ select {
  * form. Everything 44px and over now shares one radius; --radius-sm is for
  * small tags and inline chips.
  */
-input:not([type='checkbox']):not([type='radio']),
-textarea,
-select {
+:where(input:not([type='checkbox']):not([type='radio']), textarea, select) {
 	min-height: var(--control-md);
 	padding: var(--space-3);
 	border: 1px solid var(--border);
@@ -200,15 +198,11 @@ select {
 		box-shadow var(--dur-fast) var(--ease);
 }
 
-input:hover:not(:disabled),
-textarea:hover:not(:disabled),
-select:hover:not(:disabled) {
+:where(input:hover:not(:disabled), textarea:hover:not(:disabled), select:hover:not(:disabled)) {
 	border-color: var(--border-strong);
 }
 
-input:focus,
-textarea:focus,
-select:focus {
+:where(input:focus, textarea:focus, select:focus) {
 	border-color: var(--aqua-deep);
 	box-shadow: 0 0 0 3px var(--aqua-tint);
 	outline: none;
