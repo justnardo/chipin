@@ -13,6 +13,7 @@
 	 * that stays put.
 	 */
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import BrandMark from '$lib/components/BrandMark.svelte';
 	import Avatar from '$lib/components/Avatar.svelte';
 	import Button from '$lib/components/Button.svelte';
@@ -73,6 +74,15 @@
 	});
 
 	const me = $derived(session.me);
+	const pathname = $derived(page.url.pathname);
+	const discoverHref = resolve('/discover');
+	const hostHref = resolve('/host');
+	const defaultLinks: Array<{ label: string; href: string }> = [
+		{ label: 'How it works', href: resolve('/#how') },
+		{ label: 'Causes', href: resolve('/#causes') },
+		{ label: 'Trust', href: resolve('/#trust') }
+	];
+	const navLinks = $derived(links.length > 0 ? links : defaultLinks);
 </script>
 
 <div bind:this={sentinel} aria-hidden="true" class="sentinel"></div>
@@ -90,14 +100,18 @@
 		</a>
 
 		<nav class="desktop-nav" aria-label="Primary">
-			<a href={resolve('/discover')}>Discover</a>
-			{#if liveMode}
-				<a href={resolve('/host')}>Your campaigns</a>
-			{/if}
-			{#each links as link (link.href)}
-				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- caller resolves -->
-				<a href={link.href}>{link.label}</a>
+			<a href={discoverHref} aria-current={pathname === discoverHref ? 'page' : undefined}>
+				Discover
+			</a>
+			{#each navLinks as link (link.href)}
+				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- caller or defaultLinks resolves -->
+				<a href={link.href} aria-current={pathname === link.href ? 'page' : undefined}>
+					{link.label}
+				</a>
 			{/each}
+			<a href={hostHref} aria-current={pathname === hostHref ? 'page' : undefined}>
+				Your campaigns
+			</a>
 		</nav>
 
 		<div class="actions">
@@ -131,12 +145,13 @@
 				bind:this={toggle}
 				aria-haspopup="dialog"
 				aria-expanded={menuOpen}
+				aria-label="Open menu"
 				onclick={() => (menuOpen = true)}
 			>
-				<span class="visually-hidden">Open menu</span>
 				<svg viewBox="0 0 24 24" aria-hidden="true">
 					<path d="M4 7h16M4 12h16M4 17h10" />
 				</svg>
+				<span class="menu-label">Menu</span>
 				{#if me && me.unread + me.waiting > 0}
 					<span class="dot" aria-hidden="true"></span>
 				{/if}
@@ -249,10 +264,12 @@
 		text-decoration: none;
 	}
 
-	.desktop-nav a:hover {
+	.desktop-nav a:hover,
+	.desktop-nav a[aria-current='page'] {
 		color: var(--aqua-deep);
 		text-decoration: underline;
 		text-decoration-thickness: 2px;
+		text-underline-offset: 6px;
 	}
 
 	/* On the hero the bar is ink, so the links flip with it. */
@@ -260,13 +277,15 @@
 		color: var(--paper);
 	}
 
-	.site-header[data-transparent='true'] .desktop-nav a:hover {
+	.site-header[data-transparent='true'] .desktop-nav a:hover,
+	.site-header[data-transparent='true'] .desktop-nav a[aria-current='page'] {
 		color: var(--aqua-bright);
 	}
 
 	.site-header[data-transparent='true'] .menu-toggle {
 		border-color: rgb(251 247 238 / 45%);
 		background: rgb(251 247 238 / 12%);
+		color: var(--paper);
 	}
 
 	.site-header[data-transparent='true'] .menu-toggle:hover {
@@ -288,15 +307,24 @@
 	}
 
 	.menu-toggle {
-		display: grid;
-		width: var(--control-md);
+		position: relative;
+		display: inline-flex;
+		min-width: var(--control-md);
 		height: var(--control-md);
-		place-items: center;
+		align-items: center;
+		justify-content: center;
+		gap: 8px;
+		padding: 0;
 		border: 1px solid var(--border-strong);
 		border-radius: var(--radius-md);
 		background: var(--surface);
+		color: var(--ink);
+		font-size: var(--text-sm);
+		font-weight: 700;
 		cursor: pointer;
-		transition: background-color var(--dur-fast) var(--ease);
+		transition:
+			background-color var(--dur-fast) var(--ease),
+			border-color var(--dur-fast) var(--ease);
 	}
 
 	.menu-toggle:hover {
@@ -306,14 +334,15 @@
 	.menu-toggle svg {
 		width: 20px;
 		height: 20px;
+		flex: none;
 		fill: none;
 		stroke: var(--ink);
 		stroke-linecap: round;
 		stroke-width: 2;
 	}
 
-	.menu-toggle {
-		position: relative;
+	.menu-label {
+		display: none;
 	}
 
 	.dot {
@@ -357,7 +386,19 @@
 		}
 
 		.menu-toggle {
-			display: none;
+			height: var(--control-sm);
+			min-width: auto;
+			padding: 0 14px;
+			border-radius: var(--radius-full);
+		}
+
+		.menu-toggle svg {
+			width: 17px;
+			height: 17px;
+		}
+
+		.menu-label {
+			display: inline;
 		}
 	}
 </style>
