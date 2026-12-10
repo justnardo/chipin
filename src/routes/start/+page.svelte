@@ -16,7 +16,6 @@
 	import { getBank } from '$lib/prototype/banks';
 	import {
 		CAMPAIGN_ISLANDS,
-		COVER_PRESETS,
 		dollarsToGoalCents,
 		formatGoal,
 		type CampaignCategory,
@@ -24,6 +23,7 @@
 		type ReceivingAccount
 	} from '$lib/prototype/campaigns';
 	import { photoAlt, photoSrc, type PrototypePhotoId } from '$lib/prototype/photos';
+	import { prepareCoverImage, type PreparedCover } from '$lib/cover';
 	import {
 		ATTESTATION_FALLBACK,
 		createCampaign,
@@ -59,12 +59,10 @@
 	let attestation = $state<Attestation>(ATTESTATION_FALLBACK);
 	let attested = $state(false);
 
-	type CoverPresetId = (typeof COVER_PRESETS)[number]['id'];
-
 	/**
-	 * Step 1: pick what you are raising for, shown as sunlit Bahamian photo cards.
-	 * Each kind brings its own examples, story prompts, suggested goal, and
-	 * matching default cover photograph.
+	 * Step 1: pick what you are raising for, shown as sunlit Bahamian category cards.
+	 * Each kind brings its own examples, story prompts, and suggested goal.
+	 * Campaign cover photos are always uploaded by the host in Step 2.
 	 */
 	const causes: Array<{
 		id: CampaignCategory;
@@ -75,7 +73,6 @@
 		goal: string;
 		photo: PrototypePhotoId;
 		photoPos: string;
-		defaultCover: CoverPresetId;
 	}> = [
 		{
 			id: 'Medical',
@@ -89,8 +86,7 @@
 			],
 			goal: '10000',
 			photo: 'care',
-			photoPos: 'center 35%',
-			defaultCover: 'care'
+			photoPos: 'center 35%'
 		},
 		{
 			id: 'Community',
@@ -104,8 +100,7 @@
 			],
 			goal: '5000',
 			photo: 'table',
-			photoPos: 'center 60%',
-			defaultCover: 'friends'
+			photoPos: 'center 60%'
 		},
 		{
 			id: 'Education',
@@ -119,8 +114,7 @@
 			],
 			goal: '4000',
 			photo: 'reading',
-			photoPos: 'center 48%',
-			defaultCover: 'reading'
+			photoPos: 'center 48%'
 		},
 		{
 			id: 'Funeral',
@@ -134,8 +128,7 @@
 			],
 			goal: '6000',
 			photo: 'memorial',
-			photoPos: 'center 58%',
-			defaultCover: 'memorial'
+			photoPos: 'center 58%'
 		},
 		{
 			id: 'Emergency',
@@ -149,8 +142,7 @@
 			],
 			goal: '8000',
 			photo: 'food',
-			photoPos: 'center 42%',
-			defaultCover: 'food'
+			photoPos: 'center 42%'
 		},
 		{
 			id: 'Other',
@@ -164,8 +156,7 @@
 			],
 			goal: '3000',
 			photo: 'produce',
-			photoPos: 'center 58%',
-			defaultCover: 'kitchen'
+			photoPos: 'center 58%'
 		}
 	];
 
@@ -187,15 +178,13 @@
 	let location = $state('Nassau, The Bahamas');
 	let category = $state<CampaignCategory>('Community');
 	const cause = $derived(causes.find((c) => c.id === category) ?? causes[0]);
-	let coverPickedManually = $state(false);
 
 	function pickCause(id: CampaignCategory) {
 		const before = cause;
 		category = id;
 		const next = causes.find((c) => c.id === id) ?? causes[0];
-		// Only swap the suggested goal/cover if the host has not customized them.
+		// Only swap the suggested goal if the host has not customized it.
 		if (goalInput === before.goal || goalInput === '5000') goalInput = next.goal;
-		if (!coverPickedManually) coverId = next.defaultCover;
 		error = '';
 		step = 'basics';
 		if (browser) window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -218,7 +207,50 @@
 	const minEnd = nassauDay(1);
 	const maxEnd = nassauDay(365);
 	const previewDeadline = $derived(endDate ? deadlineLabel(endOfDayInNassau(endDate)) : '');
-	let coverId = $state<CoverPresetId>('friends');
+
+	/** Required host-uploaded cover photo (never pulled from site presets). */
+	let uploadedCover = $state<PreparedCover | null>(null);
+	let coverProcessing = $state(false);
+	let coverError = $state('');
+	let dragOver = $state(false);
+	let coverInputEl = $state<HTMLInputElement | null>(null);
+
+	async function handleCoverFile(file: File | null) {
+		if (!file) return;
+		coverError = '';
+		error = '';
+		coverProcessing = true;
+		try {
+			uploadedCover = await prepareCoverImage(file);
+		} catch (err) {
+			coverError =
+				err instanceof Error
+					? err.message
+					: 'Could not use that image. Try a JPG, PNG, or WebP photo.';
+		} finally {
+			coverProcessing = false;
+			if (coverInputEl) coverInputEl.value = '';
+		}
+	}
+
+	function onCoverChange(event: Event) {
+		const input = event.currentTarget as HTMLInputElement;
+		void handleCoverFile(input.files?.[0] ?? null);
+	}
+
+	function onCoverDrop(event: DragEvent) {
+		event.preventDefault();
+		dragOver = false;
+		const file = event.dataTransfer?.files?.[0] ?? null;
+		void handleCoverFile(file);
+	}
+
+	function removeCover() {
+		uploadedCover = null;
+		coverError = '';
+		if (coverInputEl) coverInputEl.value = '';
+	}
+
 	let error = $state('');
 	let publishing = $state(false);
 	let published = $state<{ slug: string; title: string; reviewPending: boolean } | null>(null);
@@ -289,7 +321,7 @@
 	const dirty = $derived(
 		step !== 'type' &&
 			step !== 'done' &&
-			Boolean(title.trim() || story.trim() || accounts.length > 0 || !formEmpty)
+			Boolean(title.trim() || story.trim() || uploadedCover || accounts.length > 0 || !formEmpty)
 	);
 	let leaveDialog = $state<HTMLDialogElement | null>(null);
 	let pendingLeave = $state<string | null>(null);
@@ -322,7 +354,6 @@
 		await goto(target);
 	}
 
-	const cover = $derived(COVER_PRESETS.find((c) => c.id === coverId) ?? COVER_PRESETS[0]);
 	const goalCents = $derived(dollarsToGoalCents(goalInput));
 	const publishedHref = $derived(published ? resolve('/c/[slug]', { slug: published.slug }) : '');
 	const storyLen = $derived(story.trim().length);
@@ -356,7 +387,17 @@
 			error = 'Pick an end date from tomorrow up to a year from now, or leave it blank.';
 			return;
 		}
+		if (coverProcessing) {
+			error = 'Please wait a moment while your cover photo finishes preparing.';
+			return;
+		}
+		if (!uploadedCover) {
+			coverError = 'A cover photo is required.';
+			error = 'Upload a cover photo for your fundraiser to continue.';
+			return;
+		}
 		error = '';
+		coverError = '';
 		step = 'banking';
 		if (browser) window.scrollTo({ top: 0, behavior: 'smooth' });
 	}
@@ -383,6 +424,10 @@
 
 	async function publish() {
 		if (goalCents === null || publishing) return;
+		if (!uploadedCover) {
+			error = 'Upload a cover photo for your fundraiser before publishing.';
+			return;
+		}
 		if (live && !attested) {
 			error = 'Tick the confirmation box before you submit.';
 			return;
@@ -397,9 +442,10 @@
 			category,
 			story: story.trim(),
 			goalCents,
-			coverImage: cover.image,
-			coverImageWide: cover.imageWide,
-			coverAlt: cover.alt,
+			coverImage: uploadedCover.dataUrl,
+			coverImageWide: uploadedCover.dataUrl,
+			coverBlob: uploadedCover.blob,
+			coverAlt: `${title.trim()} cover photo`,
 			attestationVersion: attestation.version,
 			endDate: endDate || undefined,
 			accounts
@@ -686,24 +732,94 @@
 							</div>
 
 							<fieldset class="cover-fieldset">
-								<legend>Choose a cover photo</legend>
-								<div class="covers">
-									{#each COVER_PRESETS as preset (preset.id)}
-										<label class="cover-option">
-											<input
-												type="radio"
-												name="cover"
-												value={preset.id}
-												bind:group={coverId}
-												onchange={() => (coverPickedManually = true)}
+								<legend>
+									Upload your campaign photo <span class="req-pill">Required</span>
+								</legend>
+								<p class="cover-hint">
+									Use your own real photo — no stock images. Location metadata is removed
+									automatically before saving.
+								</p>
+
+								<input
+									bind:this={coverInputEl}
+									id="cover-upload-input"
+									class="sr-input"
+									type="file"
+									accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
+									onchange={onCoverChange}
+								/>
+
+								{#if uploadedCover}
+									<div class="uploaded-box">
+										<div class="uploaded-frame">
+											<img
+												src={uploadedCover.dataUrl}
+												alt="Uploaded campaign cover preview"
+												width={uploadedCover.width}
+												height={uploadedCover.height}
 											/>
-											<img src={preset.image} alt={preset.alt} width="200" height="130" />
-											<span class="cover-check" aria-hidden="true">
-												<svg viewBox="0 0 16 16"><path d="m3.5 8.5 3 3 6-6.5" /></svg>
+											<span class="uploaded-badge">
+												<svg viewBox="0 0 16 16" aria-hidden="true">
+													<path d="m3.5 8.5 3 3 6-6.5" />
+												</svg>
+												Photo ready
 											</span>
-										</label>
-									{/each}
-								</div>
+										</div>
+										<div class="uploaded-bar">
+											<span class="uploaded-name">{uploadedCover.fileName}</span>
+											<div class="uploaded-actions">
+												<button
+													type="button"
+													class="cover-action"
+													onclick={() => coverInputEl?.click()}
+													disabled={coverProcessing}
+												>
+													Replace photo
+												</button>
+												<button
+													type="button"
+													class="cover-action danger"
+													onclick={removeCover}
+													disabled={coverProcessing}
+												>
+													Remove
+												</button>
+											</div>
+										</div>
+									</div>
+								{:else}
+									<label
+										for="cover-upload-input"
+										class="upload-dropzone"
+										class:drag-over={dragOver}
+										class:has-error={Boolean(coverError)}
+										ondragover={(e) => {
+											e.preventDefault();
+											dragOver = true;
+										}}
+										ondragleave={() => (dragOver = false)}
+										ondrop={onCoverDrop}
+									>
+										<span class="upload-icon" aria-hidden="true">
+											<svg viewBox="0 0 24 24">
+												<path d="M4 16.5V18a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-1.5" />
+												<path d="M12 15V4m0 0-4 4m4-4 4 4" />
+											</svg>
+										</span>
+										<strong class="upload-title">
+											{coverProcessing
+												? 'Preparing your photo…'
+												: 'Choose a photo from your device'}
+										</strong>
+										<span class="upload-sub">
+											Drag and drop or tap to browse · JPG, PNG, or WebP up to 15 MB
+										</span>
+									</label>
+								{/if}
+
+								{#if coverError}
+									<p class="cover-error" role="alert">{coverError}</p>
+								{/if}
 							</fieldset>
 
 							{#if error}
@@ -873,6 +989,17 @@
 											.join(', ')})
 									</dd>
 								</div>
+								<div>
+									<dt>Cover photo</dt>
+									<dd class="summary-photo">
+										{#if uploadedCover}
+											<img src={uploadedCover.dataUrl} alt="" width="40" height="25" />
+											<span>Uploaded ✓</span>
+										{:else}
+											<span class="summary-missing">Missing</span>
+										{/if}
+									</dd>
+								</div>
 							</dl>
 
 							{#if live}
@@ -892,7 +1019,7 @@
 									type="button"
 									class="btn-primary"
 									onclick={publish}
-									disabled={publishing || (live && !attested)}
+									disabled={publishing || !uploadedCover || (live && !attested)}
 								>
 									{#if live}
 										{publishing ? 'Submitting…' : 'Submit for review'}
@@ -938,8 +1065,29 @@
 							<p class="preview-label">Live preview · Updates as you type</p>
 						</div>
 						<article class="preview-card">
-							<div class="preview-media">
-								<img src={cover.image} alt={cover.alt} width="832" height="832" />
+							<div class="preview-media" class:empty={!uploadedCover}>
+								{#if uploadedCover}
+									<img
+										src={uploadedCover.dataUrl}
+										alt={`${title.trim() || cause.titleIdea} cover preview`}
+										width={uploadedCover.width}
+										height={uploadedCover.height}
+									/>
+								{:else}
+									<div class="preview-empty">
+										<svg viewBox="0 0 24 24" aria-hidden="true">
+											<rect x="3" y="5" width="18" height="14" rx="3" />
+											<circle cx="9" cy="10.5" r="1.5" />
+											<path d="m21 15-4.5-4.5L9 18" />
+										</svg>
+										<strong>Your campaign photo</strong>
+										<span>
+											{step === 'story'
+												? 'Add your own photo to preview it here'
+												: 'Upload your own photo in Step 2 · Story'}
+										</span>
+									</div>
+								{/if}
 								<StatusChip label={category} tone="active" />
 								<span class="preview-fee">0% fee</span>
 							</div>
@@ -993,15 +1141,16 @@
 	onclose={() => (pendingLeave = null)}
 >
 	<div class="leave-body">
-		<div class="leave-photo">
-			<img
-				src={photoSrc(cause.photo, 'wide')}
-				alt=""
-				width="1248"
-				height="593"
-				style:object-position={cause.photoPos}
-			/>
-		</div>
+		{#if uploadedCover}
+			<div class="leave-photo">
+				<img
+					src={uploadedCover.dataUrl}
+					alt=""
+					width={uploadedCover.width}
+					height={uploadedCover.height}
+				/>
+			</div>
+		{/if}
 		<h2 id="leave-title">Leave your campaign?</h2>
 		<p>You haven’t submitted it yet. If you leave now, what you’ve written will be lost.</p>
 		<button type="button" class="keep" onclick={keepEditing}>Keep editing</button>
@@ -1616,63 +1765,141 @@
 		font-weight: 600;
 	}
 
-	.covers {
-		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: var(--space-3);
+	.cover-fieldset legend {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		padding: 0;
 	}
 
-	@media (min-width: 600px) {
-		.covers {
-			grid-template-columns: repeat(4, minmax(0, 1fr));
-		}
+	.req-pill {
+		padding: 2px 8px;
+		border-radius: var(--radius-full);
+		background: var(--gold-tint);
+		color: #7c5200;
+		font-size: 11px;
+		font-weight: 800;
+		text-transform: uppercase;
+		letter-spacing: 0.04em;
 	}
 
-	.cover-option {
-		position: relative;
-		margin: 0;
-		cursor: pointer;
+	.cover-hint {
+		margin: 4px 0 0;
+		color: var(--ink-60);
+		font-size: var(--text-xs);
+		font-weight: 400;
+		line-height: 1.5;
 	}
 
-	.cover-option input {
+	.sr-input {
 		position: absolute;
-		inset: 0;
-		opacity: 0;
-		cursor: pointer;
+		width: 1px;
+		height: 1px;
+		padding: 0;
+		margin: -1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		border: 0;
+		white-space: nowrap;
 	}
 
-	.cover-option img {
-		display: block;
-		width: 100%;
-		aspect-ratio: 4 / 3;
-		border: 2px solid var(--line);
-		border-radius: var(--radius-md);
-		object-fit: cover;
-		object-position: center 55%;
+	.upload-dropzone {
+		display: grid;
+		justify-items: center;
+		gap: 6px;
+		padding: clamp(24px, 4vw, 34px) var(--space-4);
+		border: 2px dashed var(--border-strong);
+		border-radius: var(--radius-lg);
+		background: var(--paper);
+		text-align: center;
+		cursor: pointer;
 		transition:
 			border-color var(--dur-fast) var(--ease),
-			box-shadow var(--dur-fast) var(--ease);
+			background-color var(--dur-fast) var(--ease);
 	}
 
-	.cover-check {
-		position: absolute;
-		top: 6px;
-		right: 6px;
+	.upload-dropzone:hover,
+	.upload-dropzone.drag-over {
+		border-color: var(--aqua-deep);
+		background: var(--aqua-tint);
+	}
+
+	.upload-dropzone.has-error {
+		border-color: var(--status-disputed);
+		background: #fdf4f2;
+	}
+
+	.upload-icon {
 		display: grid;
-		width: 24px;
-		height: 24px;
+		width: 48px;
+		height: 48px;
+		margin-bottom: 4px;
 		place-items: center;
 		border-radius: 50%;
-		background: var(--aqua-deep);
-		color: white;
-		opacity: 0;
-		transform: scale(0.8);
-		transition:
-			opacity var(--dur-fast) var(--ease),
-			transform var(--dur-fast) var(--ease);
+		background: var(--surface);
+		border: 1px solid var(--line);
+		color: var(--aqua-deep);
 	}
 
-	.cover-check svg {
+	.upload-icon svg {
+		width: 22px;
+		height: 22px;
+		fill: none;
+		stroke: currentColor;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+		stroke-width: 2.1;
+	}
+
+	.upload-title {
+		color: var(--ink);
+		font-size: var(--text-base);
+		font-weight: 700;
+	}
+
+	.upload-sub {
+		color: var(--ink-60);
+		font-size: var(--text-xs);
+		font-weight: 500;
+	}
+
+	.uploaded-box {
+		overflow: hidden;
+		border: 1.5px solid var(--aqua-deep);
+		border-radius: var(--radius-lg);
+		background: var(--paper);
+	}
+
+	.uploaded-frame {
+		position: relative;
+		aspect-ratio: 16 / 10;
+		background: var(--paper-2);
+		overflow: hidden;
+	}
+
+	.uploaded-frame img {
+		display: block;
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+	}
+
+	.uploaded-badge {
+		position: absolute;
+		top: var(--space-3);
+		left: var(--space-3);
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
+		padding: 4px 10px;
+		border-radius: var(--radius-full);
+		background: var(--aqua-deep);
+		color: white;
+		font-size: var(--text-xs);
+		font-weight: 700;
+	}
+
+	.uploaded-badge svg {
 		width: 14px;
 		height: 14px;
 		fill: none;
@@ -1682,14 +1909,87 @@
 		stroke-width: 2.5;
 	}
 
-	.cover-option:has(input:checked) img {
-		border-color: var(--aqua-deep);
-		box-shadow: 0 0 0 3px var(--aqua-tint);
+	.uploaded-bar {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-2);
+		padding: var(--space-3) var(--space-4);
+		background: var(--surface);
+		border-top: 1px solid var(--line);
 	}
 
-	.cover-option:has(input:checked) .cover-check {
-		opacity: 1;
-		transform: scale(1);
+	.uploaded-name {
+		min-width: 0;
+		flex: 1 1 160px;
+		color: var(--ink-60);
+		font-size: var(--text-xs);
+		font-weight: 600;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.uploaded-actions {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+	}
+
+	.cover-action {
+		min-height: 36px;
+		padding: 0 12px;
+		border: 1px solid var(--border);
+		border-radius: var(--radius-full);
+		background: var(--paper);
+		color: var(--ink);
+		font-family: var(--font-body);
+		font-size: var(--text-xs);
+		font-weight: 700;
+		cursor: pointer;
+	}
+
+	.cover-action:hover {
+		border-color: var(--aqua-deep);
+		background: var(--aqua-tint);
+		color: var(--aqua-deep);
+	}
+
+	.cover-action.danger {
+		color: var(--status-disputed);
+	}
+
+	.cover-action.danger:hover {
+		border-color: var(--status-disputed);
+		background: #fbeae7;
+		color: var(--status-disputed);
+	}
+
+	.cover-error {
+		margin: 0;
+		color: var(--status-disputed);
+		font-size: var(--text-xs);
+		font-weight: 600;
+	}
+
+	.summary-photo {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		color: var(--status-received);
+	}
+
+	.summary-photo img {
+		width: 40px;
+		height: 25px;
+		border-radius: 4px;
+		object-fit: cover;
+		border: 1px solid var(--line);
+	}
+
+	.summary-missing {
+		color: var(--status-disputed);
 	}
 
 	/* Banking step */
@@ -1996,6 +2296,45 @@
 		aspect-ratio: 16 / 10;
 		background: var(--paper-2);
 		overflow: hidden;
+	}
+
+	.preview-media.empty {
+		display: grid;
+		place-items: center;
+		background: radial-gradient(ellipse 80% 80% at 50% 45%, var(--paper) 0%, var(--paper-2) 100%);
+		border-bottom: 1px solid var(--line);
+	}
+
+	.preview-empty {
+		display: grid;
+		justify-items: center;
+		gap: 4px;
+		padding: var(--space-5);
+		text-align: center;
+		color: var(--ink-60);
+	}
+
+	.preview-empty svg {
+		width: 34px;
+		height: 34px;
+		margin-bottom: 4px;
+		fill: none;
+		stroke: var(--aqua-deep);
+		stroke-linecap: round;
+		stroke-linejoin: round;
+		stroke-width: 1.7;
+		opacity: 0.75;
+	}
+
+	.preview-empty strong {
+		color: var(--ink);
+		font-size: var(--text-sm);
+		font-weight: 700;
+	}
+
+	.preview-empty span {
+		font-size: var(--text-xs);
+		max-width: 26ch;
 	}
 
 	.preview-media img {

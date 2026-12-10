@@ -376,8 +376,8 @@ function loadSessionCampaigns(): PrototypeCampaign[] {
 	);
 }
 
-function saveSessionCampaigns(campaigns: PrototypeCampaign[]) {
-	writeList(STORAGE_KEY, campaigns);
+function saveSessionCampaigns(campaigns: PrototypeCampaign[]): boolean {
+	return writeList(STORAGE_KEY, campaigns);
 }
 
 export function slugifyTitle(title: string): string {
@@ -414,7 +414,11 @@ export function saveCampaign(
 	};
 	const all = loadSessionCampaigns().filter((c) => c.slug !== campaign.slug);
 	all.push(campaign);
-	saveSessionCampaigns(all);
+	if (!saveSessionCampaigns(all)) {
+		throw new Error(
+			'Your browser ran out of local storage space to save this campaign and cover photo. Try a smaller photo or clear old browser data.'
+		);
+	}
 	return campaign;
 }
 

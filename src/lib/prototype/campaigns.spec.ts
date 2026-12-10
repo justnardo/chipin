@@ -116,6 +116,18 @@ describe('campaign receiving accounts', () => {
 		// silently stops being demonstrated anywhere.
 		expect(usableAccounts(RAINBOW_CAMPAIGN).length).toBeGreaterThan(1);
 	});
+
+	it('throws instead of silently succeeding when localStorage quota is exceeded', () => {
+		const origSetItem = Storage.prototype.setItem;
+		Storage.prototype.setItem = () => {
+			throw new DOMException('Quota exceeded', 'QuotaExceededError');
+		};
+		try {
+			expect(() => saveCampaign({ ...BASE, receivingAccounts: [] })).toThrow(/storage space/i);
+		} finally {
+			Storage.prototype.setItem = origSetItem;
+		}
+	});
 });
 
 describe('catalogue money units', () => {

@@ -77,13 +77,14 @@ export function readList<T>(key: string): T[] {
 	}
 }
 
-export function writeList<T>(key: string, value: T[]): void {
+export function writeList<T>(key: string, value: T[]): boolean {
 	const active = store();
-	if (!active) return;
+	if (!active) return false;
 	try {
 		active.setItem(key, JSON.stringify(value));
+		return true;
 	} catch {
-		// Quota or private-mode failures are not worth breaking the flow over.
+		return false;
 	}
 }
 
