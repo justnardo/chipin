@@ -408,22 +408,33 @@ export async function createCampaign(
 		if (!input.coverImage.trim()) {
 			return { slug: '', reviewPending: false, error: 'Upload a cover photo for your fundraiser.' };
 		}
-		const saved = saveCampaign({
-			title: input.title,
-			hostName: input.hostDisplayName,
-			location: input.location,
-			island: input.island,
-			category: input.category,
-			story: input.story,
-			goalCents: input.goalCents,
-			coverImage: input.coverImage,
-			// Avoid duplicating a base64 data URL twice in localStorage; coverBand() falls back to coverImage.
-			coverImageWide: input.coverImage.startsWith('data:') ? undefined : input.coverImageWide,
-			coverAlt: input.coverAlt,
-			endsAt: input.endDate ? endOfDayInNassau(input.endDate) : undefined,
-			receivingAccounts: input.accounts
-		});
-		return { slug: saved.slug, reviewPending: false, error: '' };
+		try {
+			const saved = saveCampaign({
+				title: input.title,
+				hostName: input.hostDisplayName,
+				location: input.location,
+				island: input.island,
+				category: input.category,
+				story: input.story,
+				goalCents: input.goalCents,
+				coverImage: input.coverImage,
+				// Avoid duplicating a base64 data URL twice in localStorage; coverBand() falls back to coverImage.
+				coverImageWide: input.coverImage.startsWith('data:') ? undefined : input.coverImageWide,
+				coverAlt: input.coverAlt,
+				endsAt: input.endDate ? endOfDayInNassau(input.endDate) : undefined,
+				receivingAccounts: input.accounts
+			});
+			return { slug: saved.slug, reviewPending: false, error: '' };
+		} catch (err) {
+			return {
+				slug: '',
+				reviewPending: false,
+				error:
+					err instanceof Error
+						? err.message
+						: 'Could not save your campaign in this browser. Try a smaller photo or free up browser storage.'
+			};
+		}
 	}
 	try {
 		const db = supabase();
