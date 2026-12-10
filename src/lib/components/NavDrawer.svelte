@@ -240,22 +240,22 @@
 			<nav class="enter" style:--i="3" aria-label="Main">
 				<p class="nav-label">Explore ChipIn</p>
 				<ul>
+					<li>
+						<a class="row" href={resolve('/host')} onclick={close}>
+							<svg viewBox="0 0 24 24" aria-hidden="true">
+								<rect x="3.5" y="4.5" width="17" height="15" rx="3" />
+								<path d="M8 9.5h8M8 13.5h5" />
+							</svg>
+							<span>Your campaigns</span>
+							{#if signedIn && me && me.liveCampaigns > 0}
+								<span class="pill">{me.liveCampaigns} live</span>
+							{/if}
+							<svg class="row-chev" viewBox="0 0 24 24" aria-hidden="true">
+								<path d="m9 6 6 6-6 6" />
+							</svg>
+						</a>
+					</li>
 					{#if signedIn}
-						<li>
-							<a class="row" href={resolve('/host')} onclick={close}>
-								<svg viewBox="0 0 24 24" aria-hidden="true">
-									<rect x="3.5" y="4.5" width="17" height="15" rx="3" />
-									<path d="M8 9.5h8M8 13.5h5" />
-								</svg>
-								<span>Your campaigns</span>
-								{#if me && me.liveCampaigns > 0}
-									<span class="pill">{me.liveCampaigns} live</span>
-								{/if}
-								<svg class="row-chev" viewBox="0 0 24 24" aria-hidden="true">
-									<path d="m9 6 6 6-6 6" />
-								</svg>
-							</a>
-						</li>
 						<li>
 							<a class="row" href={resolve('/host#notifications')} onclick={close}>
 								<svg viewBox="0 0 24 24" aria-hidden="true">
