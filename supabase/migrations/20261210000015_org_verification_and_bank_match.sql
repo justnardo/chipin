@@ -43,16 +43,28 @@ alter table public.host_verifications
 	add column if not exists org_doc_path text unique,
 	add column if not exists bank_name_matched boolean not null default false;
 
--- Prevent hosts from setting verified_kind or bank_name_matched directly,
--- while permitting authorised reviewers (owner + agent) and system triggers.
+-- Restrict authenticated INSERT on public.hosts to editable profile columns so
+-- newly registered hosts cannot supply verified_at, verified_kind, or
+-- bank_name_matched, and enforce the same invariant in a BEFORE INSERT OR UPDATE
+-- trigger while permitting authorised reviewers and internal verification writes.
+revoke insert on public.hosts from authenticated;
+grant insert (id, display_name, phone, avatar_path, bio, kind) on public.hosts to authenticated;
+
 create or replace function private.protect_host_verification_columns()
 returns trigger language plpgsql set search_path = '' as $$
 begin
 	if auth.uid() is not null
 		and not public.is_reviewer()
 		and coalesce(current_setting('chipin.verification_write', true), '') <> 'on' then
-		if new.bank_name_matched is distinct from old.bank_name_matched
-			or new.verified_kind is distinct from old.verified_kind then
+		if tg_op = 'INSERT' then
+			if new.verified_at is not null
+				or new.verified_kind is not null
+				or new.bank_name_matched is distinct from false then
+				perform private.fail('not_allowed');
+			end if;
+		elsif new.verified_at is distinct from old.verified_at
+			or new.verified_kind is distinct from old.verified_kind
+			or new.bank_name_matched is distinct from old.bank_name_matched then
 			perform private.fail('not_allowed');
 		end if;
 	end if;
@@ -62,7 +74,7 @@ $$;
 
 drop trigger if exists hosts_protect_bank_match on public.hosts;
 create trigger hosts_protect_bank_match
-	before update on public.hosts
+	before insert or update on public.hosts
 	for each row execute function private.protect_host_verification_columns();
 
 -- Mirror host_verified and host_verified_kind onto newly inserted campaigns,
