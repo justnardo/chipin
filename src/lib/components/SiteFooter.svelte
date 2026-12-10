@@ -9,12 +9,6 @@
 	import { resolve } from '$app/paths';
 	import BrandMark from './BrandMark.svelte';
 	import InstallApp from './InstallApp.svelte';
-	import { PROTOTYPE_PHOTO_DISCLOSURE } from '$lib/prototype/photos';
-	import { liveMode } from '$lib/backend/config';
-
-	const disclosure = liveMode
-		? 'Illustrative cover imagery — scenes are illustrative and are not photographs of the campaigns they appear on.'
-		: PROTOTYPE_PHOTO_DISCLOSURE;
 
 	let { stickyBarClearance = false }: { stickyBarClearance?: boolean } = $props();
 
@@ -85,16 +79,19 @@
 				<p class="cov-eyebrow">Where we work</p>
 				<p class="cov-title">From Grand Bahama to Inagua.</p>
 				<p class="cov-body">
-					Built for every Bahamian bank, credit union, and SandDollar wallet — with diaspora support
-					from abroad. Growing across the Caribbean next.
+					Built for every major Bahamian bank — digital wallets &amp; local credit unions coming
+					soon. Growing across the Caribbean next.
 				</p>
 				<span class="cov-pill">0% platform fee</span>
 			</div>
 		</div>
 
-		<!-- Legal, disclosure & attribution -->
+		<!-- Legal & attribution -->
 		<div class="legal">
-			<p class="disclosure">{disclosure}</p>
+			<p class="legal-note">
+				ChipIn coordinates direct community giving across The Bahamas and never holds, pools, or
+				transmits funds.
+			</p>
 			<div class="legal-right">
 				<span class="credit">
 					Built by
@@ -292,8 +289,12 @@
 		border-top: 1px solid rgb(251 247 238 / 12%);
 	}
 
-	.disclosure {
+	.legal-note {
+		margin: 0;
 		max-width: 88ch;
+		color: var(--ink-40);
+		font-size: var(--text-xs);
+		line-height: 1.5;
 	}
 
 	.legal-right {

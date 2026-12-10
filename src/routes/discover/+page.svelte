@@ -15,7 +15,6 @@
 		type PrototypeCampaign
 	} from '$lib/prototype/campaigns';
 	import { dataMode, loadListedCampaigns, type CardCampaign } from '$lib/data';
-	import { PROTOTYPE_PHOTO_DISCLOSURE } from '$lib/prototype/photos';
 	import { campaignAttestedCents, loadReports } from '$lib/prototype/reports';
 
 	/**
@@ -172,19 +171,11 @@
 				<Button href={resolve('/start')}>Start a campaign</Button>
 				<Button variant="secondary" href="#featured">See featured</Button>
 			</div>
-			<!--
-				Above the cards on purpose. Every card below carries a photograph, and
-				the disclosure is what stops a picture of a preschool being read as
-				evidence for the fundraiser printed under it.
-			-->
 			{#if live}
 				<p class="disclosure">
-					Cover photos may be illustrative. ChipIn reviews every campaign and its bank details
-					before it appears here, but a host-marked total is the host's record, not a bank
-					confirmation.
+					ChipIn reviews every campaign and its bank details before it appears here, but a
+					host-marked total is the host's record, not a bank confirmation.
 				</p>
-			{:else}
-				<p class="disclosure">{PROTOTYPE_PHOTO_DISCLOSURE}</p>
 			{/if}
 		</div>
 	</section>

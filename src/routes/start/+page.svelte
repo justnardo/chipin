@@ -57,7 +57,6 @@
 	 */
 	let attestation = $state<Attestation>(ATTESTATION_FALLBACK);
 	let attested = $state(false);
-	import { PROTOTYPE_PHOTO_DISCLOSURE } from '$lib/prototype/photos';
 
 	/**
 	 * The first screen: pick what you are raising for, as picture cards. Each
@@ -544,13 +543,6 @@
 									</label>
 								{/each}
 							</div>
-							<!--
-						Carried here as well as beside the preview: below 1000px the
-						preview stacks after the whole form, so from this picker the
-						footer and the preview are both far below the fold. The covers
-						are eight real photographs, so the notice rides with them.
-					-->
-							<p class="disclosure">{PROTOTYPE_PHOTO_DISCLOSURE}</p>
 						</fieldset>
 						{#if error}
 							<p class="error" role="alert">{error}</p>
@@ -742,9 +734,7 @@
 						</div>
 					</article>
 					{#if live}
-						<p class="disclosure">Illustrative photo. Choose the one that fits your cause.</p>
-					{:else}
-						<p class="disclosure">{PROTOTYPE_PHOTO_DISCLOSURE}</p>
+						<p class="disclosure">Choose the photo that fits your cause.</p>
 					{/if}
 				</aside>
 			</div>

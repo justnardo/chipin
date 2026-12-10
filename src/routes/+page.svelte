@@ -29,14 +29,9 @@
 	import SiteHeader from '$lib/components/SiteHeader.svelte';
 	import StatusChip from '$lib/components/StatusChip.svelte';
 	import { deadlineLabel } from '$lib/deadline';
-	import { BANK_CHANNELS, type BankChannel } from '$lib/prototype/banks';
+	import { BANK_CHANNELS } from '$lib/prototype/banks';
 	import { catalogueCards } from '$lib/prototype/campaigns';
-	import {
-		PROTOTYPE_PHOTO_DISCLOSURE,
-		photoAlt,
-		photoSrc,
-		type PrototypePhotoId
-	} from '$lib/prototype/photos';
+	import { photoAlt, photoSrc, type PrototypePhotoId } from '$lib/prototype/photos';
 	import { dataMode, loadListedCampaigns, type CardCampaign } from '$lib/data';
 
 	const live = dataMode === 'live';
@@ -77,12 +72,6 @@
 
 	function causeHref(id: string): string {
 		return `${resolve('/discover')}?cause=${encodeURIComponent(id)}`;
-	}
-
-	function bankKindLabel(kind: BankChannel['kind']): string {
-		if (kind === 'wallet') return 'Digital wallet';
-		if (kind === 'credit-union') return 'Credit union';
-		return 'Local bank';
 	}
 
 	const money = new Intl.NumberFormat('en-BS', {
@@ -174,12 +163,12 @@
 		{
 			n: '01',
 			title: 'Start your page in five minutes',
-			body: 'Share your story, pick a cover photo, and list the Bahamian bank or SandDollar accounts you already use. A real person at ChipIn reviews every page before it goes live.',
+			body: 'Share your story, pick a cover photo, and list the Bahamian bank accounts you already use. A real person at ChipIn reviews every page before it goes live.',
 			photo: 'kitchen' as PrototypePhotoId,
 			photoPos: 'center 55%',
 			badge: 'Step 1 · Host setup',
 			captionTitle: 'Fit out the Fox Hill community kitchen',
-			captionMeta: 'Bank of The Bahamas + SandDollar linked · BSD $3,500 goal'
+			captionMeta: 'Bank of The Bahamas + RBC linked · BSD $3,500 goal'
 		},
 		{
 			n: '02',
@@ -255,7 +244,7 @@
 		}
 	];
 
-	const banks = BANK_CHANNELS.filter((b) => b.id !== 'other');
+	const banks = BANK_CHANNELS.filter((b) => b.kind === 'bank' && b.id !== 'other');
 
 	const trustPillars = [
 		{
@@ -522,7 +511,7 @@
 				<div class="pillar-text">
 					<p class="pillar-stat tabular">700+ islands</p>
 					<h2>Grand Bahama to Inagua</h2>
-					<p>Works across every local bank and SandDollar wallet, plus family giving abroad.</p>
+					<p>Works across every major Bahamian bank, plus family giving from abroad.</p>
 				</div>
 			</div>
 		</div>
@@ -671,12 +660,6 @@
 				{/each}
 			</div>
 		{/if}
-
-		<p class="disclosure grid-disclosure">
-			{live
-				? 'Cover photos may be illustrative. A total is what the host has confirmed arrived, not a bank statement.'
-				: PROTOTYPE_PHOTO_DISCLOSURE}
-		</p>
 	</section>
 
 	<!-- 4. How ChipIn works — Steps, Direct MoneyPath & Actual Bank Logos ---- -->
@@ -756,26 +739,50 @@
 				<MoneyPath />
 			</div>
 
-			<!-- Actual Bank & Payment Network Logos Showcase -->
+			<!-- Elevated Local Rails Showcase — 6 Major Bahamian Banks + Coming Soon -->
 			<div class="banks-showcase" aria-labelledby="banks-heading">
-				<div class="banks-head">
-					<p class="eyebrow">Local rails</p>
-					<h3 id="banks-heading">Works with every Bahamian bank, credit union &amp; wallet</h3>
-					<p>
-						Hosts can list every account they hold — supporters pick their own bank so transfers
-						often land the same day.
-					</p>
+				<div class="banks-panel">
+					<div class="banks-top">
+						<div class="banks-head">
+							<p class="eyebrow">Local rails</p>
+							<h3 id="banks-heading">Works with every major Bahamian bank.</h3>
+							<p>
+								Hosts list every account they hold — supporters pick their own bank so transfers
+								avoid cross-bank waits and often land the same day.
+							</p>
+						</div>
+						<div class="rail-speeds" aria-label="Typical settlement times">
+							<span class="speed-pill fast">
+								<span class="speed-dot" aria-hidden="true"></span>
+								Same bank · Often same day
+							</span>
+							<span class="speed-pill ach">
+								<span class="speed-dot" aria-hidden="true"></span>
+								Cross-bank ACH · 2–5 business days
+							</span>
+						</div>
+					</div>
+
+					<ul class="bank-logos-grid">
+						{#each banks as bank (bank.id)}
+							<li class="bank-logo-card" title={bank.name}>
+								<div class="logo-box">
+									<img src={asset(`/banks/logos/${bank.id}.svg`)} alt={bank.name} loading="lazy" />
+								</div>
+								<span class="bank-name">{bank.name}</span>
+							</li>
+						{/each}
+					</ul>
+
+					<div class="coming-soon-bar">
+						<span class="soon-badge">Coming soon</span>
+						<p>
+							Digital wallets &amp; local credit unions — <strong>SandDollar</strong>,
+							<strong>Kanoo</strong>, <strong>Omni Financial</strong>, and
+							<strong>Teachers &amp; Salaried Workers Co-op Credit Union</strong>.
+						</p>
+					</div>
 				</div>
-				<ul class="bank-logos-grid">
-					{#each banks as bank (bank.id)}
-						<li class="bank-logo-card" title={bank.name}>
-							<div class="logo-box">
-								<img src={asset(`/banks/logos/${bank.id}.svg`)} alt={bank.name} loading="lazy" />
-							</div>
-							<span class="bank-kind">{bankKindLabel(bank.kind)}</span>
-						</li>
-					{/each}
-				</ul>
 			</div>
 		</div>
 	</section>
@@ -1779,11 +1786,6 @@
 		}
 	}
 
-	.grid-disclosure {
-		margin-top: var(--space-5);
-		max-width: 90ch;
-	}
-
 	.empty-note {
 		color: var(--ink-60);
 	}
@@ -1969,17 +1971,33 @@
 		line-height: 1.55;
 	}
 
-	/* Actual Bahamian Bank & Network Logos Grid */
+	/* Elevated Local Rails Panel — 6 Main Bahamian Banks + Coming Soon */
 	.banks-showcase {
 		margin-top: var(--space-8);
 		padding-top: var(--space-7);
 		border-top: 1px solid var(--line);
 	}
 
+	.banks-panel {
+		display: grid;
+		gap: var(--space-6);
+		padding: clamp(22px, 4vw, 40px);
+		border: 1px solid var(--line);
+		border-radius: var(--radius-lg);
+		background: var(--surface);
+		box-shadow: var(--shadow-md);
+	}
+
+	.banks-top {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-end;
+		justify-content: space-between;
+		gap: var(--space-4) var(--space-6);
+	}
+
 	.banks-head {
-		max-width: 58ch;
-		margin: 0 auto var(--space-6);
-		text-align: center;
+		max-width: 52ch;
 	}
 
 	.banks-head h3 {
@@ -1991,7 +2009,44 @@
 		margin: 0;
 		color: var(--ink-60);
 		font-size: var(--text-sm);
-		line-height: 1.5;
+		line-height: 1.55;
+	}
+
+	.rail-speeds {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2);
+	}
+
+	.speed-pill {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		padding: 7px 14px;
+		border: 1px solid var(--line);
+		border-radius: var(--radius-full);
+		font-size: var(--text-xs);
+		font-weight: 700;
+		white-space: nowrap;
+	}
+
+	.speed-pill.fast {
+		border-color: rgb(5 163 155 / 32%);
+		background: var(--aqua-tint);
+		color: var(--aqua-deep);
+	}
+
+	.speed-pill.ach {
+		border-color: rgb(217 151 26 / 35%);
+		background: var(--gold-tint);
+		color: #7c5200;
+	}
+
+	.speed-dot {
+		width: 8px;
+		height: 8px;
+		border-radius: 50%;
+		background: currentColor;
 	}
 
 	.bank-logos-grid {
@@ -2008,8 +2063,8 @@
 		flex-direction: column;
 		align-items: center;
 		justify-content: space-between;
-		gap: 8px;
-		padding: 18px 16px 14px;
+		gap: 12px;
+		padding: 22px 18px 16px;
 		border: 1px solid var(--line);
 		border-radius: var(--radius-md);
 		background: #ffffff;
@@ -2029,36 +2084,64 @@
 	.logo-box {
 		display: flex;
 		width: 100%;
-		height: 44px;
+		height: 52px;
 		align-items: center;
 		justify-content: center;
 	}
 
 	.logo-box img {
 		display: block;
-		max-width: 90%;
-		max-height: 40px;
+		max-width: 88%;
+		max-height: 46px;
 		width: auto;
 		height: auto;
 		object-fit: contain;
 	}
 
-	.bank-kind {
+	.bank-name {
 		color: var(--ink-60);
-		font-size: 11px;
+		font-size: var(--text-xs);
 		font-weight: 600;
-		letter-spacing: 0.03em;
+		text-align: center;
+		line-height: 1.3;
 	}
 
-	@media (min-width: 640px) {
+	.coming-soon-bar {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-2) var(--space-3);
+		padding-top: var(--space-5);
+		border-top: 1px dashed var(--border);
+	}
+
+	.soon-badge {
+		padding: 4px 12px;
+		border-radius: var(--radius-full);
+		background: var(--paper-2);
+		color: var(--ink);
+		font-size: 11px;
+		font-weight: 800;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+		white-space: nowrap;
+	}
+
+	.coming-soon-bar p {
+		margin: 0;
+		color: var(--ink-60);
+		font-size: var(--text-sm);
+		line-height: 1.5;
+	}
+
+	.coming-soon-bar strong {
+		color: var(--ink);
+		font-weight: 600;
+	}
+
+	@media (min-width: 720px) {
 		.bank-logos-grid {
 			grid-template-columns: repeat(3, minmax(0, 1fr));
-		}
-	}
-
-	@media (min-width: 960px) {
-		.bank-logos-grid {
-			grid-template-columns: repeat(5, minmax(0, 1fr));
 			gap: var(--space-4);
 		}
 	}
