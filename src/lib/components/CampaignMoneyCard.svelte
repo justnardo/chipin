@@ -170,7 +170,7 @@
 							<span class="gift-meta">
 								<strong class="tabular">{money.format(topGift.amount)}</strong>
 								<span aria-hidden="true">·</span>
-								<span class="top-tag">Top gift</span>
+								<span class="top-tag">Top recent gift</span>
 							</span>
 						</div>
 					</li>
