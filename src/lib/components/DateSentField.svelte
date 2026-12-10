@@ -8,10 +8,11 @@
 	 * today or yesterday in almost every case — making them open an OS date wheel
 	 * to find today is friction on the one screen that must not have any.
 	 *
-	 * Quick-picks first, native picker behind "Another day". Deliberately still
-	 * the native picker: it is accessible, localised, and free, and building a
-	 * custom calendar would be worse on both counts for a low-bandwidth audience.
+	 * Quick-picks first, ChipIn's branded calendar behind "Another day" so the
+	 * picker looks and behaves identically on desktop and mobile browsers.
 	 */
+	import DatePicker from '$lib/components/DatePicker.svelte';
+
 	let { value = $bindable(''), id = 'transfer-date' }: { value?: string; id?: string } = $props();
 
 	function isoDay(offsetDays: number): string {
@@ -86,12 +87,18 @@
 	</div>
 
 	{#if showPicker || (isOther && value !== '')}
-		<label class="picker">
-			<span class="visually-hidden">Choose the date you sent the transfer</span>
+		<div class="picker">
 			<!-- max=today: you cannot have already sent a transfer in the future.
 			     The old field was unbounded and accepted 2031. -->
-			<input {id} type="date" bind:value max={today} />
-		</label>
+			<DatePicker
+				{id}
+				bind:value
+				max={today}
+				{today}
+				placeholder="Choose transfer date"
+				ariaLabel="Choose the date you sent the transfer"
+			/>
+		</div>
 	{/if}
 
 	{#if readable}
@@ -152,12 +159,6 @@
 	.picker {
 		display: block;
 		margin-top: var(--space-3);
-	}
-
-	.picker input {
-		width: 100%;
-		min-height: var(--control-lg);
-		appearance: none;
 	}
 
 	.echo {
