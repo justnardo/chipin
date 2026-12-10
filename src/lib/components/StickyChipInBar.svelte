@@ -12,7 +12,10 @@
 
 <div class="sticky" role="region" aria-label="Quick chip in">
 	<div class="inner">
-		<p>{receivedLabel}</p>
+		<div class="summary">
+			<p class="raised tabular">{receivedLabel}</p>
+			<p class="sub">0% fee · Direct to host's bank</p>
+		</div>
 		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved by the parent route -->
 		<a {href}>{label}</a>
 	</div>
@@ -34,8 +37,7 @@
 			min-height: var(--sticky-bar-height);
 			padding: var(--space-3) var(--space-4) calc(var(--space-3) + env(safe-area-inset-bottom));
 			border-top: 1px solid var(--line);
-			background: rgb(251 247 238 / 94%);
-			backdrop-filter: blur(10px);
+			background: var(--surface);
 			box-shadow: 0 -8px 24px rgb(12 27 26 / 10%);
 		}
 
@@ -44,28 +46,49 @@
 			max-width: 720px;
 			margin: 0 auto;
 			gap: var(--space-3);
-			grid-template-columns: 1fr auto;
+			grid-template-columns: minmax(0, 1fr) auto;
 			align-items: center;
 		}
 
-		p {
+		.summary {
+			min-width: 0;
+		}
+
+		.raised {
 			margin: 0;
-			color: var(--ink-60);
+			color: var(--ink);
 			font-size: var(--text-sm);
-			font-weight: 600;
+			font-weight: 800;
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
+		}
+
+		.sub {
+			margin: 1px 0 0;
+			color: var(--aqua-deep);
+			font-size: 11px;
+			font-weight: 700;
 		}
 
 		a {
-			display: grid;
+			display: inline-flex;
 			min-width: 140px;
 			min-height: 48px;
-			place-items: center;
-			padding: 0 var(--space-4);
-			border-radius: var(--radius-md);
+			align-items: center;
+			justify-content: center;
+			padding: 0 22px;
+			border-radius: var(--radius-full);
 			color: white;
 			background: var(--aqua-deep);
 			font-weight: 700;
+			font-size: var(--text-sm);
 			text-decoration: none;
+			white-space: nowrap;
+		}
+
+		a:active {
+			background: var(--aqua-press);
 		}
 	}
 </style>
