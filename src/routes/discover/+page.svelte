@@ -92,10 +92,53 @@
 		islandParam in CAMPAIGN_ISLANDS ? (islandParam as CampaignIsland) : 'all'
 	);
 
-	// Writable deriveds follow URL navigation changes while allowing instant in-page filtering.
-	let activeCategory = $derived(causeParam || 'All');
-	let activeIsland = $derived<CampaignIsland | 'all'>(urlIsland);
-	let searchInput = $derived(urlQuery);
+	// Sync filter state from URL (drawer/footer links, back/forward) while keeping typing smooth.
+	let activeCategory = $state('All');
+	let activeIsland = $state<CampaignIsland | 'all'>('all');
+	let searchInput = $state('');
+
+	$effect(() => {
+		activeCategory = causeParam || 'All';
+		activeIsland = urlIsland;
+		if (searchInput.trim() !== urlQuery) {
+			searchInput = urlQuery;
+		}
+	});
+
+	function syncUrl(nextCat: string, nextIsl: CampaignIsland | 'all', nextQ: string) {
+		if (!browser) return;
+		const parts: string[] = [];
+		if (nextCat !== 'All') parts.push(`cause=${encodeURIComponent(nextCat)}`);
+		if (nextIsl !== 'all') parts.push(`island=${encodeURIComponent(nextIsl)}`);
+		const trimmed = nextQ.trim();
+		if (trimmed) parts.push(`q=${encodeURIComponent(trimmed)}`);
+		const base = resolve('/discover');
+		const target = parts.length > 0 ? `${base}?${parts.join('&')}` : base;
+		const current = `${page.url.pathname}${page.url.search}`;
+		if (target !== current) {
+			// eslint-disable-next-line svelte/no-navigation-without-resolve -- base path resolved above
+			void goto(target, { replaceState: true, noScroll: true, keepFocus: true });
+		}
+	}
+
+	function selectCategory(next: string) {
+		activeCategory = next;
+		syncUrl(next, activeIsland, searchInput);
+	}
+
+	function selectIsland(next: CampaignIsland | 'all') {
+		activeIsland = next;
+		syncUrl(activeCategory, next, searchInput);
+	}
+
+	function onSearchInput() {
+		syncUrl(activeCategory, activeIsland, searchInput);
+	}
+
+	function clearSearch() {
+		searchInput = '';
+		syncUrl(activeCategory, activeIsland, '');
+	}
 
 	const query = $derived(searchInput.trim());
 
@@ -170,9 +213,7 @@
 		activeCategory = 'All';
 		activeIsland = 'all';
 		searchInput = '';
-		if (browser && page.url.search) {
-			void goto(resolve('/discover'), { replaceState: true, noScroll: true, keepFocus: true });
-		}
+		syncUrl('All', 'all', '');
 	}
 
 	let mine = $state<Array<PrototypeCampaign & { received: number; goal: number; href: string }>>(
@@ -226,6 +267,7 @@
 					<input
 						type="search"
 						bind:value={searchInput}
+						oninput={onSearchInput}
 						placeholder="Search by cause, family name, or island…"
 					/>
 					{#if searchInput}
@@ -233,7 +275,7 @@
 							type="button"
 							class="clear-search"
 							aria-label="Clear search"
-							onclick={() => (searchInput = '')}
+							onclick={clearSearch}
 						>
 							×
 						</button>
@@ -290,7 +332,7 @@
 					options={categoryOptions}
 					value={activeCategory}
 					label="Filter campaigns by category"
-					onchange={(next) => (activeCategory = next)}
+					onchange={selectCategory}
 				/>
 			</div>
 
@@ -304,7 +346,7 @@
 								class="island-pill"
 								class:active={activeIsland === opt.value}
 								aria-pressed={activeIsland === opt.value}
-								onclick={() => (activeIsland = opt.value as CampaignIsland | 'all')}
+								onclick={() => selectIsland(opt.value as CampaignIsland | 'all')}
 							>
 								<span>{opt.label}</span>
 								<span class="pill-count tabular">{opt.count}</span>
