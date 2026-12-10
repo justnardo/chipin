@@ -1,8 +1,9 @@
 <script lang="ts">
 	/**
 	 * A host's home: every campaign they have started, with its review status,
-	 * and the way into each one's report dashboard. Reviewers also get a link to
-	 * the approval queue here.
+	 * and the way into each one's report dashboard. In prototype mode, lists
+	 * browser-saved drafts plus the Rainbow demo so hosts can jump straight into
+	 * reviewing transfers.
 	 */
 	import { browser } from '$app/environment';
 	import { resolve } from '$app/paths';
@@ -23,13 +24,28 @@
 		loadMyTeamPages,
 		type CardCampaign
 	} from '$lib/data';
-	import { formatGoal } from '$lib/prototype/campaigns';
+	import { RAINBOW_CAMPAIGN, formatGoal, listSessionCampaigns } from '$lib/prototype/campaigns';
+	import { campaignAttestedCents, loadReports } from '$lib/prototype/reports';
 	import { refreshSession } from '$lib/session.svelte';
 
 	const live = dataMode === 'live';
 
+	type ProtoCampaignCard = {
+		slug: string;
+		title: string;
+		location: string;
+		category: string;
+		coverImage: string;
+		coverAlt: string;
+		received: number;
+		goal: number;
+		pendingCount: number;
+		isDemo: boolean;
+	};
+
 	let view = $state<'loading' | 'signed_out' | 'ready' | 'error'>(live ? 'loading' : 'ready');
 	let campaigns = $state<CardCampaign[]>([]);
+	let protoCampaigns = $state<ProtoCampaignCard[]>([]);
 	let myPages = $state<Awaited<ReturnType<typeof loadMyTeamPages>>>([]);
 	let reviewer = $state(false);
 
@@ -48,7 +64,7 @@
 			tone: 'pending',
 			note: 'A reviewer is looking at it now.'
 		},
-		active: { label: 'Live', tone: 'active', note: 'Share your link. Donors can chip in.' },
+		active: { label: 'Live', tone: 'active', note: 'Share your link. Supporters can chip in.' },
 		rejected: {
 			label: 'Not approved',
 			tone: 'disputed',
@@ -57,7 +73,7 @@
 		paused: {
 			label: 'Paused',
 			tone: 'paused',
-			note: 'Not taking contributions. A change to your bank details, or reports from the community, pause a campaign until ChipIn reviews it.'
+			note: 'Not taking contributions. A change to your bank details, or community reports, pause a campaign until ChipIn reviews it.'
 		},
 		goal_met: { label: 'Goal reached', tone: 'received', note: 'Well done.' },
 		expired: { label: 'Ended', tone: 'closed', note: 'This campaign has ended.' },
@@ -65,12 +81,22 @@
 		closed: { label: 'Closed', tone: 'closed', note: 'This campaign is closed.' }
 	};
 
+	const money = new Intl.NumberFormat('en-BS', {
+		style: 'currency',
+		currency: 'BSD',
+		maximumFractionDigits: 0
+	});
+
 	function statusOf(c: CardCampaign) {
 		return STATUS[c.status ?? 'draft'] ?? STATUS.draft;
 	}
 
 	function isPublic(c: CardCampaign): boolean {
 		return ['active', 'paused', 'goal_met', 'expired', 'closed'].includes(c.status ?? '');
+	}
+
+	function pct(received: number, goal: number): number {
+		return goal > 0 ? Math.min(100, Math.round((received / goal) * 100)) : 0;
 	}
 
 	async function load() {
@@ -92,8 +118,46 @@
 	}
 
 	$effect(() => {
-		if (!browser || !live) return;
-		void load();
+		if (!browser) return;
+		if (live) {
+			void load();
+			return;
+		}
+		const sessionItems = listSessionCampaigns().map((c) => {
+			const reports = loadReports(c.slug);
+			return {
+				slug: c.slug,
+				title: c.title,
+				location: c.location,
+				category: c.category,
+				coverImage: c.coverImage,
+				coverAlt: c.coverAlt,
+				received: campaignAttestedCents(reports) / 100,
+				goal: c.goalCents / 100,
+				pendingCount: reports.filter(
+					(r) => r.status === 'submitted' || r.status === 'clarification_requested'
+				).length,
+				isDemo: false
+			};
+		});
+
+		const rainbowReports = loadReports(RAINBOW_CAMPAIGN.slug);
+		const rainbowCard: ProtoCampaignCard = {
+			slug: RAINBOW_CAMPAIGN.slug,
+			title: RAINBOW_CAMPAIGN.title,
+			location: RAINBOW_CAMPAIGN.location,
+			category: RAINBOW_CAMPAIGN.category,
+			coverImage: RAINBOW_CAMPAIGN.coverImage,
+			coverAlt: RAINBOW_CAMPAIGN.coverAlt,
+			received: (524_000 + campaignAttestedCents(rainbowReports)) / 100,
+			goal: RAINBOW_CAMPAIGN.goalCents / 100,
+			pendingCount: rainbowReports.filter(
+				(r) => r.status === 'submitted' || r.status === 'clarification_requested'
+			).length,
+			isDemo: true
+		};
+
+		protoCampaigns = [...sessionItems, rainbowCard];
 	});
 
 	async function signOut() {
@@ -106,220 +170,567 @@
 </script>
 
 <svelte:head>
-	<title>Your campaigns | ChipIn</title>
+	<title>Host dashboard | ChipIn</title>
 	<meta name="robots" content="noindex,nofollow" />
 </svelte:head>
 
 <SiteHeader />
 
-<main class="shell page">
-	{#if !live}
-		<section class="card">
-			<h1>Your campaigns</h1>
-			<p>
-				In this prototype, campaigns live in your browser. Open one from Discover, or start a new
-				one.
-			</p>
-			<a class="primary" href={resolve('/start')}>Start a campaign</a>
-		</section>
-	{:else if view === 'loading'}
-		<p class="lede" role="status">Loading…</p>
-	{:else if view === 'signed_out'}
-		<HostSignIn onsignedin={load} />
-	{:else if view === 'error'}
-		<section class="card">
-			<p>Could not load your campaigns. Check your connection and reload.</p>
-		</section>
-	{:else}
-		<div class="head">
+<main class="host-page">
+	<section class="host-hero">
+		<div class="shell hero-row">
 			<div>
-				<p class="eyebrow">Hosts</p>
-				<h1>Your campaigns</h1>
+				<p class="eyebrow">Host hub</p>
+				<h1>Your fundraisers</h1>
+				<p class="hero-lede">
+					Confirm incoming bank transfers, post updates for supporters, and share your link — 0%
+					platform fees, always.
+				</p>
 			</div>
-			<div class="head-actions">
-				{#if reviewer}
-					<a class="ghost" href={resolve('/admin')}>Review queue</a>
+			<div class="hero-actions">
+				{#if live && reviewer}
+					<a class="pill-secondary" href={resolve('/admin')}>Review queue</a>
 				{/if}
-				<a class="primary" href={resolve('/start')}>Start a campaign</a>
+				<a class="pill-primary" href={resolve('/start')}>Start a ChipIn</a>
 			</div>
 		</div>
+	</section>
 
-		<HostProfileCard />
-		<NotificationList />
-		<HostVerification />
+	<div class="shell content">
+		{#if !live}
+			<div class="proto-note">
+				<strong>Browser prototype mode:</strong> drafts you start live locally on this device, and you
+				can test the full transfer-confirmation cockpit on Rainbow or any draft below.
+			</div>
 
-		{#if campaigns.length === 0}
-			<section class="card empty">
-				<p>You have not started a campaign yet.</p>
-			</section>
-		{:else}
-			<ul class="list">
-				{#each campaigns as c (c.slug)}
-					<li class="card item">
-						<div class="item-head">
-							<h2>{c.title}</h2>
-							<StatusChip label={statusOf(c).label} tone={statusOf(c).tone} />
-						</div>
-						{#if c.role === 'cohost'}
-							<p class="cohost">You’re a co-host of this campaign for {c.hostName}.</p>
-						{/if}
-						<p class="note">{statusOf(c).note}</p>
-						{#if c.reviewNote}
-							<p class="review-note"><strong>Reviewer’s note:</strong> {c.reviewNote}</p>
-						{/if}
-						<ProgressCoinBar received={c.received} goal={c.goal} />
-						<div class="item-actions">
-							<a class="primary" href={resolve('/c/[slug]/host', { slug: c.slug })}
-								>Review reports</a
-							>
-							{#if isPublic(c)}
-								<a class="ghost" href={resolve('/c/[slug]', { slug: c.slug })}>Campaign page</a>
+			<ul class="campaign-list">
+				{#each protoCampaigns as c (c.slug)}
+					<li class="campaign-card">
+						<div class="card-top">
+							<img class="thumb" src={c.coverImage} alt={c.coverAlt} width="96" height="72" />
+							<div class="card-title-block">
+								<div class="card-badges">
+									<StatusChip
+										label={c.isDemo ? 'Example fundraiser' : 'Saved in browser'}
+										tone={c.isDemo ? 'active' : 'pending'}
+									/>
+									<span class="meta-tag">{c.category} · {c.location}</span>
+								</div>
+								<h2>{c.title}</h2>
+							</div>
+							{#if c.pendingCount > 0}
+								<span class="pending-badge tabular">
+									{c.pendingCount} report{c.pendingCount === 1 ? '' : 's'} waiting
+								</span>
 							{/if}
+						</div>
+
+						<div class="progress-wrap">
+							<ProgressCoinBar received={c.received} goal={c.goal} showLabel={false} />
+							<p class="figures tabular">
+								<span>
+									<strong>{money.format(c.received)}</strong> confirmed of {money.format(c.goal)}
+								</span>
+								<span class="pct">{pct(c.received, c.goal)}%</span>
+							</p>
+						</div>
+
+						<div class="card-actions">
+							<a class="pill-primary sm" href={resolve('/c/[slug]/host', { slug: c.slug })}>
+								Open host dashboard →
+							</a>
+							<a class="pill-secondary sm" href={resolve('/c/[slug]', { slug: c.slug })}>
+								Campaign page
+							</a>
+							<a class="pill-ghost sm" href={resolve('/c/[slug]/chip-in', { slug: c.slug })}>
+								Try chip-in flow
+							</a>
 						</div>
 					</li>
 				{/each}
 			</ul>
-		{/if}
-
-		{#if myPages.length > 0}
-			<section class="card team" aria-labelledby="team-heading">
-				<h2 id="team-heading">Your team pages</h2>
-				<ul>
-					{#each myPages as p (p.slug)}
-						<li>
-							<a href={resolve('/t/[slug]', { slug: p.slug })}>{p.title}</a>
-							<span
-								>for {p.campaignTitle} · {formatGoal(p.raisedCents)} of {formatGoal(
-									p.goalCents
-								)}{p.hidden ? ' · hidden by the host' : ''}</span
-							>
-						</li>
-					{/each}
-				</ul>
+		{:else if view === 'loading'}
+			<div class="state-card" role="status">
+				<p>Loading your fundraisers…</p>
+			</div>
+		{:else if view === 'signed_out'}
+			<div class="signin-wrap">
+				<HostSignIn onsignedin={load} />
+			</div>
+		{:else if view === 'error'}
+			<section class="state-card">
+				<h2>Could not load your campaigns</h2>
+				<p>Check your connection and reload the page.</p>
 			</section>
-		{/if}
+		{:else}
+			<div class="live-grid">
+				<div class="live-main">
+					{#if campaigns.length === 0}
+						<section class="empty-card">
+							<h2>You haven’t started a ChipIn yet</h2>
+							<p>
+								Set up a free Bahamian fundraiser in five minutes. Supporters transfer directly to
+								your bank account.
+							</p>
+							<a class="pill-primary" href={resolve('/start')}>Start your first ChipIn</a>
+						</section>
+					{:else}
+						<ul class="campaign-list">
+							{#each campaigns as c (c.slug)}
+								<li class="campaign-card">
+									<div class="card-top">
+										{#if c.coverImage}
+											<img
+												class="thumb"
+												src={c.coverImage}
+												alt={c.coverAlt}
+												width="96"
+												height="72"
+											/>
+										{/if}
+										<div class="card-title-block">
+											<div class="card-badges">
+												<StatusChip label={statusOf(c).label} tone={statusOf(c).tone} />
+												{#if c.role === 'cohost'}
+													<span class="cohost-pill">Co-host for {c.hostName}</span>
+												{/if}
+											</div>
+											<h2>{c.title}</h2>
+											<p class="status-note">{statusOf(c).note}</p>
+										</div>
+									</div>
 
-		<button type="button" class="text-button" onclick={signOut}>Sign out</button>
-	{/if}
+									{#if c.reviewNote}
+										<p class="review-note"><strong>Reviewer’s note:</strong> {c.reviewNote}</p>
+									{/if}
+
+									<div class="progress-wrap">
+										<ProgressCoinBar received={c.received} goal={c.goal} showLabel={false} />
+										<p class="figures tabular">
+											<span>
+												<strong>{money.format(c.received)}</strong> confirmed of {money.format(
+													c.goal
+												)}
+											</span>
+											<span class="pct">{pct(c.received, c.goal)}%</span>
+										</p>
+									</div>
+
+									<div class="card-actions">
+										<a class="pill-primary sm" href={resolve('/c/[slug]/host', { slug: c.slug })}>
+											Review reports →
+										</a>
+										{#if isPublic(c)}
+											<a class="pill-secondary sm" href={resolve('/c/[slug]', { slug: c.slug })}>
+												Campaign page
+											</a>
+										{/if}
+									</div>
+								</li>
+							{/each}
+						</ul>
+					{/if}
+
+					{#if myPages.length > 0}
+						<section class="team-card" aria-labelledby="team-heading">
+							<p class="eyebrow">Supporter pages</p>
+							<h2 id="team-heading">Your team pages</h2>
+							<ul>
+								{#each myPages as p (p.slug)}
+									<li>
+										<a href={resolve('/t/[slug]', { slug: p.slug })}>{p.title}</a>
+										<span>
+											for {p.campaignTitle} · {formatGoal(p.raisedCents)} of {formatGoal(
+												p.goalCents
+											)}{p.hidden ? ' · hidden by the host' : ''}
+										</span>
+									</li>
+								{/each}
+							</ul>
+						</section>
+					{/if}
+				</div>
+
+				<aside class="live-side">
+					<HostProfileCard />
+					<NotificationList />
+					<HostVerification />
+					<button type="button" class="signout-btn" onclick={signOut}>Sign out</button>
+				</aside>
+			</div>
+		{/if}
+	</div>
 </main>
 
 <SiteFooter />
 
 <style>
-	.page {
-		display: grid;
-		max-width: 860px;
-		gap: var(--space-5);
-		padding-block: var(--space-7) var(--space-9);
+	.host-page {
+		background: var(--paper);
+		padding-bottom: clamp(48px, 6vw, 80px);
+	}
+
+	/* ---- Hero ---- */
+	.host-hero {
+		border-bottom: 1px solid var(--line);
+		background:
+			radial-gradient(ellipse 65% 95% at 50% -15%, rgb(5 163 155 / 10%), transparent 70%),
+			var(--paper);
+		padding-block: clamp(30px, 4.5vw, 48px) clamp(24px, 3.5vw, 36px);
+	}
+
+	.hero-row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-end;
+		justify-content: space-between;
+		gap: var(--space-4);
+	}
+
+	.eyebrow {
+		margin: 0 0 var(--space-1);
+		color: var(--aqua-deep);
+		font-size: var(--text-xs);
+		font-weight: 800;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
 	}
 
 	h1 {
+		margin: 0 0 var(--space-2);
+		font-size: clamp(1.9rem, 4vw, 2.75rem);
+		line-height: 1.08;
+	}
+
+	.hero-lede {
 		margin: 0;
+		max-width: 56ch;
+		color: var(--ink-60);
+		font-size: var(--text-base);
+		line-height: 1.55;
 	}
 
-	.cohost {
-		margin: 0;
-		color: var(--aqua-deep);
-		font-size: var(--text-sm);
-		font-weight: 600;
-	}
-
-	.team {
-		padding: var(--space-5);
-	}
-
-	.team h2 {
-		margin: 0 0 var(--space-3);
-		font-size: var(--text-lg);
-	}
-
-	.team ul {
-		display: grid;
+	.hero-actions {
+		display: flex;
+		flex-wrap: wrap;
 		gap: var(--space-3);
+	}
+
+	/* ---- Content ---- */
+	.content {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-5);
+		padding-top: clamp(24px, 3.5vw, 36px);
+	}
+
+	.proto-note {
+		padding: var(--space-3) var(--space-4);
+		border-left: 3px solid var(--gold);
+		border-radius: 0 var(--radius-md) var(--radius-md) 0;
+		background: var(--gold-tint);
+		color: #3d3522;
+		font-size: var(--text-sm);
+		line-height: 1.5;
+	}
+
+	.live-grid {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-6);
+	}
+
+	@media (min-width: 920px) {
+		.live-grid {
+			grid-template-columns: minmax(0, 1.45fr) minmax(300px, 0.85fr);
+			align-items: start;
+		}
+	}
+
+	.live-main,
+	.live-side {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-5);
+	}
+
+	/* ---- Campaign Cards ---- */
+	.campaign-list {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-4);
 		margin: 0;
 		padding: 0;
 		list-style: none;
 	}
 
-	.team li {
+	.campaign-card {
 		display: grid;
-		gap: 2px;
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-4);
+		padding: clamp(20px, 3vw, 26px);
+		border: 1px solid var(--line);
+		border-radius: var(--radius-lg);
+		background: var(--surface);
+		box-shadow: var(--shadow-sm);
 	}
 
-	.team li span {
+	.card-top {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-start;
+		gap: var(--space-4);
+	}
+
+	.thumb {
+		width: 88px;
+		height: 66px;
+		flex: none;
+		border-radius: var(--radius-md);
+		object-fit: cover;
+		background: var(--paper-2);
+	}
+
+	.card-title-block {
+		flex: 1 1 220px;
+		min-width: 0;
+	}
+
+	.card-badges {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px;
+		margin-bottom: 6px;
+	}
+
+	.meta-tag {
 		color: var(--ink-60);
-		font-size: var(--text-sm);
+		font-size: var(--text-xs);
+		font-weight: 600;
+	}
+
+	.cohost-pill {
+		padding: 3px 10px;
+		border-radius: var(--radius-full);
+		background: var(--aqua-tint);
+		color: var(--aqua-deep);
+		font-size: var(--text-xs);
+		font-weight: 700;
+	}
+
+	.card-title-block h2 {
+		margin: 0;
+		font-size: clamp(1.15rem, 2.2vw, 1.35rem);
+		line-height: 1.2;
+	}
+
+	.status-note {
+		margin: 4px 0 0;
+		color: var(--ink-60);
+		font-size: var(--text-xs);
+		line-height: 1.45;
+	}
+
+	.pending-badge {
+		padding: 5px 12px;
+		border-radius: var(--radius-full);
+		background: var(--gold);
+		color: var(--ink);
+		font-size: var(--text-xs);
+		font-weight: 800;
+		white-space: nowrap;
 	}
 
 	.review-note {
 		margin: 0;
 		padding: var(--space-3) var(--space-4);
-		border-left: 3px solid var(--gold-deep);
-		border-radius: var(--radius-sm);
+		border-left: 3px solid var(--gold);
+		border-radius: 0 var(--radius-md) var(--radius-md) 0;
 		background: var(--gold-tint);
+		color: #3d3522;
+		font-size: var(--text-xs);
 		overflow-wrap: anywhere;
 	}
 
-	.head {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: end;
-		justify-content: space-between;
-		gap: var(--space-4);
-	}
-
-	.head-actions,
-	.item-actions {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--space-3);
-	}
-
-	.list {
+	.progress-wrap {
 		display: grid;
-		gap: var(--space-4);
+		gap: 6px;
+	}
+
+	.figures {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: var(--space-3);
+		margin: 0;
+		color: var(--ink-60);
+		font-size: var(--text-xs);
+	}
+
+	.figures strong {
+		color: var(--ink);
+		font-size: var(--text-sm);
+	}
+
+	.pct {
+		color: var(--aqua-deep);
+		font-weight: 800;
+	}
+
+	.card-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2);
+		padding-top: var(--space-2);
+		border-top: 1px solid var(--line);
+	}
+
+	/* ---- Team Pages & Empty / State Cards ---- */
+	.team-card,
+	.empty-card,
+	.state-card {
+		display: grid;
+		gap: var(--space-3);
+		padding: clamp(22px, 3.5vw, 32px);
+		border: 1px solid var(--line);
+		border-radius: var(--radius-lg);
+		background: var(--surface);
+	}
+
+	.empty-card {
+		justify-items: start;
+	}
+
+	.team-card h2,
+	.empty-card h2,
+	.state-card h2 {
+		margin: 0;
+		font-size: var(--text-lg);
+	}
+
+	.empty-card p,
+	.state-card p {
+		margin: 0;
+		color: var(--ink-60);
+		font-size: var(--text-sm);
+	}
+
+	.team-card ul {
+		display: grid;
+		gap: var(--space-3);
 		margin: 0;
 		padding: 0;
 		list-style: none;
 	}
 
-	.item {
+	.team-card li {
 		display: grid;
-		gap: var(--space-3);
+		gap: 2px;
+		padding-top: var(--space-3);
+		border-top: 1px solid var(--line);
 	}
 
-	.item-head {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: space-between;
-		gap: var(--space-3);
+	.team-card li:first-child {
+		padding-top: 0;
+		border-top: 0;
 	}
 
-	.item h2 {
-		margin: 0;
-		font-size: var(--text-lg);
+	.team-card li a {
+		color: var(--ink);
+		font-weight: 700;
+		text-decoration: none;
 	}
 
-	.note,
-	.empty p {
-		margin: 0;
-	}
-
-	.text-button {
-		justify-self: start;
-		padding: 0;
-		border: 0;
+	.team-card li a:hover {
 		color: var(--aqua-deep);
-		background: none;
-		font: inherit;
 		text-decoration: underline;
-		text-underline-offset: 3px;
-		cursor: pointer;
-		transition: color var(--dur-fast) var(--ease);
 	}
 
-	.text-button:hover {
-		color: var(--aqua-press);
+	.team-card li span {
+		color: var(--ink-60);
+		font-size: var(--text-xs);
+	}
+
+	.signin-wrap {
+		max-width: 560px;
+	}
+
+	/* ---- Pill Buttons ---- */
+	.pill-primary,
+	.pill-secondary,
+	.pill-ghost {
+		display: inline-flex;
+		min-height: 48px;
+		align-items: center;
+		justify-content: center;
+		padding: 0 22px;
+		border: 1.5px solid transparent;
+		border-radius: var(--radius-full);
+		font-family: var(--font-body);
+		font-size: var(--text-sm);
+		font-weight: 700;
+		text-decoration: none;
+		white-space: nowrap;
+		cursor: pointer;
+		transition:
+			background-color var(--dur-fast) var(--ease),
+			border-color var(--dur-fast) var(--ease);
+	}
+
+	.pill-primary.sm,
+	.pill-secondary.sm,
+	.pill-ghost.sm {
+		min-height: 42px;
+		padding: 0 18px;
+		font-size: var(--text-xs);
+	}
+
+	.pill-primary {
+		background: var(--aqua-deep);
+		color: white;
+	}
+
+	.pill-primary:hover {
+		background: var(--aqua-press);
+	}
+
+	.pill-secondary {
+		border-color: var(--border-strong);
+		background: var(--paper);
+		color: var(--ink);
+	}
+
+	.pill-secondary:hover {
+		border-color: var(--aqua-deep);
+		background: var(--aqua-tint);
+	}
+
+	.pill-ghost {
+		background: transparent;
+		color: var(--aqua-deep);
+	}
+
+	.pill-ghost:hover {
+		background: var(--aqua-tint);
+	}
+
+	.signout-btn {
+		justify-self: start;
+		min-height: 40px;
+		padding: 0 16px;
+		border: 1px solid var(--border);
+		border-radius: var(--radius-full);
+		background: var(--surface);
+		color: var(--ink-60);
+		font-family: var(--font-body);
+		font-size: var(--text-xs);
+		font-weight: 700;
+		cursor: pointer;
+	}
+
+	.signout-btn:hover {
+		border-color: var(--ink);
+		color: var(--ink);
 	}
 </style>

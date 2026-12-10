@@ -6,6 +6,7 @@
 	import SiteFooter from '$lib/components/SiteFooter.svelte';
 	import SiteHeader from '$lib/components/SiteHeader.svelte';
 	import ProgressCoinBar from '$lib/components/ProgressCoinBar.svelte';
+	import ShareButtons from '$lib/components/ShareButtons.svelte';
 	import SupportWall from '$lib/components/SupportWall.svelte';
 	import UpdateFeed from '$lib/components/UpdateFeed.svelte';
 	import HostSignIn from '$lib/components/HostSignIn.svelte';
@@ -36,6 +37,9 @@
 		'loading'
 	);
 
+	type ReportFilter = 'all' | 'pending' | 'confirmed' | 'other';
+	let filter = $state<ReportFilter>('all');
+
 	const slug = $derived(page.params.slug ?? '');
 
 	async function load(wanted: string) {
@@ -53,6 +57,7 @@
 	$effect(() => {
 		if (!browser) return;
 		access = 'loading';
+		filter = 'all';
 		void load(slug);
 	});
 
@@ -69,8 +74,29 @@
 	const receivedCents = $derived(
 		live ? (campaign?.attestedCents ?? 0) : baselineReceivedCents + campaignAttestedCents(reports)
 	);
-	const pendingCount = $derived(
-		reports.filter((r) => r.status === 'submitted' || r.status === 'clarification_requested').length
+	const goalPercent = $derived(
+		campaign?.goalCents ? Math.min(100, Math.round((receivedCents / campaign.goalCents) * 100)) : 0
+	);
+
+	const pendingReports = $derived(
+		reports.filter((r) => r.status === 'submitted' || r.status === 'clarification_requested')
+	);
+	const confirmedReports = $derived(
+		reports.filter((r) => r.status === 'marked_received' || r.status === 'partially_matched')
+	);
+	const otherReports = $derived(
+		reports.filter((r) => r.status === 'marked_not_found' || r.status === 'confirmation_voided')
+	);
+	const pendingCount = $derived(pendingReports.length);
+
+	const visibleReports = $derived(
+		filter === 'pending'
+			? pendingReports
+			: filter === 'confirmed'
+				? confirmedReports
+				: filter === 'other'
+					? otherReports
+					: reports
 	);
 
 	/** Money a donor reported that the host has not accounted for either way. */
@@ -115,184 +141,292 @@
 	showStartAction={false}
 />
 
-<main class="shell">
-	{#if access === 'loading'}
-		<p class="lede" role="status">Loading…</p>
-	{:else if access === 'signed_out'}
-		<HostSignIn onsignedin={() => load(slug)} />
-	{:else if access === 'error'}
-		<section class="empty">
-			<p>Could not load your dashboard. Check your connection and reload.</p>
-		</section>
-	{:else if access === 'not_yours'}
-		<section class="empty">
-			<p>You are signed in, but this campaign is not on your account.</p>
-			<button type="button" class="ghost" onclick={signOut}>Sign in with a different email</button>
-		</section>
-	{:else if !campaign}
-		<section class="empty">
-			{#if live}
-				<p>Campaign not found.</p>
-			{:else}
-				<p>Campaign not found in this browser.</p>
-				<a class="primary" href={resolve('/start')}>Start a campaign</a>
-			{/if}
-		</section>
-	{:else}
-		<div class="host-bar">
-			<p class="eyebrow">Host dashboard</p>
-			{#if live}
-				<button type="button" class="text-button" onclick={signOut}>Sign out</button>
-			{/if}
-		</div>
-		<h1>{campaign.title}</h1>
-		<p class="lede">
-			Mark what actually arrived in your bank. Only amounts you mark received count toward public
-			progress. ChipIn cannot reverse an external transfer.
-		</p>
-
-		<section class="summary" aria-label="Progress summary">
-			<div>
-				<p class="amount-label">Marked received</p>
-				<p class="amount">{formatBsd(receivedCents)}</p>
-				<ProgressCoinBar received={receivedCents / 100} goal={campaign.goalCents / 100} />
+<main class="cockpit-page">
+	<div class="shell cockpit-shell">
+		{#if access === 'loading'}
+			<div class="state-card" role="status">
+				<p>Loading host dashboard…</p>
 			</div>
-			<p class="pending">
-				<strong>{pendingCount}</strong>
-				<span>report{pendingCount === 1 ? '' : 's'} waiting on you</span>
-			</p>
-			{#if unaccountedCents > 0}
-				<p class="pending money">
-					<strong>{formatBsd(unaccountedCents)}</strong>
-					<span>reported but not yet accounted for either way</span>
-				</p>
-			{/if}
-		</section>
+		{:else if access === 'signed_out'}
+			<div class="signin-wrap">
+				<HostSignIn onsignedin={() => load(slug)} />
+			</div>
+		{:else if access === 'error'}
+			<section class="state-card">
+				<h2>Could not load your dashboard</h2>
+				<p>Check your connection and reload the page.</p>
+			</section>
+		{:else if access === 'not_yours'}
+			<section class="state-card">
+				<h2>Not on this account</h2>
+				<p>You are signed in, but this campaign belongs to a different host account.</p>
+				<button type="button" class="pill-secondary" onclick={signOut}>
+					Sign in with a different email
+				</button>
+			</section>
+		{:else if !campaign}
+			<section class="state-card">
+				<h2>Campaign not found</h2>
+				{#if live}
+					<p>Check your host link or return to your fundraisers list.</p>
+					<a class="pill-primary" href={resolve('/host')}>Back to your fundraisers</a>
+				{:else}
+					<p>This prototype campaign was not found in this browser.</p>
+					<a class="pill-primary" href={resolve('/start')}>Start a ChipIn</a>
+				{/if}
+			</section>
+		{:else}
+			<nav class="crumb" aria-label="Breadcrumb">
+				<a href={resolve('/host')}>
+					<svg viewBox="0 0 20 20" aria-hidden="true">
+						<path d="M12.5 5 7.5 10l5 5" />
+					</svg>
+					Your fundraisers
+				</a>
+				<span aria-hidden="true">/</span>
+				<span>Host dashboard</span>
+			</nav>
 
-		{#if live && campaign.id && campaign.role === 'cohost'}
-			<p class="role-note">
-				You’re a co-host. You can confirm gifts, post updates and reply to notes.
-			</p>
-		{/if}
+			<header class="cockpit-head">
+				<div class="head-identity">
+					{#if campaign.coverImage}
+						<img class="head-thumb" src={campaign.coverImage} alt="" width="72" height="54" />
+					{/if}
+					<div class="head-text">
+						<p class="eyebrow">Host cockpit · 0% platform fee</p>
+						<h1>{campaign.title}</h1>
+						<p class="head-lede">
+							Confirm what actually arrived in your bank. Public progress moves only when you mark a
+							transfer received.
+						</p>
+					</div>
+				</div>
 
-		<section aria-labelledby="inbox-heading">
-			<h2 id="inbox-heading">Reported transfers</h2>
-			{#if reports.length === 0}
-				<div class="empty">
-					{#if live}
-						<p>No reports yet. Share your campaign link to get started.</p>
+				<div class="head-actions">
+					<a class="pill-secondary sm" href={resolve('/c/[slug]', { slug: campaign.slug })}>
+						View campaign page
+					</a>
+					{#if !live}
+						<a class="pill-primary sm" href={resolve('/c/[slug]/chip-in', { slug: campaign.slug })}>
+							Test chip-in flow
+						</a>
 					{:else}
-						<p>No reports in this browser yet.</p>
-						<a class="primary" href={resolve('/c/[slug]/chip-in', { slug: campaign.slug })}
-							>Run the chip-in prototype</a
-						>
+						<button type="button" class="pill-ghost sm" onclick={signOut}>Sign out</button>
 					{/if}
 				</div>
-			{:else}
-				<div class="list">
-					{#each reports as report (report.id)}
-						<div class="report">
-							{#if live}
-								{#if report.donorName}
-									<p class="donor">From {report.donorName}</p>
-								{/if}
-								<ScreenshotChecks {report} />
-							{/if}
-							<AttestationRow
-								{report}
-								{live}
-								recipientBankId={report.recipientBankId ||
-									campaign.receivingAccounts[0]?.bankId ||
-									'other'}
-								statusHref={report.statusToken
-									? resolve('/c/[slug]/status/[token]', {
-											slug: campaign.slug,
-											token: report.statusToken
-										})
-									: ''}
-								onattest={(action, key) => handleAction(report.id, action, key)}
-							/>
-						</div>
-					{/each}
+			</header>
+
+			{#if live && campaign.id && campaign.role === 'cohost'}
+				<p class="role-note">
+					You’re a co-host on this fundraiser. You can confirm incoming transfers, post updates, and
+					reply to supporter notes.
+				</p>
+			{/if}
+
+			<section class="kpi-grid" aria-label="Progress summary">
+				<div class="kpi-card primary-kpi">
+					<div class="kpi-top">
+						<p class="kpi-label">Marked received</p>
+						<span class="pct-pill tabular">{goalPercent}%</span>
+					</div>
+					<p class="kpi-amount tabular">{formatBsd(receivedCents)}</p>
+					<ProgressCoinBar
+						received={receivedCents / 100}
+						goal={campaign.goalCents / 100}
+						showLabel={false}
+					/>
+					<p class="kpi-sub tabular">of {formatBsd(campaign.goalCents)} goal</p>
 				</div>
-			{/if}
-		</section>
 
-		<div class="tools">
-			{#if live && campaign.id && (campaign.status === 'active' || campaign.status === 'goal_met')}
-				<WhatsAppToolkit {campaign} />
+				<div class="kpi-card" class:attention={pendingCount > 0}>
+					<p class="kpi-label">Waiting on you</p>
+					<p class="kpi-big tabular">{pendingCount}</p>
+					<p class="kpi-sub">
+						{#if pendingCount > 0}
+							report{pendingCount === 1 ? '' : 's'} to verify against your bank statement
+						{:else}
+							All caught up — no transfers waiting
+						{/if}
+					</p>
+				</div>
+
+				<div class="kpi-card">
+					{#if unaccountedCents > 0}
+						<p class="kpi-label">Unaccounted reported</p>
+						<p class="kpi-big tabular">{formatBsd(unaccountedCents)}</p>
+						<p class="kpi-sub">Reported by donors but not yet confirmed either way</p>
+					{:else}
+						<p class="kpi-label">Confirmed transfers</p>
+						<p class="kpi-big tabular">{confirmedReports.length}</p>
+						<p class="kpi-sub">
+							{confirmedReports.length === 1 ? 'transfer' : 'transfers'} marked received in this view
+						</p>
+					{/if}
+				</div>
+			</section>
+
+			<section class="inbox-section" aria-labelledby="inbox-heading">
+				<div class="inbox-head">
+					<div>
+						<p class="eyebrow">Verification queue</p>
+						<h2 id="inbox-heading">Reported transfers</h2>
+					</div>
+
+					{#if reports.length > 0}
+						<div class="filter-pills" role="group" aria-label="Filter reported transfers">
+							<button
+								type="button"
+								class="filter-pill"
+								class:active={filter === 'all'}
+								aria-pressed={filter === 'all'}
+								onclick={() => (filter = 'all')}
+							>
+								All <span class="tabular">{reports.length}</span>
+							</button>
+							<button
+								type="button"
+								class="filter-pill"
+								class:active={filter === 'pending'}
+								aria-pressed={filter === 'pending'}
+								onclick={() => (filter = 'pending')}
+							>
+								Waiting <span class="tabular">{pendingCount}</span>
+							</button>
+							<button
+								type="button"
+								class="filter-pill"
+								class:active={filter === 'confirmed'}
+								aria-pressed={filter === 'confirmed'}
+								onclick={() => (filter = 'confirmed')}
+							>
+								Confirmed <span class="tabular">{confirmedReports.length}</span>
+							</button>
+							{#if otherReports.length > 0}
+								<button
+									type="button"
+									class="filter-pill"
+									class:active={filter === 'other'}
+									aria-pressed={filter === 'other'}
+									onclick={() => (filter = 'other')}
+								>
+									Closed / not found <span class="tabular">{otherReports.length}</span>
+								</button>
+							{/if}
+						</div>
+					{/if}
+				</div>
+
+				{#if reports.length === 0}
+					<div class="empty-inbox">
+						{#if live}
+							<p>No transfer reports yet. Share your campaign link on WhatsApp to get started.</p>
+						{:else}
+							<p>
+								No transfer reports in this browser yet. Run the chip-in walkthrough to test
+								confirming a gift.
+							</p>
+							<a
+								class="pill-primary sm"
+								href={resolve('/c/[slug]/chip-in', { slug: campaign.slug })}
+							>
+								Run the chip-in prototype →
+							</a>
+						{/if}
+					</div>
+				{:else if visibleReports.length === 0}
+					<div class="empty-inbox">
+						<p>No transfers in this filter.</p>
+						<button type="button" class="pill-secondary sm" onclick={() => (filter = 'all')}>
+							Show all {reports.length} reports
+						</button>
+					</div>
+				{:else}
+					<div class="report-list">
+						{#each visibleReports as report (report.id)}
+							<div class="report-wrap">
+								{#if live}
+									{#if report.donorName}
+										<p class="donor">From {report.donorName}</p>
+									{/if}
+									<ScreenshotChecks {report} />
+								{/if}
+								<AttestationRow
+									{report}
+									{live}
+									recipientBankId={report.recipientBankId ||
+										campaign.receivingAccounts[0]?.bankId ||
+										'other'}
+									statusHref={report.statusToken
+										? resolve('/c/[slug]/status/[token]', {
+												slug: campaign.slug,
+												token: report.statusToken
+											})
+										: ''}
+									onattest={(action, key) => handleAction(report.id, action, key)}
+								/>
+							</div>
+						{/each}
+					</div>
+				{/if}
+			</section>
+
+			{#if !live}
+				<section class="share-card" aria-labelledby="quick-share-heading">
+					<div>
+						<p class="eyebrow">Spread the word</p>
+						<h2 id="quick-share-heading">Share your campaign link</h2>
+						<p class="share-copy">
+							Most early gifts come from family, church, and community WhatsApp groups.
+						</p>
+					</div>
+					<ShareButtons
+						url={resolve('/c/[slug]', { slug: campaign.slug })}
+						message={`${campaign.title}: chip in here`}
+						emphasis
+					/>
+				</section>
 			{/if}
 
-			{#if live && campaign.id}
-				<CohostsCard
-					campaignId={campaign.id}
-					campaignTitle={campaign.title}
-					isOwner={campaign.role !== 'cohost'}
-				/>
-				<TeamPagesCard
-					campaignId={campaign.id}
-					campaignSlug={campaign.slug}
-					campaignTitle={campaign.title}
-					allowed={campaign.allowTeamPages === true}
-					isOwner={campaign.role !== 'cohost'}
-					onchange={(on) => {
-						if (campaign) campaign = { ...campaign, allowTeamPages: on };
-					}}
-				/>
-			{/if}
-		</div>
+			<div class="tools">
+				{#if live && campaign.id && (campaign.status === 'active' || campaign.status === 'goal_met')}
+					<WhatsAppToolkit {campaign} />
+				{/if}
 
-		<UpdateFeed campaignSlug={campaign.slug} campaignId={live ? campaign.id : undefined} isHost />
-		<SupportWall
-			campaignSlug={campaign.slug}
-			campaignId={live ? campaign.id : undefined}
-			isHost
-			hostName={campaign.hostName}
-			hostAvatar={campaign.hostAvatar}
-			hostKind={campaign.hostKind}
-		/>
-	{/if}
+				{#if live && campaign.id}
+					<CohostsCard
+						campaignId={campaign.id}
+						campaignTitle={campaign.title}
+						isOwner={campaign.role !== 'cohost'}
+					/>
+					<TeamPagesCard
+						campaignId={campaign.id}
+						campaignSlug={campaign.slug}
+						campaignTitle={campaign.title}
+						allowed={campaign.allowTeamPages === true}
+						isOwner={campaign.role !== 'cohost'}
+						onchange={(on) => {
+							if (campaign) campaign = { ...campaign, allowTeamPages: on };
+						}}
+					/>
+				{/if}
+			</div>
+
+			<UpdateFeed campaignSlug={campaign.slug} campaignId={live ? campaign.id : undefined} isHost />
+			<SupportWall
+				campaignSlug={campaign.slug}
+				campaignId={live ? campaign.id : undefined}
+				isHost
+				hostName={campaign.hostName}
+				hostAvatar={campaign.hostAvatar}
+				hostKind={campaign.hostKind}
+			/>
+		{/if}
+	</div>
 </main>
 
 <SiteFooter />
 
 <style>
-	.host-bar {
-		display: flex;
-		align-items: baseline;
-		justify-content: space-between;
-		gap: var(--space-3);
-	}
-
-	.text-button {
-		padding: 0;
-		border: 0;
-		color: var(--aqua-deep);
-		background: none;
-		font: inherit;
-		font-size: var(--text-sm);
-		text-decoration: underline;
-		text-underline-offset: 3px;
-		cursor: pointer;
-		transition: color var(--dur-fast) var(--ease);
-	}
-
-	.text-button:hover {
-		color: var(--aqua-press);
-	}
-
-	.report {
-		display: grid;
-		gap: var(--space-2);
-	}
-
-	.donor {
-		margin: 0;
-		color: var(--ink-60);
-		font-size: var(--text-sm);
-		font-weight: 700;
-	}
-
 	.prototype-banner {
 		display: flex;
 		flex-wrap: wrap;
@@ -310,107 +444,397 @@
 		font-family: var(--font-display);
 	}
 
-	main {
-		max-width: 800px;
-		margin-inline: auto;
-		padding-block: var(--space-7) var(--space-9);
+	.cockpit-page {
+		background: var(--paper);
+		padding-block: clamp(20px, 3vw, 32px) clamp(48px, 6vw, 80px);
+	}
+
+	.cockpit-shell {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-6);
+		max-width: 960px;
+	}
+
+	/* ---- Breadcrumb & Header ---- */
+	.crumb {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px;
+		color: var(--ink-60);
+		font-size: var(--text-xs);
+		font-weight: 600;
+	}
+
+	.crumb a {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		color: var(--aqua-deep);
+		font-weight: 700;
+		text-decoration: none;
+	}
+
+	.crumb a:hover {
+		text-decoration: underline;
+	}
+
+	.crumb svg {
+		width: 15px;
+		height: 15px;
+		fill: none;
+		stroke: currentColor;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+		stroke-width: 2.2;
+	}
+
+	.cockpit-head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-start;
+		justify-content: space-between;
+		gap: var(--space-4);
+		padding: clamp(20px, 3vw, 28px);
+		border: 1px solid var(--line);
+		border-radius: var(--radius-lg);
+		background: var(--surface);
+		box-shadow: var(--shadow-sm);
+	}
+
+	.head-identity {
+		display: flex;
+		align-items: flex-start;
+		gap: var(--space-4);
+		flex: 1 1 320px;
+		min-width: 0;
+	}
+
+	.head-thumb {
+		width: 76px;
+		height: 58px;
+		flex: none;
+		border-radius: var(--radius-md);
+		object-fit: cover;
+		background: var(--paper-2);
+	}
+
+	.head-text {
+		min-width: 0;
+	}
+
+	.eyebrow {
+		margin: 0 0 4px;
+		color: var(--aqua-deep);
+		font-size: var(--text-xs);
+		font-weight: 800;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
 	}
 
 	h1 {
-		margin: 0 0 var(--space-4);
+		margin: 0 0 6px;
+		font-size: clamp(1.45rem, 3vw, 2rem);
+		line-height: 1.12;
 	}
 
-	.lede {
-		max-width: 58ch;
-		margin: 0 0 var(--space-6);
+	.head-lede {
+		margin: 0;
+		max-width: 56ch;
 		color: var(--ink-60);
-		font-size: var(--text-lg);
+		font-size: var(--text-sm);
+		line-height: 1.5;
+	}
+
+	.head-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2);
+	}
+
+	.role-note {
+		margin: 0;
+		padding: var(--space-3) var(--space-4);
+		border-left: 3px solid var(--aqua-deep);
+		border-radius: 0 var(--radius-md) var(--radius-md) 0;
+		color: var(--ink);
+		background: var(--aqua-tint);
+		font-size: var(--text-sm);
+		font-weight: 600;
+	}
+
+	/* ---- KPI Grid ---- */
+	.kpi-grid {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-4);
+	}
+
+	@media (min-width: 720px) {
+		.kpi-grid {
+			grid-template-columns: minmax(0, 1.35fr) repeat(2, minmax(0, 1fr));
+		}
+	}
+
+	.kpi-card {
+		display: grid;
+		align-content: start;
+		gap: 8px;
+		padding: var(--space-5);
+		border: 1px solid var(--line);
+		border-radius: var(--radius-lg);
+		background: var(--surface);
+		box-shadow: var(--shadow-sm);
+	}
+
+	.kpi-card.attention {
+		border-color: rgb(242 176 30 / 45%);
+		background: var(--gold-tint);
+	}
+
+	.kpi-top {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-2);
+	}
+
+	.kpi-label {
+		margin: 0;
+		color: var(--ink-60);
+		font-size: var(--text-xs);
+		font-weight: 700;
+		text-transform: uppercase;
+		letter-spacing: 0.05em;
+	}
+
+	.pct-pill {
+		padding: 3px 9px;
+		border-radius: var(--radius-full);
+		background: var(--aqua-tint);
+		color: var(--aqua-deep);
+		font-size: 11px;
+		font-weight: 800;
+	}
+
+	.kpi-amount,
+	.kpi-big {
+		margin: 0;
+		font-family: var(--font-display);
+		font-size: clamp(1.65rem, 3vw, 2.1rem);
+		font-weight: 800;
+		line-height: 1.05;
+		color: var(--ink);
+	}
+
+	.kpi-sub {
+		margin: 0;
+		color: var(--ink-60);
+		font-size: var(--text-xs);
+		line-height: 1.45;
+	}
+
+	/* ---- Inbox Section ---- */
+	.inbox-section {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-4);
+	}
+
+	.inbox-head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-end;
+		justify-content: space-between;
+		gap: var(--space-3);
+	}
+
+	h2 {
+		margin: 0;
+		font-size: clamp(1.25rem, 2.4vw, 1.55rem);
+	}
+
+	.filter-pills {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+	}
+
+	.filter-pill {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		min-height: 36px;
+		padding: 0 13px;
+		border: 1px solid var(--border);
+		border-radius: var(--radius-full);
+		background: var(--surface);
+		color: var(--ink);
+		font-family: var(--font-body);
+		font-size: var(--text-xs);
+		font-weight: 700;
+		cursor: pointer;
+	}
+
+	.filter-pill span {
+		padding: 1px 6px;
+		border-radius: var(--radius-full);
+		background: var(--paper-2);
+		font-size: 11px;
+	}
+
+	.filter-pill.active {
+		border-color: var(--ink);
+		background: var(--ink);
+		color: var(--paper);
+	}
+
+	.filter-pill.active span {
+		background: rgb(251 247 238 / 18%);
+		color: var(--paper);
+	}
+
+	.report-list {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-4);
+	}
+
+	.report-wrap {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-2);
+	}
+
+	.donor {
+		margin: 0;
+		color: var(--ink-60);
+		font-size: var(--text-sm);
+		font-weight: 700;
+	}
+
+	.empty-inbox {
+		display: grid;
+		justify-items: center;
+		gap: var(--space-3);
+		padding: clamp(28px, 4vw, 44px) var(--space-5);
+		border: 1px dashed var(--border-strong);
+		border-radius: var(--radius-lg);
+		background: var(--surface);
+		text-align: center;
+	}
+
+	.empty-inbox p {
+		margin: 0;
+		max-width: 46ch;
+		color: var(--ink-60);
+		font-size: var(--text-sm);
+	}
+
+	/* ---- Share & Tools ---- */
+	.share-card {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-4);
+		padding: clamp(20px, 3vw, 28px);
+		border: 1px solid var(--line);
+		border-radius: var(--radius-lg);
+		background: var(--surface);
+	}
+
+	.share-copy {
+		margin: 4px 0 0;
+		color: var(--ink-60);
+		font-size: var(--text-sm);
 	}
 
 	.tools {
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		gap: var(--space-5);
-		margin-block: var(--space-7);
 	}
 
 	.tools:empty {
 		display: none;
 	}
 
-	.role-note {
-		margin: 0;
-		padding: var(--space-3) var(--space-4);
-		border-radius: var(--radius-md);
-		color: var(--aqua-deep);
-		background: var(--aqua-tint);
-		font-size: var(--text-sm);
-		font-weight: 600;
-	}
-
-	.summary {
+	/* ---- State / Sign-in ---- */
+	.state-card {
 		display: grid;
-		gap: var(--space-5);
-		margin-bottom: var(--space-8);
-		padding: var(--space-6);
+		justify-items: start;
+		gap: var(--space-3);
+		padding: clamp(24px, 4vw, 36px);
 		border: 1px solid var(--line);
-		border-radius: var(--radius-md);
+		border-radius: var(--radius-lg);
 		background: var(--surface);
 	}
 
-	.amount-label {
-		margin: 0 0 var(--space-1);
-		color: var(--ink-60);
-		font-size: var(--text-sm);
-		font-weight: 600;
-	}
-
-	.amount {
-		margin: 0 0 var(--space-4);
-		font-family: var(--font-display);
-		font-size: var(--text-2xl);
-		font-weight: 700;
-	}
-
-	.pending {
-		display: flex;
-		align-items: baseline;
-		gap: var(--space-2);
+	.state-card p {
 		margin: 0;
 		color: var(--ink-60);
 		font-size: var(--text-sm);
 	}
 
-	.pending strong {
-		color: var(--ink);
-		font-family: var(--font-display);
-		font-size: var(--text-xl);
+	.signin-wrap {
+		max-width: 560px;
 	}
 
-	/* A currency amount is several words wide; at display size it breaks mid-figure. */
-	.pending.money strong {
-		font-size: var(--text-lg);
+	/* ---- Pill Buttons ---- */
+	.pill-primary,
+	.pill-secondary,
+	.pill-ghost {
+		display: inline-flex;
+		min-height: 48px;
+		align-items: center;
+		justify-content: center;
+		padding: 0 22px;
+		border: 1.5px solid transparent;
+		border-radius: var(--radius-full);
+		font-family: var(--font-body);
+		font-size: var(--text-sm);
+		font-weight: 700;
+		text-decoration: none;
 		white-space: nowrap;
+		cursor: pointer;
 	}
 
-	h2 {
-		margin: 0 0 var(--space-4);
-		font-size: var(--text-xl);
+	.pill-primary.sm,
+	.pill-secondary.sm,
+	.pill-ghost.sm {
+		min-height: 42px;
+		padding: 0 18px;
+		font-size: var(--text-xs);
 	}
 
-	.list {
-		display: grid;
-		gap: var(--space-4);
+	.pill-primary {
+		background: var(--aqua-deep);
+		color: white;
 	}
 
-	.empty {
-		padding: var(--space-6);
-		border: 1px dashed var(--line);
-		border-radius: var(--radius-md);
-		text-align: center;
+	.pill-primary:hover {
+		background: var(--aqua-press);
 	}
 
-	.empty p {
-		margin: 0 0 var(--space-4);
+	.pill-secondary {
+		border-color: var(--border-strong);
+		background: var(--paper);
+		color: var(--ink);
+	}
+
+	.pill-secondary:hover {
+		border-color: var(--aqua-deep);
+		background: var(--aqua-tint);
+	}
+
+	.pill-ghost {
+		border-color: var(--border);
+		background: transparent;
 		color: var(--ink-60);
+	}
+
+	.pill-ghost:hover {
+		border-color: var(--ink);
+		color: var(--ink);
 	}
 </style>
