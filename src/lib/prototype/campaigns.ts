@@ -118,7 +118,7 @@ export function usableAccounts(campaign: PrototypeCampaign): ReceivingAccount[] 
 const STORAGE_KEY = 'chipin.prototype.campaigns.v1';
 
 export const COVER_PRESETS = (
-	['friends', 'reading', 'gathering', 'food', 'table', 'kitchen'] as const
+	['friends', 'care', 'reading', 'food', 'table', 'gathering', 'kitchen', 'memorial'] as const
 ).map((id) => ({
 	id,
 	image: photoSrc(id),
