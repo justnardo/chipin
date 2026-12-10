@@ -194,7 +194,9 @@
 
 	/** Optional additional photos (up to 5) shown in the swipeable campaign gallery. */
 	const MAX_EXTRA_PHOTOS = 5;
-	let extraPhotos = $state<PreparedCover[]>([]);
+	type ExtraPhotoItem = PreparedCover & { id: string };
+	let extraPhotoSeq = 0;
+	let extraPhotos = $state<ExtraPhotoItem[]>([]);
 	let extraProcessing = $state(false);
 	let extraError = $state('');
 	let extraInputEl = $state<HTMLInputElement | null>(null);
@@ -211,9 +213,13 @@
 		const batch = Array.from(files).slice(0, remaining);
 		extraProcessing = true;
 		try {
-			const prepared: PreparedCover[] = [];
+			const seen = extraPhotos.map((p) => p.dataUrl);
+			const prepared: ExtraPhotoItem[] = [];
 			for (const file of batch) {
-				prepared.push(await prepareCoverImage(file));
+				const item = await prepareCoverImage(file);
+				if (seen.includes(item.dataUrl)) continue;
+				seen.push(item.dataUrl);
+				prepared.push({ ...item, id: `extra-${++extraPhotoSeq}` });
 			}
 			extraPhotos = [...extraPhotos, ...prepared].slice(0, MAX_EXTRA_PHOTOS);
 			if (files.length > remaining) {
@@ -929,7 +935,7 @@
 								/>
 
 								<div class="extra-grid">
-									{#each extraPhotos as photo, i (photo.dataUrl)}
+									{#each extraPhotos as photo, i (photo.id)}
 										<div class="extra-thumb">
 											<img
 												src={photo.dataUrl}

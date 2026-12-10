@@ -208,7 +208,7 @@
 						title={campaign.title}
 						{storySummary}
 						hostName={campaign.hostName}
-						supporters={supporters ?? (recent.length > 0 ? recent.length : null)}
+						{supporters}
 						{supporterInitials}
 						shareUrl={resolve('/c/[slug]', { slug: campaign.slug })}
 						shareMessage={`${campaign.title}: chip in here`}
@@ -284,7 +284,7 @@
 					<CampaignMoneyCard
 						received={receivedCents / 100}
 						goal={campaign.goalCents / 100}
-						supporters={supporters ?? (recent.length > 0 ? recent.length : null)}
+						{supporters}
 						deadlineLabel={deadline
 							? `${deadline}${deadline !== 'Ended' && campaign.endsAt ? ` · ${endDateText(campaign.endsAt)}` : ''}`
 							: ''}
