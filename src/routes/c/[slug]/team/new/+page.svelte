@@ -3,14 +3,14 @@
 	 * Start a team page for a campaign: your name, a title, a few lines and a
 	 * goal. No bank details: gifts go to the campaign's own accounts.
 	 */
-	import { browser } from '$app/environment';
+	import { browser } from '$app/env';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
-	import Field from '$lib/components/Field.svelte';
-	import HostSignIn from '$lib/components/HostSignIn.svelte';
-	import SiteFooter from '$lib/components/SiteFooter.svelte';
-	import SiteHeader from '$lib/components/SiteHeader.svelte';
+	import Field from '#lib/components/Field.svelte';
+	import HostSignIn from '#lib/components/HostSignIn.svelte';
+	import SiteFooter from '#lib/components/SiteFooter.svelte';
+	import SiteHeader from '#lib/components/SiteHeader.svelte';
 	import {
 		checkTeamPage,
 		createTeamPage,
@@ -18,8 +18,8 @@
 		hostUser,
 		loadCampaign,
 		type CampaignView
-	} from '$lib/data';
-	import { refreshSession, session } from '$lib/session.svelte';
+	} from '#lib/data/index.ts';
+	import { refreshSession, session } from '#lib/session.svelte.ts';
 
 	const live = dataMode === 'live';
 	const slug = $derived(page.params.slug ?? '');
@@ -128,10 +128,15 @@
 							placeholder="I sang in this choir for ten years. Let’s get them to Kingston."
 						></textarea>
 					</Field>
+
 					<Field label="Your goal (BSD)" hint="What you hope to raise through your page.">
 						<input type="text" inputmode="decimal" bind:value={goal} required />
 					</Field>
-					{#if error}<p class="error" role="alert">{error}</p>{/if}
+
+					{#if error}
+						<p class="error" role="alert">{error}</p>
+					{/if}
+
 					<button type="submit" class="primary" disabled={busy}
 						>{busy ? 'Making your page…' : 'Create my page'}</button
 					>

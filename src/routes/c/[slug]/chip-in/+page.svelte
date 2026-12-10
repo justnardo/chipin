@@ -1,20 +1,20 @@
 <script lang="ts">
-	import { browser } from '$app/environment';
+	import { browser } from '$app/env';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
-	import BankTransferPortal from '$lib/components/BankTransferPortal.svelte';
-	import CelebrationBurst from '$lib/components/CelebrationBurst.svelte';
-	import DateSentField from '$lib/components/DateSentField.svelte';
-	import Field from '$lib/components/Field.svelte';
-	import ReceiptScanner from '$lib/components/ReceiptScanner.svelte';
-	import ShareButtons from '$lib/components/ShareButtons.svelte';
-	import BankMark from '$lib/components/BankMark.svelte';
-	import { isDateInRange, localIsoDay } from '$lib/calendar';
-	import { firstNameOf } from '$lib/celebration';
-	import { getBank, resolveRail, settlementWindow } from '$lib/prototype/banks';
-	import { accountTail, formatGoal, type ReceivingAccount } from '$lib/prototype/campaigns';
-	import { screenshotContributed, type ExtractedReceipt } from '$lib/prototype/receipt';
-	import { dollarsToCents, formatBsd, type ReportSource } from '$lib/prototype/reports';
+	import BankTransferPortal from '#lib/components/BankTransferPortal.svelte';
+	import CelebrationBurst from '#lib/components/CelebrationBurst.svelte';
+	import DateSentField from '#lib/components/DateSentField.svelte';
+	import Field from '#lib/components/Field.svelte';
+	import ReceiptScanner from '#lib/components/ReceiptScanner.svelte';
+	import ShareButtons from '#lib/components/ShareButtons.svelte';
+	import BankMark from '#lib/components/BankMark.svelte';
+	import { isDateInRange, localIsoDay } from '#lib/calendar.ts';
+	import { firstNameOf } from '#lib/celebration.ts';
+	import { getBank, resolveRail, settlementWindow } from '#lib/prototype/banks.ts';
+	import { accountTail, formatGoal, type ReceivingAccount } from '#lib/prototype/campaigns.ts';
+	import { screenshotContributed, type ExtractedReceipt } from '#lib/prototype/receipt.ts';
+	import { dollarsToCents, formatBsd, type ReportSource } from '#lib/prototype/reports.ts';
 	import {
 		dataMode,
 		loadContribution,
@@ -24,7 +24,7 @@
 		loadTeamPage,
 		submitDonorReport,
 		type CampaignView
-	} from '$lib/data';
+	} from '#lib/data/index.ts';
 
 	const live = dataMode === 'live';
 
@@ -117,6 +117,7 @@
 			? accounts.findIndex((a) => a.bankId === senderBankId)
 			: -1
 	);
+
 	const sameBankSuggestion = $derived(
 		sameBankIndex >= 0 && selectedAccount?.bankId !== senderBankId ? accounts[sameBankIndex] : null
 	);
@@ -191,23 +192,27 @@
 
 	/** Where the bar would be if this pledge arrived. Shown, never assumed. */
 	const pledgePreviewCents = $derived(dollarsToCents(pledgeInput) ?? 0);
+
 	const nowPercent = $derived(
 		campaign?.goalCents ? Math.min(100, (campaign.attestedCents / campaign.goalCents) * 100) : 0
 	);
+
 	const afterPercent = $derived(
 		campaign?.goalCents
 			? Math.min(100, ((campaign.attestedCents + pledgePreviewCents) / campaign.goalCents) * 100)
 			: 0
 	);
+
 	const donorFirstName = $derived(firstNameOf(donorName));
 	const doneGiftCents = $derived(submittedCents || dollarsToCents(reportInput) || pledgeCents);
+
 	const doneAfterPercent = $derived(
 		campaign?.goalCents
 			? Math.min(100, ((campaign.attestedCents + doneGiftCents) / campaign.goalCents) * 100)
 			: 0
 	);
-	const doneAddedPercent = $derived(Math.max(0, doneAfterPercent - nowPercent));
 
+	const doneAddedPercent = $derived(Math.max(0, doneAfterPercent - nowPercent));
 	const stepNumber = $derived(step === 'pledge' ? 1 : step === 'transfer' ? 2 : 3);
 
 	/** Back goes one step back, and from the first step to the campaign. */
@@ -376,10 +381,12 @@
 				<h2>Campaign not found</h2>
 				{#if live}
 					<p>Check the link you were sent, or browse live Bahamian fundraisers.</p>
-					<a class="primary" href={resolve('/discover')}>Browse fundraisers</a>
+
+					<a class="primary" href={resolve('discover')}>Browse fundraisers</a>
 				{:else}
 					<p>Start a campaign in this browser, then chip in from that page.</p>
-					<a class="primary" href={resolve('/start')}>Start a ChipIn</a>
+
+					<a class="primary" href={resolve('start')}>Start a ChipIn</a>
 				{/if}
 			</section>
 		{:else if live && campaign.status !== 'active'}
@@ -397,8 +404,10 @@
 				<header class="flow-top">
 					<div class="flow-bar">
 						<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- campaignHref comes from resolve() -->
+
 						<a class="back-btn" href={campaignHref} onclick={back}>
-							<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+							<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg>
+
 							<span class="visually-hidden">
 								{step === 'pledge' ? 'Back to the campaign' : 'Back a step'}
 							</span>
@@ -433,7 +442,7 @@
 										onclick={() => jumpBack(item.id)}
 									>
 										<span class="step-dot" aria-hidden="true">
-											<svg viewBox="0 0 16 16"><path d="m3.5 8.5 3 3 6-6.5" /></svg>
+											<svg viewBox="0 0 16 16"><path d="m3.5 8.5 3 3 6-6.5"></path></svg>
 										</span>
 										<span class="step-label">{item.label}</span>
 									</button>
@@ -574,6 +583,7 @@
 										sameBankSuggestion.bankId}, and so does {campaign.hostName} — transfers inside the
 									same bank usually arrive the same day.
 								</p>
+
 								<button type="button" onclick={() => (accountIndex = sameBankIndex)}>
 									Switch to their {suggestedBank?.shortName ?? sameBankSuggestion.bankId} account
 								</button>
@@ -589,8 +599,8 @@
 
 						<p class="warning">
 							<svg viewBox="0 0 24 24" aria-hidden="true">
-								<path d="M12 3 2.5 20h19L12 3Z" />
-								<path d="M12 10v4M12 17v.5" />
+								<path d="M12 3 2.5 20h19L12 3Z"></path>
+								<path d="M12 10v4M12 17v.5"></path>
 							</svg>
 							<span>
 								Only send to these details. ChipIn will never ask you to send money anywhere else.
@@ -704,7 +714,7 @@
 						<svg viewBox="0 0 24 24" aria-hidden="true">
 							<path
 								d="M12 20.4s-6.8-4.4-8.8-8.1C1.8 9.6 3.2 6.2 6.4 5.7c2-.3 3.8.7 4.8 2.2 1-1.5 2.8-2.5 4.8-2.2 3.2.5 4.6 3.9 3.2 6.6-2 3.7-8.8 8.1-8.8 8.1Z"
-							/>
+							></path>
 						</svg>
 					</button>
 					<p class="done-eyebrow">Gift reported · 0% platform fee</p>
@@ -749,9 +759,10 @@
 								{/if}
 							</p>
 						{/if}
-						<button type="button" class="replay-btn" onclick={() => (celebrationBurst += 1)}>
-							✦ Celebrate again
-						</button>
+
+						<button type="button" class="replay-btn" onclick={() => (celebrationBurst += 1)}
+							>✦ Celebrate again</button
+						>
 					</div>
 
 					{#if screenshotError}

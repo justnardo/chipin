@@ -1,27 +1,27 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import { browser } from '$app/environment';
+	import { browser } from '$app/env';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import Avatar from '$lib/components/Avatar.svelte';
-	import CampaignCard from '$lib/components/CampaignCard.svelte';
-	import CategoryIcon from '$lib/components/CategoryIcon.svelte';
-	import { CATEGORIES, categoryLabel } from '$lib/categories';
-	import ProgressCoinBar from '$lib/components/ProgressCoinBar.svelte';
-	import SiteFooter from '$lib/components/SiteFooter.svelte';
-	import SiteHeader from '$lib/components/SiteHeader.svelte';
-	import StatusChip from '$lib/components/StatusChip.svelte';
+	import Avatar from '#lib/components/Avatar.svelte';
+	import CampaignCard from '#lib/components/CampaignCard.svelte';
+	import CategoryIcon from '#lib/components/CategoryIcon.svelte';
+	import { CATEGORIES, categoryLabel } from '#lib/categories.ts';
+	import ProgressCoinBar from '#lib/components/ProgressCoinBar.svelte';
+	import SiteFooter from '#lib/components/SiteFooter.svelte';
+	import SiteHeader from '#lib/components/SiteHeader.svelte';
+	import StatusChip from '#lib/components/StatusChip.svelte';
 	import { page } from '$app/state';
-	import { deadlineLabel } from '$lib/deadline';
+	import { deadlineLabel } from '#lib/deadline.ts';
 	import {
 		CAMPAIGN_ISLANDS,
 		campaignIsland,
 		listSessionCampaigns,
 		type CampaignIsland,
 		type PrototypeCampaign
-	} from '$lib/prototype/campaigns';
-	import { dataMode, loadListedCampaigns, type CardCampaign } from '$lib/data';
-	import { campaignAttestedCents, loadReports } from '$lib/prototype/reports';
+	} from '#lib/prototype/campaigns.ts';
+	import { dataMode, loadListedCampaigns, type CardCampaign } from '#lib/data/index.ts';
+	import { campaignAttestedCents, loadReports } from '#lib/prototype/reports.ts';
 
 	/**
 	 * The grid is the catalogue, not a second copy of it. Both the home page and
@@ -83,6 +83,7 @@
 
 	$effect(() => {
 		if (!browser) return;
+
 		loadListedCampaigns()
 			.then((list) => (featured = list.map(toCard)))
 			.catch(() => (loadError = true))
@@ -119,12 +120,11 @@
 		if (nextIsl !== 'all') parts.push(`island=${encodeURIComponent(nextIsl)}`);
 		const trimmed = nextQ.trim();
 		if (trimmed) parts.push(`q=${encodeURIComponent(trimmed)}`);
-		const base = resolve('/discover');
+		const base = resolve('discover');
 		const target = parts.length > 0 ? `${base}?${parts.join('&')}` : base;
 		const current = `${page.url.pathname}${page.url.search}`;
 		if (target !== current) {
-			// eslint-disable-next-line svelte/no-navigation-without-resolve -- base path resolved above
-			void goto(target, { replaceState: true, noScroll: true, keepFocus: true });
+			void goto(target, { replace: true, reset: false });
 		}
 	}
 
@@ -214,7 +214,6 @@
 				matchesQuery(c)
 		)
 	);
-
 	const hasActiveFilters = $derived(
 		activeCategory !== 'All' || activeIsland !== 'all' || query !== ''
 	);
@@ -232,6 +231,7 @@
 			? Math.min(100, Math.round((spotlight.received / spotlight.goal) * 100))
 			: 0
 	);
+
 	const spotlightDeadline = $derived(deadlineLabel(spotlight?.endsAt));
 
 	function resetFilters() {
@@ -285,8 +285,8 @@
 			<div class="search-row">
 				<label class="search-box">
 					<svg viewBox="0 0 24 24" aria-hidden="true">
-						<circle cx="11" cy="11" r="7" />
-						<path d="m20 20-3.8-3.8" />
+						<circle cx="11" cy="11" r="7"></circle>
+						<path d="m20 20-3.8-3.8"></path>
 					</svg>
 					<span class="sr-only">Search fundraisers by name, cause, host, or island</span>
 					<input
@@ -307,7 +307,7 @@
 					{/if}
 				</label>
 
-				<a class="hero-start-btn" href={resolve('/start')}>Start a ChipIn</a>
+				<a class="hero-start-btn" href={resolve('start')}>Start a ChipIn</a>
 			</div>
 
 			{#if live}
@@ -327,7 +327,7 @@
 						<p class="eyebrow">Saved in this browser</p>
 						<h2 id="mine-heading">Your draft fundraisers</h2>
 					</div>
-					<a class="head-link" href={resolve('/start')}>+ Start another</a>
+					<a class="head-link" href={resolve('start')}>+ Start another</a>
 				</div>
 				<div class="card-grid">
 					{#each mine as campaign (campaign.slug)}
@@ -481,8 +481,10 @@
 		{:else if featured.length === 0}
 			<div class="empty-card">
 				<h2>No fundraisers are open yet</h2>
+
 				<p>Be the first to start a direct community fundraiser on ChipIn.</p>
-				<a class="empty-cta" href={resolve('/start')}>Start a ChipIn</a>
+
+				<a class="empty-cta" href={resolve('start')}>Start a ChipIn</a>
 			</div>
 		{:else if filtered.length === 0}
 			<div class="empty-card">
@@ -493,10 +495,11 @@
 				</h2>
 				<p>Try clearing your filters or start a new ChipIn for your community.</p>
 				<div class="empty-actions">
-					<button type="button" class="empty-secondary" onclick={resetFilters}>
-						Show all fundraisers
-					</button>
-					<a class="empty-cta" href={resolve('/start')}>Start a ChipIn</a>
+					<button type="button" class="empty-secondary" onclick={resetFilters}
+						>Show all fundraisers</button
+					>
+
+					<a class="empty-cta" href={resolve('start')}>Start a ChipIn</a>
 				</div>
 			</div>
 		{:else}
@@ -563,7 +566,7 @@
 							<a class="spotlight-cta" href={spotlight.href}>
 								View fundraiser
 								<svg viewBox="0 0 20 20" aria-hidden="true">
-									<path d="M4.5 10h11M11 5.5 15.5 10 11 14.5" />
+									<path d="M4.5 10h11M11 5.5 15.5 10 11 14.5"></path>
 								</svg>
 							</a>
 						{/if}
@@ -601,7 +604,7 @@
 					bank to yours — no middleman, no waiting to withdraw.
 				</p>
 			</div>
-			<a class="closing-btn btn" href={resolve('/start')}>Start a ChipIn free</a>
+			<a class="closing-btn btn" href={resolve('start')}>Start a ChipIn free</a>
 		</div>
 	</section>
 </main>

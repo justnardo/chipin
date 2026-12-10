@@ -1,21 +1,21 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import AccountabilityStrip from '$lib/components/AccountabilityStrip.svelte';
-	import Avatar from '$lib/components/Avatar.svelte';
-	import BrandMark from '$lib/components/BrandMark.svelte';
-	import CampaignGallery from '$lib/components/CampaignGallery.svelte';
-	import CampaignMoneyCard from '$lib/components/CampaignMoneyCard.svelte';
-	import RecentGifts from '$lib/components/RecentGifts.svelte';
-	import ReviewLabel from '$lib/components/ReviewLabel.svelte';
-	import SiteHeader from '$lib/components/SiteHeader.svelte';
-	import SiteFooter from '$lib/components/SiteFooter.svelte';
-	import StatusChip from '$lib/components/StatusChip.svelte';
-	import StickyChipInBar from '$lib/components/StickyChipInBar.svelte';
-	import ShareButtons from '$lib/components/ShareButtons.svelte';
-	import SupportWall from '$lib/components/SupportWall.svelte';
-	import UpdateFeed from '$lib/components/UpdateFeed.svelte';
-	import VerifiedBadge from '$lib/components/VerifiedBadge.svelte';
-	import { photoAlt, photoSrc } from '$lib/prototype/photos';
+	import AccountabilityStrip from '#lib/components/AccountabilityStrip.svelte';
+	import Avatar from '#lib/components/Avatar.svelte';
+	import BrandMark from '#lib/components/BrandMark.svelte';
+	import CampaignGallery from '#lib/components/CampaignGallery.svelte';
+	import CampaignMoneyCard from '#lib/components/CampaignMoneyCard.svelte';
+	import RecentGifts from '#lib/components/RecentGifts.svelte';
+	import ReviewLabel from '#lib/components/ReviewLabel.svelte';
+	import SiteHeader from '#lib/components/SiteHeader.svelte';
+	import SiteFooter from '#lib/components/SiteFooter.svelte';
+	import StatusChip from '#lib/components/StatusChip.svelte';
+	import StickyChipInBar from '#lib/components/StickyChipInBar.svelte';
+	import ShareButtons from '#lib/components/ShareButtons.svelte';
+	import SupportWall from '#lib/components/SupportWall.svelte';
+	import UpdateFeed from '#lib/components/UpdateFeed.svelte';
+	import VerifiedBadge from '#lib/components/VerifiedBadge.svelte';
+	import { photoAlt, photoSrc } from '#lib/prototype/photos.ts';
 
 	const campaign = {
 		title: 'Reopen the Rainbow Community Centre',
@@ -71,10 +71,8 @@
 <main class="campaign-page">
 	<div class="shell">
 		<nav class="crumb" aria-label="Breadcrumb">
-			<a href={resolve('/discover')}>
-				<svg viewBox="0 0 20 20" aria-hidden="true">
-					<path d="M12.5 5 7.5 10l5 5" />
-				</svg>
+			<a href={resolve('discover')}>
+				<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 5 7.5 10l5 5"></path></svg>
 				All fundraisers
 			</a>
 			<span aria-hidden="true">/</span>
@@ -168,7 +166,7 @@
 						money and cannot reverse an external bank transfer.
 					</p>
 					<div class="trust-links">
-						<a class="trust-link" href={resolve('/trust')}>How verification works →</a>
+						<a class="trust-link" href={resolve('trust')}>How verification works →</a>
 						<a class="trust-link" href="#report">Report a concern about this page</a>
 					</div>
 				</section>
@@ -282,10 +280,11 @@
 				</p>
 			</div>
 			<div class="closing-actions">
-				<a class="btn closing-gold" href={resolve('/c/[slug]/chip-in', { slug: 'rainbow' })}>
-					Chip in to this one
-				</a>
-				<a class="btn closing-outline" href={resolve('/start')}>Start your ChipIn</a>
+				<a class="btn closing-gold" href={resolve('/c/[slug]/chip-in', { slug: 'rainbow' })}
+					>Chip in to this one</a
+				>
+
+				<a class="btn closing-outline" href={resolve('start')}>Start your ChipIn</a>
 			</div>
 		</div>
 	</section>

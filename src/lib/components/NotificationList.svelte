@@ -3,14 +3,14 @@
 	 * "What you missed": the in-app copy of the emails ChipIn sends a host. New
 	 * ones are tinted until opened or until the host marks them all read.
 	 */
-	import { browser } from '$app/environment';
+	import { browser } from '$app/env';
 	import {
 		loadNotifications,
 		markNotificationsRead,
 		safeLink,
 		type AppNotification
-	} from '$lib/data';
-	import { refreshSession } from '$lib/session.svelte';
+	} from '#lib/data/index.ts';
+	import { refreshSession } from '#lib/session.svelte.ts';
 
 	let items = $state<AppNotification[]>([]);
 	let loaded = $state(false);

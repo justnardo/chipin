@@ -1,18 +1,22 @@
 <script lang="ts">
-	import { base } from '$app/paths';
-	import { getBank } from '$lib/prototype/banks';
-	import { extractReceipt, extractionSummary, type ExtractedReceipt } from '$lib/prototype/receipt';
-	import { formatBsd } from '$lib/prototype/reports';
+	import { getBank } from '#lib/prototype/banks.ts';
+	import {
+		extractReceipt,
+		extractionSummary,
+		type ExtractedReceipt
+	} from '#lib/prototype/receipt.ts';
+	import { formatBsd } from '#lib/prototype/reports.ts';
 
 	let {
 		onextract,
 		onfile,
 		live = false
+
+		/** Live mode: the chosen image, so the page can send it to the host with the report. */
+		/** Live mode uploads the screenshot for the host; the privacy copy must say so. */
 	}: {
 		onextract: (receipt: ExtractedReceipt) => void;
-		/** Live mode: the chosen image, so the page can send it to the host with the report. */
 		onfile?: (file: File | null) => void;
-		/** Live mode uploads the screenshot for the host; the privacy copy must say so. */
 		live?: boolean;
 	} = $props();
 
@@ -63,11 +67,12 @@
 			// Loaded on demand so the OCR engine never lands in the main bundle.
 			const { createWorker } = await import('tesseract.js');
 			// Served from ChipIn's own origin, not a public CDN — see scripts/sync_ocr_assets.mjs.
-			// `base` keeps these correct when the site is hosted under a subpath.
+			// Vite's base URL keeps these correct when the site is hosted under a subpath.
+			const ocr = `${import.meta.env.BASE_URL}ocr`;
 			worker = await createWorker('eng', undefined, {
-				workerPath: `${base}/ocr/worker.min.js`,
-				corePath: `${base}/ocr`,
-				langPath: `${base}/ocr`,
+				workerPath: `${ocr}/worker.min.js`,
+				corePath: ocr,
+				langPath: ocr,
 				logger: (m: { status: string; progress: number }) => {
 					if (m.status === 'recognizing text') progress = Math.round(m.progress * 100);
 				}
@@ -193,9 +198,9 @@
 			<div class="result-actions">
 				<button type="button" class="ghost" onclick={reset}>Try another screenshot</button>
 				{#if receipt.lines.length > 0}
-					<button type="button" class="ghost" onclick={() => (showLines = !showLines)}>
-						{showLines ? 'Hide' : 'Show'} what ChipIn read
-					</button>
+					<button type="button" class="ghost" onclick={() => (showLines = !showLines)}
+						>{showLines ? 'Hide' : 'Show'} what ChipIn read</button
+					>
 				{/if}
 			</div>
 

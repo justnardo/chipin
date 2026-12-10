@@ -3,7 +3,7 @@
  * verification and the reviewer queues for both.
  *
  * Like live.ts, every function takes the client first so tests can pass a
- * fake, and pages reach these through `$lib/data`. Every rule (who may report,
+ * fake, and pages reach these through `#lib/data/index.ts`. Every rule (who may report,
  * how often, who may see an ID photo, that a review agent can never reject)
  * is enforced by the database; nothing here is the protection.
  */

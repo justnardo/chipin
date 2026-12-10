@@ -9,7 +9,7 @@
  * The event fires once, early, so `startInstallWatch` runs from the root layout
  * rather than from the menu, which may not be open yet.
  */
-import { browser } from '$app/environment';
+import { browser } from '$app/env';
 
 type InstallEvent = Event & {
 	prompt: () => Promise<void>;

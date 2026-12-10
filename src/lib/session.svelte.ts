@@ -6,10 +6,10 @@
  * waiting, and all of that should change everywhere the moment they sign in,
  * sign out or confirm a gift.
  */
-import { browser } from '$app/environment';
-import { supabase } from '$lib/backend/client';
-import { liveMode } from '$lib/backend/config';
-import { loadMyProfile, type MyHostProfile } from '$lib/data';
+import { browser } from '$app/env';
+import { supabase } from '#lib/backend/client.ts';
+import { liveMode } from '#lib/backend/config.ts';
+import { loadMyProfile, type MyHostProfile } from '#lib/data/index.ts';
 
 export const session = $state<{ ready: boolean; signedIn: boolean; me: MyHostProfile | null }>({
 	ready: !liveMode,

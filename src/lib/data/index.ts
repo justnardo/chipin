@@ -11,18 +11,18 @@
  */
 
 import type { User } from '@supabase/supabase-js';
-import { supabase } from '$lib/backend/client';
-import { liveMode } from '$lib/backend/config';
-import { friendlyMessage } from '$lib/backend/errors';
-import * as live from '$lib/backend/live';
-import { uploadCover } from '$lib/cover';
-import { endOfDayInNassau } from '$lib/deadline';
-import * as safety from '$lib/backend/safety';
-import * as community from '$lib/backend/community';
-import * as profile from '$lib/backend/profile';
-import * as notifications from '$lib/backend/notifications';
-import * as team from '$lib/backend/team';
-import type { LiveCampaign, ReportView } from '$lib/backend/mappers';
+import { supabase } from '#lib/backend/client.ts';
+import { liveMode } from '#lib/backend/config.ts';
+import { friendlyMessage } from '#lib/backend/errors.ts';
+import * as live from '#lib/backend/live.ts';
+import { uploadCover } from '#lib/cover.ts';
+import { endOfDayInNassau } from '#lib/deadline.ts';
+import * as safety from '#lib/backend/safety.ts';
+import * as community from '#lib/backend/community.ts';
+import * as profile from '#lib/backend/profile.ts';
+import * as notifications from '#lib/backend/notifications.ts';
+import * as team from '#lib/backend/team.ts';
+import type { LiveCampaign, ReportView } from '#lib/backend/mappers.ts';
 import {
 	accountTail,
 	catalogueCards,
@@ -31,15 +31,15 @@ import {
 	usableAccounts,
 	type PrototypeCampaign,
 	type ReceivingAccount
-} from '$lib/prototype/campaigns';
-import type { ExtractedReceipt } from '$lib/prototype/receipt';
-import * as proto from '$lib/prototype/reports';
-import * as protoSupport from '$lib/prototype/support';
-import type { SupportMessage } from '$lib/prototype/support';
-import * as protoUpdates from '$lib/prototype/updates';
-import type { CampaignUpdate } from '$lib/prototype/updates';
+} from '#lib/prototype/campaigns.ts';
+import type { ExtractedReceipt } from '#lib/prototype/receipt.ts';
+import * as proto from '#lib/prototype/reports.ts';
+import * as protoSupport from '#lib/prototype/support.ts';
+import type { SupportMessage } from '#lib/prototype/support.ts';
+import * as protoUpdates from '#lib/prototype/updates.ts';
+import type { CampaignUpdate } from '#lib/prototype/updates.ts';
 
-export type { LiveCampaign, ReportCheck, ReportView } from '$lib/backend/mappers';
+export type { LiveCampaign, ReportCheck, ReportView } from '#lib/backend/mappers.ts';
 
 export const dataMode: 'live' | 'prototype' = liveMode ? 'live' : 'prototype';
 
@@ -326,7 +326,7 @@ export async function runHostAction(
 	}
 }
 
-export { newStatusToken } from '$lib/backend/live';
+export { newStatusToken } from '#lib/backend/live.ts';
 
 function prototypeRefusal(action: proto.HostAction): string {
 	switch (action.kind) {
@@ -551,7 +551,7 @@ export {
 	type VerificationKind,
 	type VerificationReviewRow,
 	type VerificationSubmitOptions
-} from '$lib/backend/safety';
+} from '#lib/backend/safety.ts';
 
 /** The confirmation wording hosts tick before submitting. */
 export async function loadAttestation(): Promise<safety.Attestation> {
@@ -698,7 +698,7 @@ export async function setCampaignBankMatch(
 // Campaign updates and words of support
 // ---------------------------------------------------------------------------
 
-export type { LiveSupportMessage } from '$lib/backend/community';
+export type { LiveSupportMessage } from '#lib/backend/community.ts';
 
 /**
  * Where a campaign's updates and notes live. Live campaigns use the shared
@@ -789,8 +789,8 @@ export type {
 	MyHostProfile,
 	ProfileEdits,
 	PublicHostProfile
-} from '$lib/backend/profile';
-export { BIO_MAX, checkAvatarFile, checkProfile } from '$lib/backend/profile';
+} from '#lib/backend/profile.ts';
+export { BIO_MAX, checkAvatarFile, checkProfile } from '#lib/backend/profile.ts';
 
 /** A stable id for a prototype host: its name, as a URL slug. */
 export function prototypeHostId(name: string): string {
@@ -897,8 +897,8 @@ export async function removeMyPhoto(previousPath: string | null): Promise<string
 // Notifications
 // ---------------------------------------------------------------------------
 
-export type { AppNotification } from '$lib/backend/notifications';
-export { safeLink } from '$lib/backend/notifications';
+export type { AppNotification } from '#lib/backend/notifications.ts';
+export { safeLink } from '#lib/backend/notifications.ts';
 
 export async function loadNotifications(): Promise<notifications.AppNotification[]> {
 	if (!liveMode) return [];
@@ -919,7 +919,7 @@ export async function markNotificationsRead(ids?: number[]): Promise<string> {
 // Recent gifts
 // ---------------------------------------------------------------------------
 
-export type { PublicGift } from '$lib/backend/live';
+export type { PublicGift } from '#lib/backend/live.ts';
 
 /** Latest confirmed gifts for the campaign page. Empty in the prototype. */
 export async function loadRecentGifts(slug: string): Promise<live.PublicGift[]> {
@@ -951,8 +951,8 @@ export type {
 	TeamMember,
 	TeamPage,
 	TeamPageWithCampaign
-} from '$lib/backend/team';
-export { checkTeamPage } from '$lib/backend/team';
+} from '#lib/backend/team.ts';
+export { checkTeamPage } from '#lib/backend/team.ts';
 
 type Result<T> = { value: T; error: '' } | { value: null; error: string };
 

@@ -11,3 +11,6 @@ static/ocr/
 
 # Local design-hook cache, regenerated per machine
 /.impeccable/hook.cache.json
+
+# Kilo worktree checkout, not project source
+/.kilo/worktrees/elegant-nation/

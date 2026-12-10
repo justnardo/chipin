@@ -7,8 +7,8 @@
 	 * week, so this form never has to be the gate. It only has to be easy to find
 	 * and quick to use.
 	 */
-	import Field from '$lib/components/Field.svelte';
-	import { REPORT_REASONS, reportCampaign, type ReportReason } from '$lib/data';
+	import Field from '#lib/components/Field.svelte';
+	import { REPORT_REASONS, reportCampaign, type ReportReason } from '#lib/data/index.ts';
 
 	let { slug }: { slug: string } = $props();
 

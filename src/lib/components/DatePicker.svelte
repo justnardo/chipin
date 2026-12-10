@@ -14,8 +14,8 @@
 		monthInBounds,
 		parseIsoDate,
 		shiftMonth
-	} from '$lib/calendar';
-	import { nassauDay } from '$lib/deadline';
+	} from '#lib/calendar.ts';
+	import { nassauDay } from '#lib/deadline.ts';
 
 	export type DatePreset = { label: string; value: string };
 

@@ -7,7 +7,7 @@
 	 * the story or share the fundraiser — matching the swipe-through rhythm
 	 * donors know, in ChipIn's ink / aqua / gold palette.
 	 */
-	import { browser } from '$app/environment';
+	import { browser } from '$app/env';
 
 	export type GalleryPhoto = {
 		src: string;

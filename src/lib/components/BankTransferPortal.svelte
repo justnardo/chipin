@@ -1,8 +1,8 @@
 <script lang="ts">
-	import BankPicker from '$lib/components/BankPicker.svelte';
-	import { getBank, UNKNOWN_CHANNEL, resolveRail, settlementWindow } from '$lib/prototype/banks';
-	import type { ReceivingAccount } from '$lib/prototype/campaigns';
-	import { formatBsd } from '$lib/prototype/reports';
+	import BankPicker from '#lib/components/BankPicker.svelte';
+	import { getBank, UNKNOWN_CHANNEL, resolveRail, settlementWindow } from '#lib/prototype/banks.ts';
+	import type { ReceivingAccount } from '#lib/prototype/campaigns.ts';
+	import { formatBsd } from '#lib/prototype/reports.ts';
 
 	let {
 		receiving,

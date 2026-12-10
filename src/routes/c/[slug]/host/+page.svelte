@@ -1,25 +1,25 @@
 <script lang="ts">
-	import { browser } from '$app/environment';
+	import { browser } from '$app/env';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
-	import AttestationRow from '$lib/components/AttestationRow.svelte';
-	import SiteFooter from '$lib/components/SiteFooter.svelte';
-	import SiteHeader from '$lib/components/SiteHeader.svelte';
-	import ProgressCoinBar from '$lib/components/ProgressCoinBar.svelte';
-	import ShareButtons from '$lib/components/ShareButtons.svelte';
-	import SupportWall from '$lib/components/SupportWall.svelte';
-	import UpdateFeed from '$lib/components/UpdateFeed.svelte';
-	import HostSignIn from '$lib/components/HostSignIn.svelte';
-	import ScreenshotChecks from '$lib/components/ScreenshotChecks.svelte';
-	import CohostsCard from '$lib/components/CohostsCard.svelte';
-	import TeamPagesCard from '$lib/components/TeamPagesCard.svelte';
-	import WhatsAppToolkit from '$lib/components/WhatsAppToolkit.svelte';
+	import AttestationRow from '#lib/components/AttestationRow.svelte';
+	import SiteFooter from '#lib/components/SiteFooter.svelte';
+	import SiteHeader from '#lib/components/SiteHeader.svelte';
+	import ProgressCoinBar from '#lib/components/ProgressCoinBar.svelte';
+	import ShareButtons from '#lib/components/ShareButtons.svelte';
+	import SupportWall from '#lib/components/SupportWall.svelte';
+	import UpdateFeed from '#lib/components/UpdateFeed.svelte';
+	import HostSignIn from '#lib/components/HostSignIn.svelte';
+	import ScreenshotChecks from '#lib/components/ScreenshotChecks.svelte';
+	import CohostsCard from '#lib/components/CohostsCard.svelte';
+	import TeamPagesCard from '#lib/components/TeamPagesCard.svelte';
+	import WhatsAppToolkit from '#lib/components/WhatsAppToolkit.svelte';
 	import {
 		campaignAttestedCents,
 		formatBsd,
 		unmatchedCents,
 		type HostAction
-	} from '$lib/prototype/reports';
+	} from '#lib/prototype/reports.ts';
 	import {
 		dataMode,
 		hostSignOut,
@@ -27,7 +27,7 @@
 		runHostAction,
 		type CampaignView,
 		type ReportView
-	} from '$lib/data';
+	} from '#lib/data/index.ts';
 
 	const live = dataMode === 'live';
 
@@ -74,6 +74,7 @@
 	const receivedCents = $derived(
 		live ? (campaign?.attestedCents ?? 0) : baselineReceivedCents + campaignAttestedCents(reports)
 	);
+
 	const goalPercent = $derived(
 		campaign?.goalCents ? Math.min(100, Math.round((receivedCents / campaign.goalCents) * 100)) : 0
 	);
@@ -169,18 +170,18 @@
 				<h2>Campaign not found</h2>
 				{#if live}
 					<p>Check your host link or return to your fundraisers list.</p>
-					<a class="pill-primary" href={resolve('/host')}>Back to your fundraisers</a>
+
+					<a class="pill-primary" href={resolve('host')}>Back to your fundraisers</a>
 				{:else}
 					<p>This prototype campaign was not found in this browser.</p>
-					<a class="pill-primary" href={resolve('/start')}>Start a ChipIn</a>
+
+					<a class="pill-primary" href={resolve('start')}>Start a ChipIn</a>
 				{/if}
 			</section>
 		{:else}
 			<nav class="crumb" aria-label="Breadcrumb">
-				<a href={resolve('/host')}>
-					<svg viewBox="0 0 20 20" aria-hidden="true">
-						<path d="M12.5 5 7.5 10l5 5" />
-					</svg>
+				<a href={resolve('host')}>
+					<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 5 7.5 10l5 5"></path></svg>
 					Your fundraisers
 				</a>
 				<span aria-hidden="true">/</span>
@@ -280,9 +281,9 @@
 								class:active={filter === 'all'}
 								aria-pressed={filter === 'all'}
 								onclick={() => (filter = 'all')}
+								>All <span class="tabular">{reports.length}</span></button
 							>
-								All <span class="tabular">{reports.length}</span>
-							</button>
+
 							<button
 								type="button"
 								class="filter-pill"
@@ -336,9 +337,10 @@
 				{:else if visibleReports.length === 0}
 					<div class="empty-inbox">
 						<p>No transfers in this filter.</p>
-						<button type="button" class="pill-secondary sm" onclick={() => (filter = 'all')}>
-							Show all {reports.length} reports
-						</button>
+
+						<button type="button" class="pill-secondary sm" onclick={() => (filter = 'all')}
+							>Show all {reports.length} reports</button
+						>
 					</div>
 				{:else}
 					<div class="report-list">

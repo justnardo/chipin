@@ -7,7 +7,7 @@
 	 * guarantee (how funds are spent, since ChipIn is non-custodial).
 	 */
 	import { resolve } from '$app/paths';
-	import { badgeLabel, badgeSummary, type VerificationKind } from '$lib/trust';
+	import { badgeLabel, badgeSummary, type VerificationKind } from '#lib/trust.ts';
 
 	let {
 		size = 'md',
@@ -49,13 +49,15 @@
 	>
 		{#if kind === 'organisation'}
 			<svg viewBox="0 0 18 18" aria-hidden="true">
-				<path class="shield" d="M9 1.6 3 4v4.6c0 3.7 2.5 6.6 6 7.8 3.5-1.2 6-4.1 6-7.8V4L9 1.6Z" />
-				<path class="mark" d="m6.2 9.1 2 2 3.8-4" />
+				<path class="shield" d="M9 1.6 3 4v4.6c0 3.7 2.5 6.6 6 7.8 3.5-1.2 6-4.1 6-7.8V4L9 1.6Z"
+				></path>
+
+				<path class="mark" d="m6.2 9.1 2 2 3.8-4"></path>
 			</svg>
 		{:else}
 			<svg viewBox="0 0 16 16" aria-hidden="true">
-				<circle cx="8" cy="8" r="7" />
-				<path class="mark" d="m4.9 8.2 2.1 2.1 4.1-4.3" />
+				<circle cx="8" cy="8" r="7"></circle>
+				<path class="mark" d="m4.9 8.2 2.1 2.1 4.1-4.3"></path>
 			</svg>
 		{/if}
 		{label}
@@ -69,9 +71,10 @@
 				{/each}
 			</ul>
 			<p class="panel-boundary">{summary.boundary}</p>
-			<a class="panel-link" href={resolve('/trust')} onclick={() => (open = false)}>
-				How verification works →
-			</a>
+
+			<a class="panel-link" href={resolve('trust')} onclick={() => (open = false)}
+				>How verification works →</a
+			>
 		</div>
 	{/if}
 </span>

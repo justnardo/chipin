@@ -5,20 +5,21 @@
 	 * Fires on campaign launch and donor completion, supports replay via `burst`,
 	 * respects `prefers-reduced-motion`, and tears down cleanly when finished.
 	 */
-	import { browser } from '$app/environment';
+	import { browser } from '$app/env';
 	import {
 		createConfettiParticles,
 		type CelebrationVariant,
 		type ConfettiParticle
-	} from '$lib/celebration';
+	} from '#lib/celebration.ts';
 
 	let {
 		active = false,
 		burst = 0,
 		variant = 'launch'
+
+		/** Increment to fire another celebratory burst on demand. */
 	}: {
 		active?: boolean;
-		/** Increment to fire another celebratory burst on demand. */
 		burst?: number;
 		variant?: CelebrationVariant;
 	} = $props();

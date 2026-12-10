@@ -1,12 +1,12 @@
 <script lang="ts">
-	import { browser } from '$app/environment';
+	import { browser } from '$app/env';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
-	import Field from '$lib/components/Field.svelte';
-	import SiteFooter from '$lib/components/SiteFooter.svelte';
-	import SiteHeader from '$lib/components/SiteHeader.svelte';
-	import StatusChip from '$lib/components/StatusChip.svelte';
-	import { getCampaign } from '$lib/prototype/campaigns';
+	import Field from '#lib/components/Field.svelte';
+	import SiteFooter from '#lib/components/SiteFooter.svelte';
+	import SiteHeader from '#lib/components/SiteHeader.svelte';
+	import StatusChip from '#lib/components/StatusChip.svelte';
+	import { getCampaign } from '#lib/prototype/campaigns.ts';
 	import {
 		donorStatusLabel,
 		donorStatusTone,
@@ -16,7 +16,7 @@
 		matchedCents,
 		matchingMethodLabel,
 		unmatchedCents
-	} from '$lib/prototype/reports';
+	} from '#lib/prototype/reports.ts';
 	import {
 		dataMode,
 		donorAttachScreenshot,
@@ -24,7 +24,7 @@
 		donorRevoke,
 		loadDonorReport,
 		type ReportView
-	} from '$lib/data';
+	} from '#lib/data/index.ts';
 
 	const live = dataMode === 'live';
 
@@ -157,10 +157,8 @@
 				class="primary"
 				href={campaignMeta
 					? resolve('/c/[slug]/chip-in', { slug: campaignMeta.slug })
-					: resolve('/start')}
+					: resolve('start')}>Start chip-in flow</a
 			>
-				Start chip-in flow
-			</a>
 		</section>
 	{:else if report.revoked}
 		<section class="card">
@@ -342,14 +340,15 @@
 					</p>
 					<div class="confirm-actions">
 						<button type="button" class="danger" onclick={revoke}>Yes, turn it off</button>
-						<button type="button" class="ghost" onclick={() => (confirmingRevoke = false)}>
-							Keep the link
-						</button>
+
+						<button type="button" class="ghost" onclick={() => (confirmingRevoke = false)}
+							>Keep the link</button
+						>
 					</div>
 				{:else}
-					<button type="button" class="revoke-link" onclick={() => (confirmingRevoke = true)}>
-						Revoke this link
-					</button>
+					<button type="button" class="revoke-link" onclick={() => (confirmingRevoke = true)}
+						>Revoke this link</button
+					>
 				{/if}
 			</div>
 

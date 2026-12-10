@@ -8,7 +8,7 @@
 	 * non-custodial "Confirmed by host" disclosure front and centre.
 	 */
 	import type { Snippet } from 'svelte';
-	import { browser } from '$app/environment';
+	import { browser } from '$app/env';
 	import ShareButtons from './ShareButtons.svelte';
 
 	export type GiftPreview = {

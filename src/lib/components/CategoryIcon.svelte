@@ -1,6 +1,6 @@
 <script lang="ts">
 	/** Line icon for a fundraiser category, drawn from the shared category list. */
-	import { categoryInfo } from '$lib/categories';
+	import { categoryInfo } from '#lib/categories.ts';
 
 	let { category, size = 24 }: { category: string; size?: number } = $props();
 

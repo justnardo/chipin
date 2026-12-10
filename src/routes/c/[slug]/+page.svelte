@@ -5,26 +5,26 @@
 	 * only then the full story, updates and notes. On desktop the donation card
 	 * stays sticky beside the story as you scroll.
 	 */
-	import { browser } from '$app/environment';
+	import { browser } from '$app/env';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
-	import AccountabilityStrip from '$lib/components/AccountabilityStrip.svelte';
-	import Avatar from '$lib/components/Avatar.svelte';
-	import CampaignGallery from '$lib/components/CampaignGallery.svelte';
-	import CampaignMoneyCard from '$lib/components/CampaignMoneyCard.svelte';
-	import ReportCampaign from '$lib/components/ReportCampaign.svelte';
-	import ShareButtons from '$lib/components/ShareButtons.svelte';
-	import SiteFooter from '$lib/components/SiteFooter.svelte';
-	import SiteHeader from '$lib/components/SiteHeader.svelte';
-	import StatusChip from '$lib/components/StatusChip.svelte';
-	import StickyChipInBar from '$lib/components/StickyChipInBar.svelte';
-	import SupportWall from '$lib/components/SupportWall.svelte';
-	import UpdateFeed from '$lib/components/UpdateFeed.svelte';
-	import RecentGifts from '$lib/components/RecentGifts.svelte';
-	import { categoryLabel } from '$lib/categories';
-	import { deadlineLabel, endDateText, timeAgo } from '$lib/deadline';
-	import VerifiedBadge from '$lib/components/VerifiedBadge.svelte';
-	import { coverBand, formatGoal } from '$lib/prototype/campaigns';
+	import AccountabilityStrip from '#lib/components/AccountabilityStrip.svelte';
+	import Avatar from '#lib/components/Avatar.svelte';
+	import CampaignGallery from '#lib/components/CampaignGallery.svelte';
+	import CampaignMoneyCard from '#lib/components/CampaignMoneyCard.svelte';
+	import ReportCampaign from '#lib/components/ReportCampaign.svelte';
+	import ShareButtons from '#lib/components/ShareButtons.svelte';
+	import SiteFooter from '#lib/components/SiteFooter.svelte';
+	import SiteHeader from '#lib/components/SiteHeader.svelte';
+	import StatusChip from '#lib/components/StatusChip.svelte';
+	import StickyChipInBar from '#lib/components/StickyChipInBar.svelte';
+	import SupportWall from '#lib/components/SupportWall.svelte';
+	import UpdateFeed from '#lib/components/UpdateFeed.svelte';
+	import RecentGifts from '#lib/components/RecentGifts.svelte';
+	import { categoryLabel } from '#lib/categories.ts';
+	import { deadlineLabel, endDateText, timeAgo } from '#lib/deadline.ts';
+	import VerifiedBadge from '#lib/components/VerifiedBadge.svelte';
+	import { coverBand, formatGoal } from '#lib/prototype/campaigns.ts';
 	import {
 		dataMode,
 		hostProfileId,
@@ -36,10 +36,10 @@
 		type PublicGift,
 		type TeamMember,
 		type TeamPage
-	} from '$lib/data';
-	import StatusImageButton from '$lib/components/StatusImageButton.svelte';
-	import TeamPagesList from '$lib/components/TeamPagesList.svelte';
-	import { absoluteUrl, reminderMessage, whatsappHref } from '$lib/share';
+	} from '#lib/data/index.ts';
+	import StatusImageButton from '#lib/components/StatusImageButton.svelte';
+	import TeamPagesList from '#lib/components/TeamPagesList.svelte';
+	import { absoluteUrl, reminderMessage, whatsappHref } from '#lib/share.ts';
 
 	const live = dataMode === 'live';
 
@@ -171,21 +171,20 @@
 				<h1>Campaign not found</h1>
 				{#if live}
 					<p>Check the link you were sent, or browse open Bahamian fundraisers.</p>
-					<a class="pill-primary" href={resolve('/discover')}>Browse fundraisers</a>
+
+					<a class="pill-primary" href={resolve('discover')}>Browse fundraisers</a>
 				{:else}
 					<p>This prototype draft may live in another browser or device.</p>
 					<div class="missing-actions">
-						<a class="pill-primary" href={resolve('/start')}>Start a ChipIn</a>
-						<a class="pill-secondary" href={resolve('/discover')}>Browse fundraisers</a>
+						<a class="pill-primary" href={resolve('start')}>Start a ChipIn</a>
+						<a class="pill-secondary" href={resolve('discover')}>Browse fundraisers</a>
 					</div>
 				{/if}
 			</section>
 		{:else}
 			<nav class="crumb" aria-label="Breadcrumb">
-				<a href={resolve('/discover')}>
-					<svg viewBox="0 0 20 20" aria-hidden="true">
-						<path d="M12.5 5 7.5 10l5 5" />
-					</svg>
+				<a href={resolve('discover')}>
+					<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 5 7.5 10l5 5"></path></svg>
 					All fundraisers
 				</a>
 				<span aria-hidden="true">/</span>
@@ -333,34 +332,41 @@
 						<ul>
 							{#if campaign.hostVerified}
 								<li>
-									<svg viewBox="0 0 16 16" aria-hidden="true">
-										<path d="m3.5 8.5 3 3 6-6.5" />
-									</svg>
-									<span><strong>ID checked.</strong> ChipIn verified who this host is.</span>
+									<svg viewBox="0 0 16 16" aria-hidden="true"
+										><path d="m3.5 8.5 3 3 6-6.5"></path></svg
+									>
+
+									<span>
+										<strong>ID checked.</strong>
+										ChipIn verified who this host is.
+									</span>
 								</li>
 							{/if}
 							<li>
-								<svg viewBox="0 0 16 16" aria-hidden="true">
-									<path d="m3.5 8.5 3 3 6-6.5" />
-								</svg>
+								<svg viewBox="0 0 16 16" aria-hidden="true"
+									><path d="m3.5 8.5 3 3 6-6.5"></path></svg
+								>
+
 								<span>
 									<strong>Reviewed before going live.</strong> A real person at ChipIn checks each campaign
 									and bank account.
 								</span>
 							</li>
 							<li>
-								<svg viewBox="0 0 16 16" aria-hidden="true">
-									<path d="m3.5 8.5 3 3 6-6.5" />
-								</svg>
+								<svg viewBox="0 0 16 16" aria-hidden="true"
+									><path d="m3.5 8.5 3 3 6-6.5"></path></svg
+								>
+
 								<span>
 									<strong>Every dollar confirmed.</strong> The total only moves once the host confirms
 									money arrived.
 								</span>
 							</li>
 							<li>
-								<svg viewBox="0 0 16 16" aria-hidden="true">
-									<path d="m3.5 8.5 3 3 6-6.5" />
-								</svg>
+								<svg viewBox="0 0 16 16" aria-hidden="true"
+									><path d="m3.5 8.5 3 3 6-6.5"></path></svg
+								>
+
 								<span>
 									<strong>ChipIn never holds funds.</strong> You transfer straight to the host’s bank
 									— 0% platform fee.

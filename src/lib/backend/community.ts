@@ -9,8 +9,8 @@
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { CampaignUpdate } from '$lib/prototype/updates';
-import type { SupportMessage } from '$lib/prototype/support';
+import type { CampaignUpdate } from '#lib/prototype/updates.ts';
+import type { SupportMessage } from '#lib/prototype/support.ts';
 import { ChipInError, toChipInError } from './errors';
 
 type Db = SupabaseClient;

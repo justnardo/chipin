@@ -1,6 +1,6 @@
 <script lang="ts">
-	import BankMark from '$lib/components/BankMark.svelte';
-	import { BANK_CHANNELS, type BankChannel } from '$lib/prototype/banks';
+	import BankMark from '#lib/components/BankMark.svelte';
+	import { BANK_CHANNELS, type BankChannel } from '#lib/prototype/banks.ts';
 
 	/**
 	 * The one bank picker.

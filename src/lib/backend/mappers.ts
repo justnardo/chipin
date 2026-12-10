@@ -15,14 +15,14 @@ import {
 	type CampaignIsland,
 	type PrototypeCampaign,
 	type ReceivingAccount
-} from '$lib/prototype/campaigns';
+} from '#lib/prototype/campaigns.ts';
 import type {
 	Allocation,
 	MatchingMethod,
 	PrototypeReport,
 	ReportSource,
 	ReportStatus
-} from '$lib/prototype/reports';
+} from '#lib/prototype/reports.ts';
 
 // ---------------------------------------------------------------------------
 // Server shapes (see supabase/migrations/…02_functions.sql)
