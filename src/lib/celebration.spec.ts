@@ -39,6 +39,23 @@ describe('celebration helpers', () => {
 		expect(markFirstCampaignLaunch(1, store)).toBe(false);
 	});
 
+	it('does not throw when localStorage access throws SecurityError', () => {
+		const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+		Object.defineProperty(globalThis, 'localStorage', {
+			configurable: true,
+			get() {
+				throw new DOMException('Blocked by site settings', 'SecurityError');
+			}
+		});
+		try {
+			expect(markFirstCampaignLaunch(0)).toBe(true);
+			expect(markFirstCampaignLaunch(2)).toBe(false);
+		} finally {
+			if (original) Object.defineProperty(globalThis, 'localStorage', original);
+			else delete (globalThis as { localStorage?: unknown }).localStorage;
+		}
+	});
+
 	it('creates brand-colored confetti bursts sized to viewport for launch and donate', () => {
 		let seed = 0.25;
 		const deterministicRand = () => {

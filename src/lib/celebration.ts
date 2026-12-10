@@ -42,27 +42,36 @@ export function firstNameOf(fullName: string): string {
 	return trimmed.split(/\s+/)[0] ?? '';
 }
 
+function safeLocalStorage(): Pick<Storage, 'getItem' | 'setItem'> | null {
+	try {
+		return typeof globalThis !== 'undefined' && 'localStorage' in globalThis
+			? globalThis.localStorage
+			: null;
+	} catch {
+		return null;
+	}
+}
+
 /**
  * Record a campaign launch and return whether it is the host's first recorded launch
  * in this browser (and no existing draft campaigns were already stored).
  */
 export function markFirstCampaignLaunch(
 	existingCount = 0,
-	storage: Pick<Storage, 'getItem' | 'setItem'> | null = typeof localStorage !== 'undefined'
-		? localStorage
-		: null
+	storage?: Pick<Storage, 'getItem' | 'setItem'> | null
 ): boolean {
+	const store = storage === undefined ? safeLocalStorage() : storage;
 	if (existingCount > 0) {
 		try {
-			storage?.setItem(FIRST_LAUNCH_KEY, '1');
+			store?.setItem(FIRST_LAUNCH_KEY, '1');
 		} catch {
-			// Ignore storage errors (private browsing / quota).
+			// Ignore storage errors (private browsing / quota / blocked cookies).
 		}
 		return false;
 	}
 	try {
-		const seen = storage?.getItem(FIRST_LAUNCH_KEY) === '1';
-		storage?.setItem(FIRST_LAUNCH_KEY, '1');
+		const seen = store?.getItem(FIRST_LAUNCH_KEY) === '1';
+		store?.setItem(FIRST_LAUNCH_KEY, '1');
 		return !seen;
 	} catch {
 		return true;
