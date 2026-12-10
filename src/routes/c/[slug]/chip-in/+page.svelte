@@ -3,14 +3,16 @@
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import BankTransferPortal from '$lib/components/BankTransferPortal.svelte';
+	import CelebrationBurst from '$lib/components/CelebrationBurst.svelte';
 	import DateSentField from '$lib/components/DateSentField.svelte';
 	import Field from '$lib/components/Field.svelte';
 	import ReceiptScanner from '$lib/components/ReceiptScanner.svelte';
 	import ShareButtons from '$lib/components/ShareButtons.svelte';
 	import BankMark from '$lib/components/BankMark.svelte';
 	import { isDateInRange, localIsoDay } from '$lib/calendar';
+	import { firstNameOf } from '$lib/celebration';
 	import { getBank, resolveRail, settlementWindow } from '$lib/prototype/banks';
-	import { accountTail, type ReceivingAccount } from '$lib/prototype/campaigns';
+	import { accountTail, formatGoal, type ReceivingAccount } from '$lib/prototype/campaigns';
 	import { screenshotContributed, type ExtractedReceipt } from '$lib/prototype/receipt';
 	import { dollarsToCents, formatBsd, type ReportSource } from '$lib/prototype/reports';
 	import {
@@ -66,6 +68,8 @@
 	let contact = $state('');
 	let error = $state('');
 	let pledgeCents = $state(5000);
+	let submittedCents = $state(0);
+	let celebrationBurst = $state(0);
 	let submittedId = $state('');
 	let statusHref = $state('');
 	let selectedSuggestion = $state<number | 'custom'>(50);
@@ -195,6 +199,14 @@
 			? Math.min(100, ((campaign.attestedCents + pledgePreviewCents) / campaign.goalCents) * 100)
 			: 0
 	);
+	const donorFirstName = $derived(firstNameOf(donorName));
+	const doneGiftCents = $derived(submittedCents || dollarsToCents(reportInput) || pledgeCents);
+	const doneAfterPercent = $derived(
+		campaign?.goalCents
+			? Math.min(100, ((campaign.attestedCents + doneGiftCents) / campaign.goalCents) * 100)
+			: 0
+	);
+	const doneAddedPercent = $derived(Math.max(0, doneAfterPercent - nowPercent));
 
 	const stepNumber = $derived(step === 'pledge' ? 1 : step === 'transfer' ? 2 : 3);
 
@@ -308,11 +320,13 @@
 				// Best effort: the gift is reported either way.
 				void attributeGiftToTeamPage(result.statusToken, teamSlug);
 			}
+			submittedCents = cents;
 			submittedId = result.statusToken.slice(0, 8);
 			statusHref = resolve('/c/[slug]/status/[token]', {
 				slug: campaign.slug,
 				token: result.statusToken
 			});
+			celebrationBurst += 1;
 			step = 'done';
 			window.scrollTo({ top: 0 });
 		} catch (err) {
@@ -676,17 +690,69 @@
 					</div>
 				</section>
 			{:else}
+				<CelebrationBurst active={step === 'done'} burst={celebrationBurst} variant="donate" />
 				<section class="done-card">
-					<span class="done-coin" aria-hidden="true">
-						<svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
-					</span>
-					<p class="done-eyebrow">Report sent</p>
-					<h1>Thank you for chipping in</h1>
+					<button
+						type="button"
+						class="done-coin"
+						aria-label="Replay celebration confetti"
+						onclick={() => (celebrationBurst += 1)}
+					>
+						<span class="sparkle s1" aria-hidden="true">✦</span>
+						<span class="sparkle s2" aria-hidden="true">✦</span>
+						<span class="sparkle s3" aria-hidden="true">✧</span>
+						<svg viewBox="0 0 24 24" aria-hidden="true">
+							<path
+								d="M12 20.4s-6.8-4.4-8.8-8.1C1.8 9.6 3.2 6.2 6.4 5.7c2-.3 3.8.7 4.8 2.2 1-1.5 2.8-2.5 4.8-2.2 3.2.5 4.6 3.9 3.2 6.6-2 3.7-8.8 8.1-8.8 8.1Z"
+							/>
+						</svg>
+					</button>
+					<p class="done-eyebrow">Gift reported · 0% platform fee</p>
+					<h1>
+						{#if donorFirstName}
+							Thank you, {donorFirstName}! You just made a difference
+						{:else}
+							Thank you! You just made a real difference
+						{/if}
+					</h1>
 					<p class="done-sub">
-						{campaign.hostName} has been notified about your {formatBsd(
-							dollarsToCents(reportInput) ?? pledgeCents
-						)}. The campaign total updates as soon as they confirm it.
+						{campaign.hostName} has been notified about your {formatBsd(doneGiftCents)}. Every
+						dollar goes straight to them, and the total updates as soon as they confirm it.
 					</p>
+
+					<div class="impact-card" aria-label="Your gift impact">
+						<div class="impact-head">
+							<strong class="impact-amount tabular">+{formatBsd(doneGiftCents)}</strong>
+							<span class="impact-badge">100% direct</span>
+						</div>
+						{#if campaign.goalCents > 0}
+							<div class="impact-bar" aria-hidden="true">
+								{#if nowPercent > 0}
+									<span class="impact-now" style={`width: ${nowPercent}%`}></span>
+								{/if}
+								{#if doneAddedPercent > 0}
+									<span
+										class="impact-added"
+										class:from-zero={nowPercent === 0}
+										style={`left: ${nowPercent}%; width: ${doneAddedPercent}%`}
+									></span>
+								{/if}
+							</div>
+							<p class="impact-note">
+								{#if doneAfterPercent >= 100}
+									Once confirmed, your gift pushes <strong>{campaign.title}</strong> past its
+									{formatGoal(campaign.goalCents)} goal!
+								{:else}
+									Once confirmed, your gift brings this campaign to
+									<strong class="tabular">{Math.round(doneAfterPercent)}%</strong> of its
+									{formatGoal(campaign.goalCents)} goal.
+								{/if}
+							</p>
+						{/if}
+						<button type="button" class="replay-btn" onclick={() => (celebrationBurst += 1)}>
+							✦ Celebrate again
+						</button>
+					</div>
 
 					{#if screenshotError}
 						<p class="error" role="alert">
@@ -1323,37 +1389,86 @@
 
 	/* ---- Step 4: Done ---- */
 	.done-card {
+		position: relative;
+		overflow: hidden;
 		justify-items: center;
 		text-align: center;
+		background:
+			radial-gradient(circle at 50% -10%, rgb(245 183 0 / 16%), transparent 46%),
+			radial-gradient(circle at 88% 8%, rgb(0 171 201 / 12%), transparent 40%), var(--surface);
 	}
 
 	.done-coin {
+		position: relative;
 		display: grid;
-		width: 68px;
-		height: 68px;
+		width: 78px;
+		height: 78px;
 		place-items: center;
 		border: 4px solid var(--gold-tint);
 		border-radius: 50%;
-		background: var(--aqua-deep);
+		background: linear-gradient(135deg, var(--aqua-deep), #0092a8);
 		color: white;
+		box-shadow:
+			0 0 0 6px rgb(0 171 201 / 12%),
+			0 12px 24px rgb(3 109 103 / 24%);
+		cursor: pointer;
+		animation: coin-pop 520ms cubic-bezier(0.22, 1.35, 0.36, 1) both;
+		transition: transform var(--dur-fast) var(--ease);
+	}
+
+	.done-coin:hover {
+		transform: scale(1.06);
+	}
+
+	.done-coin:active {
+		transform: scale(0.95);
 	}
 
 	.done-coin svg {
-		width: 32px;
-		height: 32px;
-		fill: none;
-		stroke: currentColor;
-		stroke-linecap: round;
-		stroke-linejoin: round;
-		stroke-width: 2.6;
+		width: 34px;
+		height: 34px;
+		fill: currentColor;
+		stroke: none;
+	}
+
+	.sparkle {
+		position: absolute;
+		color: var(--gold);
+		font-size: 16px;
+		line-height: 1;
+		pointer-events: none;
+		animation: sparkle-float 2.4s ease-in-out infinite;
+	}
+
+	.sparkle.s1 {
+		top: -10px;
+		right: -12px;
+	}
+
+	.sparkle.s2 {
+		bottom: -6px;
+		left: -14px;
+		color: var(--aqua);
+		font-size: 14px;
+		animation-delay: 0.6s;
+	}
+
+	.sparkle.s3 {
+		top: 6px;
+		left: -18px;
+		font-size: 12px;
+		animation-delay: 1.1s;
 	}
 
 	.done-eyebrow {
-		margin: calc(-1 * var(--space-3)) 0 calc(-1 * var(--space-4));
+		margin: calc(-1 * var(--space-2)) 0 calc(-1 * var(--space-3));
+		padding: 4px 12px;
+		border-radius: var(--radius-full);
+		background: var(--aqua-tint);
 		color: var(--aqua-deep);
 		font-size: var(--text-xs);
 		font-weight: 800;
-		letter-spacing: 0.08em;
+		letter-spacing: 0.06em;
 		text-transform: uppercase;
 	}
 
@@ -1363,6 +1478,151 @@
 		color: var(--ink-60);
 		font-size: var(--text-sm);
 		line-height: 1.55;
+	}
+
+	.impact-card {
+		display: grid;
+		width: 100%;
+		gap: var(--space-3);
+		padding: var(--space-4);
+		border: 1px solid rgb(0 171 201 / 28%);
+		border-radius: var(--radius-md);
+		background: linear-gradient(180deg, #f3fbfa, var(--surface));
+		text-align: left;
+	}
+
+	.impact-head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 10px;
+	}
+
+	.impact-amount {
+		color: var(--aqua-deep);
+		font-family: var(--font-display);
+		font-size: clamp(1.35rem, 3vw, 1.7rem);
+		font-weight: 900;
+		letter-spacing: -0.02em;
+	}
+
+	.impact-badge {
+		padding: 4px 10px;
+		border-radius: var(--radius-full);
+		background: var(--gold-tint);
+		color: #6b4700;
+		font-size: 11px;
+		font-weight: 800;
+		letter-spacing: 0.04em;
+		text-transform: uppercase;
+	}
+
+	.impact-bar {
+		position: relative;
+		height: 12px;
+		overflow: hidden;
+		border-radius: var(--radius-full);
+		background: var(--paper-2);
+	}
+
+	.impact-now {
+		position: absolute;
+		top: 0;
+		bottom: 0;
+		left: 0;
+		background: var(--aqua-deep);
+		border-radius: var(--radius-full) 0 0 var(--radius-full);
+	}
+
+	.impact-added {
+		position: absolute;
+		top: 0;
+		bottom: 0;
+		min-width: 10px;
+		background: linear-gradient(90deg, var(--gold), #ffd454);
+		border-radius: 0 var(--radius-full) var(--radius-full) 0;
+		transform-origin: left center;
+		animation: bar-grow 720ms cubic-bezier(0.2, 0.85, 0.3, 1) 180ms both;
+	}
+
+	.impact-added.from-zero {
+		border-radius: var(--radius-full);
+	}
+
+	.impact-note {
+		margin: 0;
+		color: var(--ink-60);
+		font-size: var(--text-xs);
+		line-height: 1.5;
+	}
+
+	.impact-note strong {
+		color: var(--ink);
+	}
+
+	.replay-btn {
+		justify-self: center;
+		display: inline-flex;
+		min-height: 36px;
+		align-items: center;
+		justify-content: center;
+		gap: 6px;
+		padding: 0 14px;
+		border: 1px dashed var(--border-strong);
+		border-radius: var(--radius-full);
+		background: var(--surface);
+		color: var(--aqua-deep);
+		font-size: var(--text-xs);
+		font-weight: 800;
+		cursor: pointer;
+		transition:
+			background-color var(--dur-fast) var(--ease),
+			border-color var(--dur-fast) var(--ease);
+	}
+
+	.replay-btn:hover {
+		border-color: var(--aqua-deep);
+		background: var(--aqua-tint);
+	}
+
+	@keyframes coin-pop {
+		from {
+			opacity: 0;
+			transform: scale(0.55) rotate(-10deg);
+		}
+		to {
+			opacity: 1;
+			transform: scale(1) rotate(0deg);
+		}
+	}
+
+	@keyframes sparkle-float {
+		0%,
+		100% {
+			transform: translateY(0) scale(1);
+			opacity: 0.9;
+		}
+		50% {
+			transform: translateY(-4px) scale(1.18);
+			opacity: 1;
+		}
+	}
+
+	@keyframes bar-grow {
+		from {
+			transform: scaleX(0);
+		}
+		to {
+			transform: scaleX(1);
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.done-coin,
+		.sparkle,
+		.impact-added {
+			animation: none;
+		}
 	}
 
 	.timeline {
