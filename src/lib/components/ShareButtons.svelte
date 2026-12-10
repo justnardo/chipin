@@ -66,24 +66,27 @@
 <style>
 	.share {
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		justify-items: center;
 		gap: var(--space-1);
+		min-width: 0;
 	}
 
 	.pair {
 		display: grid;
 		width: 100%;
-		grid-template-columns: 1fr 1fr;
-		gap: var(--space-3);
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: var(--space-2);
 	}
 
 	.btn {
 		display: inline-flex;
+		min-width: 0;
 		min-height: var(--control-md);
 		align-items: center;
 		justify-content: center;
-		gap: var(--space-2);
-		padding: 0 var(--space-4);
+		gap: 6px;
+		padding: 0 var(--space-3);
 		border: 1px solid var(--border-strong);
 		border-radius: var(--radius-md);
 		color: var(--ink);
@@ -91,6 +94,7 @@
 		font-size: var(--text-sm);
 		font-weight: 700;
 		text-decoration: none;
+		white-space: nowrap;
 		transition:
 			background-color var(--dur-fast) var(--ease),
 			border-color var(--dur-fast) var(--ease),

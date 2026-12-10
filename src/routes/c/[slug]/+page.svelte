@@ -537,12 +537,12 @@
 		gap: var(--space-6);
 	}
 
-	@media (min-width: 960px) {
+	@media (min-width: 980px) {
 		.campaign-grid {
 			grid-template-areas:
 				'main side'
 				'story side';
-			grid-template-columns: minmax(0, 1.45fr) minmax(320px, 0.85fr);
+			grid-template-columns: minmax(0, 1.4fr) minmax(340px, 0.88fr);
 			align-items: start;
 			gap: var(--space-6) var(--space-7);
 		}
@@ -557,10 +557,11 @@
 	.side-col {
 		grid-area: side;
 		display: grid;
+		min-width: 0;
 		gap: var(--space-5);
 	}
 
-	@media (min-width: 960px) {
+	@media (min-width: 980px) {
 		.side-col {
 			position: sticky;
 			top: calc(var(--nav-height) + var(--space-4));
@@ -673,8 +674,9 @@
 
 	.money-inner {
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		gap: var(--space-4);
-		padding: clamp(20px, 3vw, 28px);
+		padding: clamp(20px, 2.5vw, 26px);
 	}
 
 	.amount-row {
