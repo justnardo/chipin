@@ -321,6 +321,18 @@
 							</svg>
 						</a>
 					</li>
+					<li>
+						<a class="row" href={resolve('/contact')} onclick={close}>
+							<svg viewBox="0 0 24 24" aria-hidden="true">
+								<rect x="3.5" y="5.5" width="17" height="13" rx="2.5" />
+								<path d="m5 7.5 7 5 7-5" />
+							</svg>
+							<span>Contact us</span>
+							<svg class="row-chev" viewBox="0 0 24 24" aria-hidden="true">
+								<path d="m9 6 6 6-6 6" />
+							</svg>
+						</a>
+					</li>
 					{#each pageLinks as link (link.href)}
 						<li>
 							<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- caller resolves -->
@@ -340,7 +352,7 @@
 			{#if signedIn}
 				<a class="start" href={resolve('/start')} onclick={close}>Start a ChipIn</a>
 				<div class="small-links">
-					<a href="mailto:hello@chipin242.com">Contact ChipIn</a>
+					<a href={resolve('/contact')} onclick={close}>Contact ChipIn</a>
 					<button type="button" onclick={signOut}>Sign out</button>
 				</div>
 			{:else}
