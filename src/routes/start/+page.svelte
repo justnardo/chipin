@@ -8,17 +8,20 @@
 	import HostSignIn from '$lib/components/HostSignIn.svelte';
 	import BankMark from '$lib/components/BankMark.svelte';
 	import BankPicker from '$lib/components/BankPicker.svelte';
+	import CelebrationBurst from '$lib/components/CelebrationBurst.svelte';
 	import DatePicker from '$lib/components/DatePicker.svelte';
 	import Field from '$lib/components/Field.svelte';
 	import SiteFooter from '$lib/components/SiteFooter.svelte';
 	import SiteHeader from '$lib/components/SiteHeader.svelte';
 	import ProgressCoinBar from '$lib/components/ProgressCoinBar.svelte';
 	import StatusChip from '$lib/components/StatusChip.svelte';
+	import { markFirstCampaignLaunch } from '$lib/celebration';
 	import { getBank } from '$lib/prototype/banks';
 	import {
 		CAMPAIGN_ISLANDS,
 		dollarsToGoalCents,
 		formatGoal,
+		listSessionCampaigns,
 		type CampaignCategory,
 		type CampaignIsland,
 		type ReceivingAccount
@@ -265,7 +268,15 @@
 
 	let error = $state('');
 	let publishing = $state(false);
-	let published = $state<{ slug: string; title: string; reviewPending: boolean } | null>(null);
+	let celebrationBurst = $state(0);
+	let published = $state<{
+		slug: string;
+		title: string;
+		reviewPending: boolean;
+		goalCents: number;
+		accountCount: number;
+		isFirst: boolean;
+	} | null>(null);
 
 	let accounts = $state<ReceivingAccount[]>([]);
 	let receivingBankId = $state('');
@@ -449,6 +460,7 @@
 		}
 		publishing = true;
 		error = '';
+		const existingCount = !live && browser ? listSessionCampaigns().length : 0;
 		const result = await createCampaign({
 			title: title.trim(),
 			hostDisplayName: hostName.trim(),
@@ -470,7 +482,16 @@
 			error = result.error;
 			return;
 		}
-		published = { slug: result.slug, title: title.trim(), reviewPending: result.reviewPending };
+		const isFirst = browser ? markFirstCampaignLaunch(existingCount) : false;
+		published = {
+			slug: result.slug,
+			title: title.trim(),
+			reviewPending: result.reviewPending,
+			goalCents,
+			accountCount: accounts.length,
+			isFirst
+		};
+		celebrationBurst += 1;
 		step = 'done';
 		if (browser) window.scrollTo({ top: 0, behavior: 'smooth' });
 	}
@@ -1087,31 +1108,141 @@
 							</div>
 						</section>
 					{:else if published?.reviewPending}
-						<section class="wizard-card done-card">
-							<StatusChip label="Submitted for review" tone="pending" />
-							<h1>Your campaign is with ChipIn for review</h1>
-							<p class="step-lede">
-								We check every campaign and its receiving bank details before anything goes public.
-								You’ll be able to share your link on WhatsApp as soon as it’s approved.
-							</p>
-							<a class="btn-primary" href={resolve('/host')}>Go to your campaigns</a>
+						<CelebrationBurst active={step === 'done'} burst={celebrationBurst} variant="launch" />
+						<section class="wizard-card done-card celebrate-card">
+							<div class="celebrate-hero">
+								<button
+									type="button"
+									class="celebrate-medallion"
+									aria-label="Replay celebration confetti"
+									onclick={() => (celebrationBurst += 1)}
+								>
+									<span class="sparkle s1" aria-hidden="true">✦</span>
+									<span class="sparkle s2" aria-hidden="true">✦</span>
+									<span class="sparkle s3" aria-hidden="true">✧</span>
+									<svg viewBox="0 0 24 24" aria-hidden="true">
+										<path d="M12 3l2.2 4.6 5.1.7-3.7 3.5.9 5-4.5-2.4-4.5 2.4.9-5-3.7-3.5 5.1-.7Z" />
+									</svg>
+								</button>
+								<div class="celebrate-badges">
+									{#if published.isFirst}
+										<span class="milestone-pill">★ First campaign milestone</span>
+									{/if}
+									<StatusChip label="Submitted for review" tone="pending" />
+								</div>
+								<h1>
+									{published.isFirst
+										? 'Congratulations — your first ChipIn is on its way!'
+										: 'Congratulations — your campaign is submitted!'}
+								</h1>
+								<p class="step-lede">
+									We check every campaign and its receiving bank details before anything goes
+									public. You’ll be able to share your link on WhatsApp as soon as it’s approved.
+								</p>
+							</div>
+
+							<div class="launch-stats" aria-label="Campaign launch summary">
+								<div class="launch-stat">
+									<span class="stat-k">Goal</span>
+									<strong class="tabular">{formatGoal(published.goalCents)}</strong>
+								</div>
+								<div class="launch-stat">
+									<span class="stat-k">Platform fee</span>
+									<strong>0% fee</strong>
+								</div>
+								<div class="launch-stat">
+									<span class="stat-k">Payout</span>
+									<strong>
+										{published.accountCount} local {published.accountCount === 1
+											? 'account'
+											: 'accounts'}
+									</strong>
+								</div>
+							</div>
+
+							<div class="done-actions">
+								<a class="btn-primary" href={resolve('/host')}>Go to your campaigns</a>
+								<button type="button" class="replay-btn" onclick={() => (celebrationBurst += 1)}>
+									✦ Celebrate again
+								</button>
+							</div>
 						</section>
 					{:else if published}
-						<section class="wizard-card done-card">
-							<StatusChip label="Campaign published" tone="received" />
-							<h1>Your ChipIn is ready — share it</h1>
-							<p class="step-lede">
-								Get your link into family and church WhatsApp groups first — most early momentum
-								comes from people who already know you.
-							</p>
+						<CelebrationBurst active={step === 'done'} burst={celebrationBurst} variant="launch" />
+						<section class="wizard-card done-card celebrate-card">
+							<div class="celebrate-hero">
+								<button
+									type="button"
+									class="celebrate-medallion"
+									aria-label="Replay celebration confetti"
+									onclick={() => (celebrationBurst += 1)}
+								>
+									<span class="sparkle s1" aria-hidden="true">✦</span>
+									<span class="sparkle s2" aria-hidden="true">✦</span>
+									<span class="sparkle s3" aria-hidden="true">✧</span>
+									<svg viewBox="0 0 24 24" aria-hidden="true">
+										<path d="m5.5 12.5 4.2 4.2L18.8 7.5" />
+									</svg>
+								</button>
+								<div class="celebrate-badges">
+									{#if published.isFirst}
+										<span class="milestone-pill">★ First campaign milestone</span>
+									{/if}
+									<StatusChip label="Campaign published" tone="received" />
+								</div>
+								<h1>
+									{published.isFirst
+										? 'Congratulations — your first ChipIn is live!'
+										: 'Congratulations — your ChipIn is live!'}
+								</h1>
+								<p class="step-lede">
+									You did it! Get your link into family and church WhatsApp groups first — most
+									early momentum comes from people who already know and trust you.
+								</p>
+							</div>
+
+							<div class="launch-stats" aria-label="Campaign launch summary">
+								<div class="launch-stat">
+									<span class="stat-k">Goal</span>
+									<strong class="tabular">{formatGoal(published.goalCents)}</strong>
+								</div>
+								<div class="launch-stat">
+									<span class="stat-k">Platform fee</span>
+									<strong>0% fee</strong>
+								</div>
+								<div class="launch-stat">
+									<span class="stat-k">Payout</span>
+									<strong>
+										{published.accountCount} local {published.accountCount === 1
+											? 'account'
+											: 'accounts'}
+									</strong>
+								</div>
+							</div>
+
 							<code class="share-url">{publishedHref}</code>
 							<ShareButtons
 								url={publishedHref}
 								message={`${published.title}: chip in here`}
 								emphasis
 							/>
-							<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- publishedHref comes from resolve() -->
-							<a class="open-page" href={publishedHref}>Open your campaign page →</a>
+
+							<div class="momentum-box">
+								<p class="momentum-title">Your first-hour launch boost</p>
+								<ol>
+									<li>Send your link to 5 close family members or friends on WhatsApp first.</li>
+									<li>Post it to your WhatsApp Status so neighbours see it naturally.</li>
+									<li>Confirm your first gift quickly — visible progress builds instant trust.</li>
+								</ol>
+							</div>
+
+							<div class="done-actions">
+								<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- publishedHref comes from resolve() -->
+								<a class="open-page" href={publishedHref}>Open your campaign page →</a>
+								<button type="button" class="replay-btn" onclick={() => (celebrationBurst += 1)}>
+									✦ Celebrate again
+								</button>
+							</div>
 						</section>
 					{/if}
 
@@ -2367,8 +2498,244 @@
 	}
 
 	/* Done card */
+	.celebrate-card {
+		position: relative;
+		overflow: hidden;
+		background:
+			radial-gradient(circle at 50% -10%, rgb(245 183 0 / 16%), transparent 48%),
+			radial-gradient(circle at 90% 10%, rgb(0 171 201 / 12%), transparent 42%), var(--surface);
+	}
+
+	.celebrate-hero {
+		display: grid;
+		justify-items: center;
+		gap: var(--space-3);
+		text-align: center;
+	}
+
+	.celebrate-medallion {
+		position: relative;
+		display: grid;
+		width: 78px;
+		height: 78px;
+		place-items: center;
+		border: 4px solid var(--gold-tint);
+		border-radius: 50%;
+		background: linear-gradient(135deg, var(--aqua-deep), #0092a8);
+		color: white;
+		box-shadow:
+			0 0 0 6px rgb(0 171 201 / 12%),
+			0 12px 24px rgb(3 109 103 / 24%);
+		cursor: pointer;
+		animation: medallion-pop 520ms cubic-bezier(0.22, 1.35, 0.36, 1) both;
+		transition: transform var(--dur-fast) var(--ease);
+	}
+
+	.celebrate-medallion:hover {
+		transform: scale(1.06);
+	}
+
+	.celebrate-medallion:active {
+		transform: scale(0.95);
+	}
+
+	.celebrate-medallion svg {
+		width: 34px;
+		height: 34px;
+		fill: none;
+		stroke: currentColor;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+		stroke-width: 2.5;
+	}
+
+	.sparkle {
+		position: absolute;
+		color: var(--gold);
+		font-size: 16px;
+		line-height: 1;
+		pointer-events: none;
+		animation: sparkle-float 2.4s ease-in-out infinite;
+	}
+
+	.sparkle.s1 {
+		top: -10px;
+		right: -12px;
+	}
+
+	.sparkle.s2 {
+		bottom: -6px;
+		left: -14px;
+		color: var(--aqua);
+		font-size: 14px;
+		animation-delay: 0.6s;
+	}
+
+	.sparkle.s3 {
+		top: 6px;
+		left: -18px;
+		font-size: 12px;
+		animation-delay: 1.1s;
+	}
+
+	.celebrate-badges {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		align-items: center;
+		gap: 8px;
+	}
+
+	.milestone-pill {
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
+		padding: 4px 12px;
+		border: 1px solid rgb(245 183 0 / 55%);
+		border-radius: var(--radius-full);
+		background: var(--gold-tint);
+		color: #6b4700;
+		font-size: var(--text-xs);
+		font-weight: 800;
+		letter-spacing: 0.02em;
+	}
+
 	.done-card h1 {
 		margin: 0;
+		font-size: clamp(1.45rem, 2.8vw, 1.95rem);
+		line-height: 1.15;
+	}
+
+	.launch-stats {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 10px;
+	}
+
+	.launch-stat {
+		display: grid;
+		gap: 2px;
+		padding: 12px;
+		border: 1px solid var(--line);
+		border-radius: var(--radius-md);
+		background: var(--paper);
+		text-align: center;
+	}
+
+	.stat-k {
+		color: var(--ink-60);
+		font-size: 11px;
+		font-weight: 700;
+		text-transform: uppercase;
+		letter-spacing: 0.05em;
+	}
+
+	.launch-stat strong {
+		color: var(--ink);
+		font-size: var(--text-sm);
+		font-weight: 800;
+	}
+
+	.momentum-box {
+		display: grid;
+		gap: 8px;
+		padding: var(--space-4);
+		border: 1px solid var(--line);
+		border-left: 3px solid var(--aqua-deep);
+		border-radius: var(--radius-md);
+		background: var(--paper);
+	}
+
+	.momentum-title {
+		margin: 0;
+		color: var(--ink);
+		font-size: var(--text-xs);
+		font-weight: 800;
+		text-transform: uppercase;
+		letter-spacing: 0.05em;
+	}
+
+	.momentum-box ol {
+		display: grid;
+		gap: 6px;
+		margin: 0;
+		padding-left: 1.25em;
+		color: var(--ink-60);
+		font-size: var(--text-sm);
+		line-height: 1.45;
+	}
+
+	.done-actions {
+		display: grid;
+		gap: 10px;
+	}
+
+	.replay-btn {
+		display: inline-flex;
+		min-height: 40px;
+		align-items: center;
+		justify-content: center;
+		gap: 6px;
+		padding: 0 16px;
+		border: 1px dashed var(--border-strong);
+		border-radius: var(--radius-full);
+		background: transparent;
+		color: var(--aqua-deep);
+		font-size: var(--text-xs);
+		font-weight: 800;
+		cursor: pointer;
+		transition:
+			background-color var(--dur-fast) var(--ease),
+			border-color var(--dur-fast) var(--ease);
+	}
+
+	.replay-btn:hover {
+		border-color: var(--aqua-deep);
+		background: var(--aqua-tint);
+	}
+
+	@keyframes medallion-pop {
+		from {
+			opacity: 0;
+			transform: scale(0.55) rotate(-10deg);
+		}
+		to {
+			opacity: 1;
+			transform: scale(1) rotate(0deg);
+		}
+	}
+
+	@keyframes sparkle-float {
+		0%,
+		100% {
+			transform: translateY(0) scale(1);
+			opacity: 0.9;
+		}
+		50% {
+			transform: translateY(-4px) scale(1.18);
+			opacity: 1;
+		}
+	}
+
+	@media (max-width: 520px) {
+		.launch-stats {
+			gap: 6px;
+		}
+
+		.launch-stat {
+			padding: 10px 6px;
+		}
+
+		.launch-stat strong {
+			font-size: var(--text-xs);
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.celebrate-medallion,
+		.sparkle {
+			animation: none;
+		}
 	}
 
 	.share-url {
