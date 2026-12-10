@@ -8,6 +8,7 @@
 	import HostSignIn from '$lib/components/HostSignIn.svelte';
 	import BankMark from '$lib/components/BankMark.svelte';
 	import BankPicker from '$lib/components/BankPicker.svelte';
+	import DatePicker from '$lib/components/DatePicker.svelte';
 	import Field from '$lib/components/Field.svelte';
 	import SiteFooter from '$lib/components/SiteFooter.svelte';
 	import SiteHeader from '$lib/components/SiteHeader.svelte';
@@ -206,6 +207,11 @@
 	let endDate = $state('');
 	const minEnd = nassauDay(1);
 	const maxEnd = nassauDay(365);
+	const endDatePresets = [
+		{ label: 'In 2 weeks', value: nassauDay(14) },
+		{ label: 'In 30 days', value: nassauDay(30) },
+		{ label: 'In 60 days', value: nassauDay(60) }
+	];
 	const previewDeadline = $derived(endDate ? deadlineLabel(endOfDayInNassau(endDate)) : '');
 
 	/** Required host-uploaded cover photo (never pulled from site presets). */
@@ -713,9 +719,21 @@
 									<Field label="Goal (BSD $)">
 										<input type="text" inputmode="decimal" bind:value={goalInput} required />
 									</Field>
-									<Field label="Last day to give (optional)" hint="Midnight, Nassau time.">
-										<input type="date" bind:value={endDate} min={minEnd} max={maxEnd} />
-									</Field>
+									<div class="field">
+										<label for="end-date-picker">Last day to give (optional)</label>
+										<DatePicker
+											id="end-date-picker"
+											bind:value={endDate}
+											min={minEnd}
+											max={maxEnd}
+											placeholder="No end date"
+											clearable
+											align="right"
+											ariaLabel="Last day to give"
+											presets={endDatePresets}
+										/>
+										<small>Midnight, Nassau time.</small>
+									</div>
 								</div>
 								<div class="goal-chips" aria-label="Suggested goal amounts">
 									{#each GOAL_PRESETS as preset (preset)}
