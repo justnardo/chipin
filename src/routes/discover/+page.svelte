@@ -627,17 +627,31 @@
 
 	.search-box input {
 		width: 100%;
+		min-width: 0;
 		min-height: 46px;
 		border: 0;
+		border-radius: 0;
 		padding: 0;
 		background: transparent;
+		box-shadow: none;
 		color: var(--ink);
 		font-family: var(--font-body);
 		font-size: var(--text-base);
+		appearance: none;
+		-webkit-appearance: none;
 	}
 
+	.search-box input:hover,
 	.search-box input:focus {
+		border: 0;
+		box-shadow: none;
 		outline: none;
+	}
+
+	.search-box input::-webkit-search-decoration,
+	.search-box input::-webkit-search-cancel-button {
+		appearance: none;
+		-webkit-appearance: none;
 	}
 
 	.sr-only {

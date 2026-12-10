@@ -837,14 +837,26 @@
 		min-height: 0;
 		padding: 0;
 		border: 0;
+		border-radius: 0;
 		box-shadow: none;
 		color: var(--ink);
 		background: transparent;
 		font-size: var(--text-sm);
+		appearance: none;
+		-webkit-appearance: none;
 	}
 
+	.search input:hover,
 	.search input:focus {
+		border: 0;
 		box-shadow: none;
+		outline: none;
+	}
+
+	.search input::-webkit-search-decoration,
+	.search input::-webkit-search-cancel-button {
+		appearance: none;
+		-webkit-appearance: none;
 	}
 
 	.search input::placeholder {
