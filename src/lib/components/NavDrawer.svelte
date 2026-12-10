@@ -1,27 +1,19 @@
 <script lang="ts">
 	/**
-	 * The phone menu: a drawer from the right, over a dimmed page.
+	 * The mobile offcanvas drawer: a GoFundMe-inspired slide-over menu in
+	 * ChipIn's Warm Paper, Ink, Aquamarine & Gold identity.
 	 *
-	 * A native <dialog> opened with showModal(), so the browser does the hard
-	 * parts: focus moves in and stays in, the page behind is inert to screen
-	 * readers, and Escape closes it. Clicking the dimmed page closes it too.
-	 *
-	 * Two versions. A signed-in host sees their face, what is waiting for them,
-	 * and their campaigns. A visitor sees a moving welcome, how ChipIn works, and
-	 * that they never need an account to chip in.
-	 *
-	 * Three rows: the top bar, a middle that scrolls if it must, and a footer
-	 * pinned to the bottom. Sign in and Start a campaign live in that footer, so
-	 * they are on screen the moment the menu opens, on any phone.
+	 * Native <dialog> opened with showModal() for automatic focus trapping,
+	 * Escape handling, and backdrop click-to-close.
 	 */
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import Avatar from '$lib/components/Avatar.svelte';
 	import BrandMark from '$lib/components/BrandMark.svelte';
 	import InstallApp from '$lib/components/InstallApp.svelte';
-	import TideScene from '$lib/components/TideScene.svelte';
 	import { liveMode } from '$lib/backend/config';
 	import { hostSignOut } from '$lib/data';
+	import { photoSrc, type PrototypePhotoId } from '$lib/prototype/photos';
 	import { refreshSession, session } from '$lib/session.svelte';
 
 	let {
@@ -46,17 +38,10 @@
 		open = false;
 	}
 
-	/** A click that lands on the dialog itself, not the panel, is the scrim. */
 	function onDialogClick(event: MouseEvent) {
 		if (event.target === dialog) close();
 	}
 
-	/**
-	 * Signing out leaves the page. /host and /c/<slug>/host load their private
-	 * data once and keep it in page state, so staying put would leave a host's
-	 * reports and donor contact details on screen after sign-out. Going home
-	 * unmounts them.
-	 */
 	async function signOut() {
 		await hostSignOut();
 		await refreshSession();
@@ -80,21 +65,21 @@
 		return me?.kind === 'organisation' ? name : name.split(/\s+/)[0];
 	});
 
-	/** In-page anchors ("#trust") are for the desktop bar; the drawer has its own. */
 	const pageLinks = $derived(links.filter((l) => !l.href.startsWith('#')));
 
-	/**
-	 * Causes by what they are for, not where they are: there are hundreds of
-	 * islands and cays, and a short list of five leaves most people out.
-	 */
-	const causes = [
-		{ id: 'Community', label: 'Community', tone: 'aqua' },
-		{ id: 'Medical', label: 'Medical', tone: 'gold' },
-		{ id: 'Education', label: 'School', tone: 'gold' },
-		{ id: 'Emergency', label: 'Storm & emergency', tone: 'aqua' },
-		{ id: 'Funeral', label: 'Funerals', tone: 'aqua' },
-		{ id: '', label: 'Everything', tone: 'gold' }
-	] as const;
+	const causes: ReadonlyArray<{
+		id: string;
+		label: string;
+		photo: PrototypePhotoId;
+		pos: string;
+	}> = [
+		{ id: 'Medical', label: 'Medical', photo: 'care', pos: 'center 35%' },
+		{ id: 'Community', label: 'Community', photo: 'friends', pos: 'center 58%' },
+		{ id: 'Education', label: 'School & youth', photo: 'reading', pos: 'center 48%' },
+		{ id: 'Emergency', label: 'Emergency', photo: 'food', pos: 'center 40%' },
+		{ id: 'Funeral', label: 'Memorials', photo: 'memorial', pos: 'center 55%' },
+		{ id: '', label: 'All causes', photo: 'table', pos: 'center 62%' }
+	];
 
 	function causeHref(id: string): string {
 		const base = resolve('/discover');
@@ -157,31 +142,71 @@
 				{#if me && me.waiting > 0}
 					<a class="waiting enter" style:--i="1" href={resolve('/host')} onclick={close}>
 						<span class="count" aria-hidden="true">{me.waiting}</span>
-						<span
-							><strong>{me.waiting === 1 ? '1 new gift' : `${me.waiting} new gifts`}</strong>
-							{me.waiting === 1 ? 'is' : 'are'} waiting for you to confirm</span
-						>
+						<span>
+							<strong>{me.waiting === 1 ? '1 new gift' : `${me.waiting} new gifts`}</strong>
+							{me.waiting === 1 ? 'is' : 'are'} waiting for you to confirm
+						</span>
 					</a>
 				{/if}
 			{:else}
-				<section class="welcome enter" style:--i="0">
-					<div class="welcome-text on-dark">
-						<h2>Every dollar goes <em>straight</em> to the cause.</h2>
-						<p>Bank to bank. ChipIn never holds the money.</p>
+				<!-- Modern direct-transfer showcase card (replaces cartoon waves) -->
+				<section class="direct-card on-dark enter" style:--i="0" aria-label="How ChipIn works">
+					<div class="direct-top">
+						<div class="avatar-stack" aria-hidden="true">
+							<img src={photoSrc('friends', 'square')} alt="" width="28" height="28" />
+							<img src={photoSrc('reading', 'square')} alt="" width="28" height="28" />
+							<img src={photoSrc('food', 'square')} alt="" width="28" height="28" />
+						</div>
+						<span class="fee-tag">0% platform fee</span>
 					</div>
-					<div class="scene"><TideScene height={110} /></div>
+
+					<h2>Every dollar goes <em>straight</em> to the cause.</h2>
+
+					<!-- Animated bank-to-bank direct rail -->
+					<div class="mini-rail" aria-hidden="true">
+						<div class="rail-end">
+							<span class="end-icon bank">
+								<svg viewBox="0 0 24 24">
+									<path d="M3 9.5 12 4l9 5.5" />
+									<path d="M5 10v8M10 10v8M14 10v8M19 10v8M3 20h18" />
+								</svg>
+							</span>
+							<span>Your bank</span>
+						</div>
+
+						<div class="rail-wire">
+							<span class="wire-base"></span>
+							<span class="wire-glow"></span>
+							<span class="wire-coin">$</span>
+						</div>
+
+						<div class="rail-end">
+							<span class="end-icon host">
+								<span class="host-pulse"></span>
+								<svg viewBox="0 0 24 24">
+									<path
+										d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10Z"
+									/>
+								</svg>
+							</span>
+							<span>Host bank</span>
+						</div>
+					</div>
+
+					<p class="direct-sub">Bank to bank across The Bahamas. ChipIn never holds your money.</p>
 				</section>
 			{/if}
 
 			<form class="search enter" style:--i="1" role="search" onsubmit={search}>
-				<label class="visually-hidden" for="drawer-search">Search causes</label>
-				<svg viewBox="0 0 24 24" aria-hidden="true"
-					><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg
-				>
+				<label class="visually-hidden" for="drawer-search">Search fundraisers</label>
+				<svg viewBox="0 0 24 24" aria-hidden="true">
+					<circle cx="11" cy="11" r="7" />
+					<path d="m20 20-3.5-3.5" />
+				</svg>
 				<input
 					id="drawer-search"
 					type="search"
-					placeholder="Search a cause, a name, a place"
+					placeholder="Search causes, names, or islands"
 					autocomplete="off"
 					enterkeyhint="search"
 					bind:value={query}
@@ -190,66 +215,22 @@
 
 			<section class="causes enter" style:--i="2" aria-labelledby="drawer-causes">
 				<div class="label-row">
-					<p class="label" id="drawer-causes">What moves you?</p>
-					<p class="where">All of The Bahamas</p>
+					<p class="label" id="drawer-causes">Browse by cause</p>
+					<a class="label-link" href={resolve('/discover')} onclick={close}>See all →</a>
 				</div>
 				<ul>
 					{#each causes as cause (cause.id)}
 						<li>
 							<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved in causeHref -->
-							<a class="cause {cause.tone}" href={causeHref(cause.id)} onclick={close}>
-								<span class="glyph" aria-hidden="true">
-									{#if cause.id === 'Community'}
-										<svg viewBox="0 0 24 24"
-											><circle cx="8" cy="8.5" r="2.6" /><circle cx="16" cy="8.5" r="2.6" /><path
-												d="M3.5 18.5c.6-3 2.4-4.6 4.5-4.6s3.9 1.6 4.5 4.6M11.5 18.5c.6-3 2.4-4.6 4.5-4.6s3.9 1.6 4.5 4.6"
-											/></svg
-										>
-									{:else if cause.id === 'Medical'}
-										<svg viewBox="0 0 24 24"
-											><path
-												d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10Z"
-											/><path d="M12 10.5v5M9.5 13h5" /></svg
-										>
-									{:else if cause.id === 'Education'}
-										<svg viewBox="0 0 24 24"
-											><path d="m2.5 9.5 9.5-4.5 9.5 4.5-9.5 4.5-9.5-4.5Z" /><path
-												d="M6.5 11.5v4.2c1.4 1.4 3.3 2.1 5.5 2.1s4.1-.7 5.5-2.1v-4.2M21.5 9.5v5"
-											/></svg
-										>
-									{:else if cause.id === 'Emergency'}
-										<svg viewBox="0 0 24 24"
-											><path d="M15.5 5.5A7.5 7.5 0 0 0 5 12M8.5 18.5A7.5 7.5 0 0 0 19 12" /><circle
-												cx="12"
-												cy="12"
-												r="2.6"
-											/></svg
-										>
-									{:else if cause.id === 'Funeral'}
-										<svg viewBox="0 0 24 24"
-											><path
-												d="M12 20v-7M12 13c-3.2 0-5-2.4-5-6 2.6 0 4.2 1 5 2.6.8-1.6 2.4-2.6 5-2.6 0 3.6-1.8 6-5 6Z"
-											/><path d="M12 17c-1.4-1.6-3.2-2-5-1.6M12 17c1.4-1.6 3.2-2 5-1.6" /></svg
-										>
-									{:else}
-										<svg viewBox="0 0 24 24"
-											><rect x="4" y="4" width="6.5" height="6.5" rx="2" /><rect
-												x="13.5"
-												y="4"
-												width="6.5"
-												height="6.5"
-												rx="2"
-											/><rect x="4" y="13.5" width="6.5" height="6.5" rx="2" /><rect
-												x="13.5"
-												y="13.5"
-												width="6.5"
-												height="6.5"
-												rx="2"
-											/></svg
-										>
-									{/if}
-								</span>
-								<span class="cause-label">{cause.label}</span>
+							<a class="cause-chip" href={causeHref(cause.id)} onclick={close}>
+								<img
+									src={photoSrc(cause.photo, 'square')}
+									alt=""
+									width="34"
+									height="34"
+									style:object-position={cause.pos}
+								/>
+								<span>{cause.label}</span>
 							</a>
 						</li>
 					{/each}
@@ -257,63 +238,87 @@
 			</section>
 
 			<nav class="enter" style:--i="3" aria-label="Main">
+				<p class="nav-label">Explore ChipIn</p>
 				<ul>
 					{#if signedIn}
 						<li>
 							<a class="row" href={resolve('/host')} onclick={close}>
-								<svg viewBox="0 0 24 24" aria-hidden="true"
-									><rect x="3.5" y="4.5" width="17" height="15" rx="3" /><path
-										d="M8 9.5h8M8 13.5h5"
-									/></svg
-								>
+								<svg viewBox="0 0 24 24" aria-hidden="true">
+									<rect x="3.5" y="4.5" width="17" height="15" rx="3" />
+									<path d="M8 9.5h8M8 13.5h5" />
+								</svg>
 								<span>Your campaigns</span>
 								{#if me && me.liveCampaigns > 0}
 									<span class="pill">{me.liveCampaigns} live</span>
 								{/if}
+								<svg class="row-chev" viewBox="0 0 24 24" aria-hidden="true">
+									<path d="m9 6 6 6-6 6" />
+								</svg>
 							</a>
 						</li>
 						<li>
 							<a class="row" href={resolve('/host#notifications')} onclick={close}>
-								<svg viewBox="0 0 24 24" aria-hidden="true"
-									><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9Z" /><path
-										d="M10 20a2.2 2.2 0 0 0 4 0"
-									/></svg
-								>
+								<svg viewBox="0 0 24 24" aria-hidden="true">
+									<path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9Z" />
+									<path d="M10 20a2.2 2.2 0 0 0 4 0" />
+								</svg>
 								<span>Notifications</span>
 								{#if me && me.unread > 0}
-									<span class="badge"
-										>{me.unread > 99 ? '99+' : me.unread}<span class="visually-hidden">
-											unread</span
-										></span
-									>
+									<span class="badge">
+										{me.unread > 99 ? '99+' : me.unread}<span class="visually-hidden"> unread</span>
+									</span>
 								{/if}
+								<svg class="row-chev" viewBox="0 0 24 24" aria-hidden="true">
+									<path d="m9 6 6 6-6 6" />
+								</svg>
 							</a>
 						</li>
 					{/if}
 					<li>
+						<a class="row" href={resolve('/discover')} onclick={close}>
+							<svg viewBox="0 0 24 24" aria-hidden="true">
+								<circle cx="11" cy="11" r="7" />
+								<path d="m20 20-3.5-3.5" />
+							</svg>
+							<span>Discover fundraisers</span>
+							<svg class="row-chev" viewBox="0 0 24 24" aria-hidden="true">
+								<path d="m9 6 6 6-6 6" />
+							</svg>
+						</a>
+					</li>
+					<li>
 						<a class="row" href={resolve('/#how')} onclick={close}>
-							<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h3l2-5 4 10 2-5h5" /></svg>
+							<svg viewBox="0 0 24 24" aria-hidden="true">
+								<path d="M5 12h14M13 6l6 6-6 6" />
+							</svg>
 							<span>How ChipIn works</span>
+							<svg class="row-chev" viewBox="0 0 24 24" aria-hidden="true">
+								<path d="m9 6 6 6-6 6" />
+							</svg>
 						</a>
 					</li>
 					<li>
 						<a class="row" href={resolve('/#trust')} onclick={close}>
-							<svg viewBox="0 0 24 24" aria-hidden="true"
-								><path
-									d="M12 3 4.5 6v5.5c0 4.6 3.2 8.2 7.5 9.5 4.3-1.3 7.5-4.9 7.5-9.5V6L12 3Z"
-								/><path d="m9 12 2 2 4-4" /></svg
-							>
+							<svg viewBox="0 0 24 24" aria-hidden="true">
+								<path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.2 7.5 9.5 4.3-1.3 7.5-4.9 7.5-9.5V6L12 3Z" />
+								<path d="m9 12 2 2 4-4" />
+							</svg>
 							<span>Trust and safety</span>
+							<svg class="row-chev" viewBox="0 0 24 24" aria-hidden="true">
+								<path d="m9 6 6 6-6 6" />
+							</svg>
 						</a>
 					</li>
 					<li>
 						<a class="row" href={resolve('/#faq')} onclick={close}>
-							<svg viewBox="0 0 24 24" aria-hidden="true"
-								><circle cx="12" cy="12" r="8.5" /><path
-									d="M9.6 9.5a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.4M12 16.8v.2"
-								/></svg
-							>
+							<svg viewBox="0 0 24 24" aria-hidden="true">
+								<circle cx="12" cy="12" r="8.5" />
+								<path d="M9.6 9.5a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.4M12 16.8v.2" />
+							</svg>
 							<span>Questions</span>
+							<svg class="row-chev" viewBox="0 0 24 24" aria-hidden="true">
+								<path d="m9 6 6 6-6 6" />
+							</svg>
 						</a>
 					</li>
 					{#each pageLinks as link (link.href)}
@@ -333,7 +338,7 @@
 
 		<div class="bottom">
 			{#if signedIn}
-				<a class="start" href={resolve('/start')} onclick={close}>Start a new campaign</a>
+				<a class="start" href={resolve('/start')} onclick={close}>Start a ChipIn</a>
 				<div class="small-links">
 					<a href="mailto:hello@chipin242.com">Contact ChipIn</a>
 					<button type="button" onclick={signOut}>Sign out</button>
@@ -343,9 +348,9 @@
 					{#if liveMode}
 						<a class="sign-in" href={resolve('/host')} onclick={close}>Sign in</a>
 					{/if}
-					<a class="start" href={resolve('/start')} onclick={close}>Start a campaign</a>
+					<a class="start" href={resolve('/start')} onclick={close}>Start a ChipIn</a>
 				</div>
-				<p class="fine">Free to start. No account needed to chip in.</p>
+				<p class="fine">Free to start · No account needed to chip in.</p>
 			{/if}
 		</div>
 	</div>
@@ -355,7 +360,7 @@
 	.drawer {
 		position: fixed;
 		inset: 0 0 0 auto;
-		width: min(380px, 92vw);
+		width: min(392px, 92vw);
 		max-width: none;
 		height: 100dvh;
 		max-height: none;
@@ -363,19 +368,19 @@
 		padding: 0;
 		overflow: hidden;
 		border: 0;
-		border-radius: 26px 0 0 26px;
+		border-radius: 24px 0 0 24px;
 		color: var(--ink);
 		background: var(--paper);
-		box-shadow: -12px 0 40px rgb(12 27 26 / 25%);
+		box-shadow: -16px 0 48px rgb(12 27 26 / 28%);
 	}
 
 	.drawer[open] {
-		animation: slide-in 420ms cubic-bezier(0.16, 1, 0.3, 1);
+		animation: slide-in 380ms cubic-bezier(0.16, 1, 0.3, 1);
 	}
 
 	.drawer::backdrop {
-		background: rgb(12 27 26 / 55%);
-		backdrop-filter: blur(3px);
+		background: rgb(12 27 26 / 58%);
+		backdrop-filter: blur(4px);
 		animation: fade-in var(--dur-slow) var(--ease);
 	}
 
@@ -391,24 +396,15 @@
 		}
 	}
 
-	/* Items rise in one after another as the drawer lands. */
 	.drawer[open] .enter {
-		animation: rise 460ms cubic-bezier(0.16, 1, 0.3, 1) both;
-		animation-delay: calc(90ms + var(--i, 0) * 60ms);
+		animation: rise 400ms cubic-bezier(0.16, 1, 0.3, 1) both;
+		animation-delay: calc(70ms + var(--i, 0) * 50ms);
 	}
 
 	@keyframes rise {
 		from {
 			opacity: 0;
-			transform: translateY(14px);
-		}
-	}
-
-	@media (prefers-reduced-motion: reduce) {
-		.drawer[open],
-		.drawer[open] .enter,
-		.drawer::backdrop {
-			animation: none;
+			transform: translateY(12px);
 		}
 	}
 
@@ -422,16 +418,17 @@
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		padding: var(--space-3) var(--space-3) var(--space-1) var(--space-5);
+		padding: var(--space-3) var(--space-4) var(--space-2) var(--space-5);
+		border-bottom: 1px solid var(--line);
+		background: var(--paper);
 	}
 
 	.middle {
 		display: grid;
-		/* max-content, or a short phone squeezes the welcome card to nothing. */
 		grid-auto-rows: max-content;
 		align-content: start;
 		gap: var(--space-4);
-		padding: var(--space-2) var(--space-3) var(--space-4);
+		padding: var(--space-4);
 		overflow-y: auto;
 		overscroll-behavior: contain;
 	}
@@ -448,39 +445,37 @@
 		width: var(--control-md);
 		height: var(--control-md);
 		place-items: center;
-		border: 0;
+		border: 1px solid var(--line);
 		border-radius: var(--radius-full);
-		background: var(--paper-2);
+		background: var(--surface);
 		cursor: pointer;
 		transition:
 			background-color var(--dur-fast) var(--ease),
-			transform var(--dur-fast) var(--ease);
+			border-color var(--dur-fast) var(--ease);
 	}
 
 	.close:hover {
-		background: var(--gold-tint);
-		transform: rotate(90deg);
+		border-color: var(--ink-60);
+		background: var(--paper-2);
 	}
 
 	svg {
-		width: 22px;
-		height: 22px;
+		width: 20px;
+		height: 20px;
 		flex: none;
 		fill: none;
 		stroke: var(--aqua-deep);
 		stroke-linecap: round;
 		stroke-linejoin: round;
-		stroke-width: 1.8;
+		stroke-width: 1.9;
 	}
 
 	.close svg {
-		width: 20px;
-		height: 20px;
 		stroke: var(--ink);
-		stroke-width: 2;
+		stroke-width: 2.1;
 	}
 
-	/* Signed in: the host's own card. */
+	/* ---- Signed-in host card ----------------------------------------------- */
 	.me {
 		display: flex;
 		align-items: center;
@@ -534,10 +529,6 @@
 		stroke-width: 2;
 	}
 
-	.me:hover .chev {
-		stroke: var(--aqua-deep);
-	}
-
 	.waiting {
 		display: flex;
 		align-items: center;
@@ -549,11 +540,6 @@
 		background: var(--gold-tint);
 		font-size: var(--text-sm);
 		text-decoration: none;
-		transition: background-color var(--dur-fast) var(--ease);
-	}
-
-	.waiting:hover {
-		background: #f8e3ad;
 	}
 
 	.count {
@@ -569,56 +555,251 @@
 		font-weight: 800;
 	}
 
-	/* Visitor: the moving welcome. */
-	.welcome {
-		position: relative;
-		overflow: hidden;
-		border-radius: 22px;
-		background: var(--ink);
-		isolation: isolate;
-	}
-
-	/* The sky fades in under the text, so the scene can tuck up behind it. */
-	.scene {
-		position: relative;
-		z-index: -1;
-		margin-top: -34px;
-	}
-
-	.welcome-text {
-		padding: 18px 18px 0;
+	/* ---- Visitor Direct Transfer Showcase Card ----------------------------- */
+	.direct-card {
+		display: grid;
+		gap: 14px;
+		padding: 18px;
+		border-radius: 20px;
+		background:
+			radial-gradient(80% 75% at 92% 10%, rgb(5 163 155 / 28%), transparent 68%), var(--ink);
 		color: var(--paper);
+		box-shadow: var(--shadow-md);
 	}
 
-	.welcome h2 {
-		max-width: 12em;
+	.direct-top {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 10px;
+	}
+
+	.avatar-stack {
+		display: flex;
+		align-items: center;
+	}
+
+	.avatar-stack img {
+		width: 28px;
+		height: 28px;
+		margin-left: -7px;
+		border: 2px solid var(--ink);
+		border-radius: 50%;
+		object-fit: cover;
+	}
+
+	.avatar-stack img:first-child {
+		margin-left: 0;
+	}
+
+	.fee-tag {
+		padding: 4px 10px;
+		border: 1px solid rgb(242 176 30 / 40%);
+		border-radius: var(--radius-full);
+		background: rgb(242 176 30 / 14%);
+		color: var(--gold);
+		font-size: 11px;
+		font-weight: 700;
+		letter-spacing: 0.04em;
+		text-transform: uppercase;
+	}
+
+	.direct-card h2 {
 		margin: 0;
-		font-size: 1.35rem;
-		line-height: 1.12;
-		letter-spacing: -0.01em;
+		color: var(--paper);
+		font-size: 1.32rem;
+		line-height: 1.15;
+		letter-spacing: -0.02em;
 	}
 
-	.welcome em {
+	.direct-card em {
 		color: var(--gold);
 		font-style: normal;
 	}
 
-	.welcome p {
-		max-width: 15em;
-		margin: 8px 0 0;
-		color: var(--on-ink-soft);
-		font-size: var(--text-sm);
-		line-height: 1.35;
+	/* Animated mini bank-to-bank direct rail */
+	.mini-rail {
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr) auto;
+		align-items: center;
+		gap: 10px;
+		padding: 12px 14px;
+		border: 1px solid rgb(251 247 238 / 12%);
+		border-radius: 14px;
+		background: rgb(251 247 238 / 6%);
 	}
 
-	/* Search. */
+	.rail-end {
+		display: grid;
+		justify-items: center;
+		gap: 5px;
+	}
+
+	.rail-end span:last-child {
+		color: var(--on-ink-soft);
+		font-size: 10px;
+		font-weight: 700;
+		letter-spacing: 0.03em;
+		white-space: nowrap;
+	}
+
+	.end-icon {
+		position: relative;
+		display: grid;
+		width: 36px;
+		height: 36px;
+		place-items: center;
+		border-radius: 50%;
+	}
+
+	.end-icon.bank {
+		border: 1.5px solid rgb(20 190 178 / 50%);
+		background: rgb(20 190 178 / 16%);
+	}
+
+	.end-icon.bank svg {
+		width: 17px;
+		height: 17px;
+		stroke: var(--aqua-bright);
+	}
+
+	.end-icon.host {
+		border: 1.5px solid var(--gold);
+		background: var(--gold);
+	}
+
+	.end-icon.host svg {
+		width: 17px;
+		height: 17px;
+		stroke: var(--ink);
+	}
+
+	.host-pulse {
+		position: absolute;
+		inset: -5px;
+		border: 2px solid var(--gold);
+		border-radius: 50%;
+		opacity: 0;
+		animation: mini-arrive 3s ease-out infinite;
+	}
+
+	.rail-wire {
+		position: relative;
+		height: 22px;
+		display: flex;
+		align-items: center;
+		margin-bottom: 14px;
+	}
+
+	.wire-base {
+		position: absolute;
+		right: 0;
+		left: 0;
+		height: 3px;
+		border-radius: 999px;
+		background: linear-gradient(90deg, rgb(20 190 178 / 40%), rgb(242 176 30 / 55%));
+	}
+
+	.wire-glow {
+		position: absolute;
+		left: 0;
+		width: 34%;
+		height: 3px;
+		border-radius: 999px;
+		background: linear-gradient(90deg, transparent, var(--aqua-bright), var(--gold));
+		animation: mini-beam 3s cubic-bezier(0.45, 0, 0.35, 1) infinite;
+	}
+
+	.wire-coin {
+		position: absolute;
+		left: 0;
+		display: grid;
+		width: 20px;
+		height: 20px;
+		place-items: center;
+		border-radius: 50%;
+		background: var(--gold);
+		color: var(--ink);
+		font-family: var(--font-display);
+		font-size: 11px;
+		font-weight: 800;
+		box-shadow: 0 0 0 4px rgb(242 176 30 / 26%);
+		animation: mini-coin 3s cubic-bezier(0.45, 0, 0.35, 1) infinite;
+	}
+
+	@keyframes mini-coin {
+		0% {
+			left: 0;
+			opacity: 0;
+			transform: scale(0.75);
+		}
+		12% {
+			opacity: 1;
+			transform: scale(1);
+		}
+		76% {
+			left: calc(100% - 20px);
+			opacity: 1;
+			transform: scale(1);
+		}
+		90%,
+		100% {
+			left: calc(100% - 20px);
+			opacity: 0;
+			transform: scale(1.15);
+		}
+	}
+
+	@keyframes mini-beam {
+		0% {
+			left: -10%;
+			opacity: 0;
+		}
+		16% {
+			opacity: 1;
+		}
+		76% {
+			left: 68%;
+			opacity: 0.9;
+		}
+		92%,
+		100% {
+			left: 72%;
+			opacity: 0;
+		}
+	}
+
+	@keyframes mini-arrive {
+		0%,
+		70% {
+			opacity: 0;
+			transform: scale(0.9);
+		}
+		78% {
+			opacity: 0.85;
+			transform: scale(1.06);
+		}
+		100% {
+			opacity: 0;
+			transform: scale(1.36);
+		}
+	}
+
+	.direct-sub {
+		margin: 0;
+		color: var(--on-ink-soft);
+		font-size: var(--text-xs);
+		line-height: 1.45;
+	}
+
+	/* ---- Search ------------------------------------------------------------ */
 	.search {
 		display: flex;
 		align-items: center;
 		gap: 10px;
-		min-height: var(--control-lg);
+		min-height: 48px;
 		padding: 0 14px;
-		border: 1.5px solid var(--line);
+		border: 1.5px solid var(--border);
 		border-radius: var(--radius-full);
 		background: var(--surface);
 		transition:
@@ -627,128 +808,118 @@
 	}
 
 	.search:focus-within {
-		border-color: var(--aqua);
-		box-shadow: 0 0 0 4px rgb(5 163 155 / 15%);
+		border-color: var(--aqua-deep);
+		box-shadow: 0 0 0 3px var(--aqua-tint);
 	}
 
 	.search svg {
-		width: 20px;
-		height: 20px;
+		width: 18px;
+		height: 18px;
 		stroke: var(--ink-60);
-		stroke-width: 2;
 	}
 
 	.search input {
 		flex: 1;
 		min-width: 0;
 		height: 100%;
+		min-height: 0;
 		padding: 0;
 		border: 0;
-		outline: none;
+		box-shadow: none;
 		color: var(--ink);
 		background: transparent;
-		font: inherit;
-		font-size: var(--text-base);
+		font-size: var(--text-sm);
+	}
+
+	.search input:focus {
+		box-shadow: none;
 	}
 
 	.search input::placeholder {
 		color: var(--ink-60);
 	}
 
-	/* Causes. */
+	/* ---- Real-photo Cause Chips -------------------------------------------- */
 	.label-row {
 		display: flex;
 		align-items: baseline;
 		justify-content: space-between;
 		gap: var(--space-2);
-		padding: 0 4px;
 		margin-bottom: 10px;
 	}
 
-	.label {
-		margin: 0;
-		color: var(--ink);
-		font-family: var(--font-display);
-		font-size: var(--text-base);
-		font-weight: 700;
-	}
-
-	.where {
+	.label,
+	.nav-label {
 		margin: 0;
 		color: var(--ink-60);
+		font-size: 11px;
+		font-weight: 700;
+		letter-spacing: 0.09em;
+		text-transform: uppercase;
+	}
+
+	.nav-label {
+		margin-bottom: 6px;
+		padding: 0 6px;
+	}
+
+	.label-link {
+		color: var(--aqua-deep);
 		font-size: var(--text-xs);
-		font-weight: 600;
+		font-weight: 700;
+		text-decoration: none;
 	}
 
 	.causes ul {
 		display: grid;
-		grid-template-columns: repeat(3, minmax(0, 1fr));
+		grid-template-columns: repeat(2, minmax(0, 1fr));
 		gap: 8px;
 		margin: 0;
 		padding: 0;
 		list-style: none;
 	}
 
-	.cause {
-		display: grid;
-		height: 100%;
-		min-height: 78px;
-		align-content: center;
-		justify-items: center;
-		gap: 6px;
-		padding: 10px 6px;
-		border: 1.5px solid transparent;
-		border-radius: 16px;
+	.cause-chip {
+		display: flex;
+		min-height: 48px;
+		align-items: center;
+		gap: 10px;
+		padding: 6px 10px 6px 6px;
+		border: 1px solid var(--line);
+		border-radius: var(--radius-full);
+		background: var(--surface);
 		color: var(--ink);
 		font-size: 13px;
 		font-weight: 700;
-		line-height: 1.15;
-		text-align: center;
 		text-decoration: none;
 		transition:
 			border-color var(--dur-fast) var(--ease),
-			background-color var(--dur-fast) var(--ease),
-			transform var(--dur-fast) var(--ease);
+			background-color var(--dur-fast) var(--ease);
 	}
 
-	.cause.aqua {
+	.cause-chip:hover {
+		border-color: var(--aqua-deep);
 		background: var(--aqua-tint);
 	}
 
-	.cause.gold {
-		background: var(--gold-tint);
-	}
-
-	.cause:hover {
-		border-color: var(--aqua-deep);
-		transform: translateY(-2px);
-	}
-
-	.cause.gold:hover {
-		border-color: var(--gold-deep);
-	}
-
-	.glyph {
-		display: grid;
-		width: 36px;
-		height: 36px;
-		place-items: center;
+	.cause-chip img {
+		width: 34px;
+		height: 34px;
+		flex: none;
 		border-radius: 50%;
-		background: var(--surface);
+		object-fit: cover;
 	}
 
-	.glyph svg {
-		width: 21px;
-		height: 21px;
+	.cause-chip span {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 
-	.cause.gold .glyph svg {
-		stroke: #8a5a00;
-	}
-
-	/* Rows. */
+	/* ---- Nav Rows ---------------------------------------------------------- */
 	nav ul {
 		display: grid;
+		gap: 2px;
 		margin: 0;
 		padding: 0;
 		list-style: none;
@@ -758,7 +929,7 @@
 		display: flex;
 		min-height: 48px;
 		align-items: center;
-		gap: 14px;
+		gap: 12px;
 		padding: 0 10px;
 		border-radius: var(--radius-md);
 		color: var(--ink);
@@ -769,11 +940,17 @@
 	}
 
 	.row:hover {
-		background: var(--aqua-tint);
+		background: var(--paper-2);
 	}
 
 	.row > span:first-of-type {
 		flex: 1;
+	}
+
+	.row-chev {
+		width: 16px;
+		height: 16px;
+		stroke: var(--ink-40);
 	}
 
 	.pill,
@@ -790,31 +967,27 @@
 		background: var(--aqua-tint);
 	}
 
-	.row:hover .pill {
-		background: var(--surface);
-	}
-
 	.badge {
 		min-width: 24px;
 		background: var(--gold);
+		color: var(--ink);
 		font-weight: 800;
 		text-align: center;
 	}
 
-	/* Pinned footer: always on screen. */
+	/* ---- Pinned Bottom Dock ------------------------------------------------ */
 	.bottom {
 		display: grid;
-		gap: 8px;
-		padding: 14px var(--space-4) calc(14px + env(safe-area-inset-bottom));
+		gap: 10px;
+		padding: var(--space-4);
 		border-top: 1px solid var(--line);
-		background: var(--paper);
-		box-shadow: 0 -10px 24px rgb(251 247 238 / 90%);
+		background: var(--surface);
 	}
 
 	.pair {
 		display: grid;
-		grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
-		gap: 8px;
+		grid-template-columns: 1fr 1.35fr;
+		gap: 10px;
 	}
 
 	.pair.solo {
@@ -823,13 +996,14 @@
 
 	.start,
 	.sign-in {
-		display: grid;
-		min-height: var(--control-lg);
-		place-items: center;
-		padding: 0 12px;
-		border-radius: 14px;
-		font-size: var(--text-base);
-		text-align: center;
+		display: inline-flex;
+		min-height: 48px;
+		align-items: center;
+		justify-content: center;
+		padding: 0 var(--space-4);
+		border-radius: var(--radius-full);
+		font-size: var(--text-sm);
+		font-weight: 700;
 		text-decoration: none;
 		transition:
 			background-color var(--dur-fast) var(--ease),
@@ -837,59 +1011,22 @@
 	}
 
 	.start {
-		color: var(--ink);
-		background: var(--gold);
-		font-weight: 800;
+		color: white;
+		background: var(--aqua-deep);
 	}
 
 	.start:hover {
-		background: var(--gold-deep);
+		background: var(--aqua-press);
 	}
 
 	.sign-in {
-		border: 1.5px solid var(--ink);
+		border: 1.5px solid var(--border-strong);
 		color: var(--ink);
-		background: var(--surface);
-		font-weight: 700;
+		background: var(--paper);
 	}
 
 	.sign-in:hover {
-		border-color: var(--aqua-deep);
-		color: var(--aqua-deep);
-		background: var(--aqua-tint);
-	}
-
-	.small-links {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-	}
-
-	.small-links a,
-	.small-links button {
-		display: inline-flex;
-		min-height: var(--control-md);
-		align-items: center;
-		padding: 0;
-		border: 0;
-		color: var(--aqua-deep);
-		background: none;
-		font-size: var(--text-sm);
-		font-weight: 600;
-		text-decoration: none;
-		cursor: pointer;
-	}
-
-	.small-links button {
-		color: var(--ink-60);
-	}
-
-	.small-links a:hover,
-	.small-links button:hover {
-		color: var(--ink);
-		text-decoration: underline;
-		text-decoration-color: var(--gold);
-		text-decoration-thickness: 2px;
+		background: var(--paper-2);
 	}
 
 	.fine {
@@ -897,5 +1034,50 @@
 		color: var(--ink-60);
 		font-size: var(--text-xs);
 		text-align: center;
+	}
+
+	.small-links {
+		display: flex;
+		justify-content: space-between;
+		gap: var(--space-3);
+		font-size: var(--text-sm);
+	}
+
+	.small-links a,
+	.small-links button {
+		padding: 6px 4px;
+		border: 0;
+		background: transparent;
+		color: var(--ink-60);
+		font-weight: 600;
+		text-decoration: none;
+		cursor: pointer;
+	}
+
+	.small-links a:hover,
+	.small-links button:hover {
+		color: var(--ink);
+		text-decoration: underline;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.drawer[open],
+		.drawer[open] .enter,
+		.drawer::backdrop,
+		.wire-coin,
+		.wire-glow,
+		.host-pulse {
+			animation: none;
+		}
+
+		.wire-glow,
+		.host-pulse {
+			display: none;
+		}
+
+		.wire-coin {
+			left: calc(50% - 10px);
+			opacity: 1;
+		}
 	}
 </style>

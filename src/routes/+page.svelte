@@ -1,25 +1,25 @@
 <script lang="ts">
 	/**
 	 * The home page — GoFundMe-inspired photography-first community showcase,
-	 * built entirely in ChipIn's Warm Paper, Ink, Aquamarine & Gold identity.
+	 * built in ChipIn's Warm Paper, Ink, Aquamarine & Gold identity.
 	 *
 	 *   1. Orbit Hero: warm paper stage with 6 circular real-photo cause medallions
-	 *      framed by subtle progress rings around the headline and coin motif.
-	 *   2. Trust & proof strip: the four facts that matter, calm and direct.
-	 *   3. Discover fundraisers: category tabs + asymmetric GoFundMe-style
-	 *      spotlight grid (1 tall flagship feature + 2x2 real-photo grid).
-	 *   4. How ChipIn works: interactive 3-step walkthrough paired with real
-	 *      Bahamian photography + direct bank path + every Bahamian bank mark.
+	 *      and side-by-side primary CTAs on every viewport including mobile.
+	 *   2. Direct-Giving Pillars: sculptural 4-pillar trust & fee bar.
+	 *   3. Discover fundraisers: category tabs + asymmetric 5-card spotlight grid.
+	 *   4. How ChipIn works: interactive 3-step real-photo walkthrough,
+	 *      upgraded animated MoneyPath transfer diagram, and actual Bahamian
+	 *      bank & payment network logos.
 	 *   5. Causes: 6 real-photo editorial category cards.
-	 *   6. Built for how The Bahamas gives (Ink band): real-photo mosaic,
-	 *      4 trust commitments, honest disclaimer, and 3 host tools.
-	 *   7. Straight answers: two-column FAQ.
-	 *   8. Closing photo CTA banner.
+	 *   6. Built for Trust (Deep Ink Sanctuary): shield-coin crest, 2x2 trust
+	 *      pillars, real Bahamian photo strip, and honest promise callout.
+	 *   7. For Hosts (Warm Paper): WhatsApp kit, co-hosts & team pages, installable app.
+	 *   8. Straight answers: two-column FAQ.
+	 *   9. Closing real-photo CTA banner.
 	 */
 	import { browser } from '$app/environment';
 	import { asset, resolve } from '$app/paths';
 	import Avatar from '$lib/components/Avatar.svelte';
-	import BankMark from '$lib/components/BankMark.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import CampaignCard from '$lib/components/CampaignCard.svelte';
 	import FaqAccordion from '$lib/components/FaqAccordion.svelte';
@@ -29,7 +29,7 @@
 	import SiteHeader from '$lib/components/SiteHeader.svelte';
 	import StatusChip from '$lib/components/StatusChip.svelte';
 	import { deadlineLabel } from '$lib/deadline';
-	import { BANK_CHANNELS } from '$lib/prototype/banks';
+	import { BANK_CHANNELS, type BankChannel } from '$lib/prototype/banks';
 	import { catalogueCards } from '$lib/prototype/campaigns';
 	import {
 		PROTOTYPE_PHOTO_DISCLOSURE,
@@ -66,11 +66,6 @@
 		activeCategory === 'All' ? cards : cards.filter((c) => c.category === activeCategory)
 	);
 
-	/**
-	 * In "All" mode with 5+ campaigns, render GoFundMe's balanced asymmetric
-	 * spotlight: 1 flagship feature card on the left + 4 cards in a 2x2 grid on
-	 * the right (zero orphan slots). Filtered tabs switch to a clean 3-up grid.
-	 */
 	const useSpotlight = $derived(activeCategory === 'All' && filteredCards.length >= 5);
 	const featured = $derived(useSpotlight ? filteredCards[0] : null);
 	const gridCards = $derived(useSpotlight ? filteredCards.slice(1, 5) : filteredCards.slice(0, 6));
@@ -82,6 +77,12 @@
 
 	function causeHref(id: string): string {
 		return `${resolve('/discover')}?cause=${encodeURIComponent(id)}`;
+	}
+
+	function bankKindLabel(kind: BankChannel['kind']): string {
+		if (kind === 'wallet') return 'Digital wallet';
+		if (kind === 'credit-union') return 'Credit union';
+		return 'Local bank';
 	}
 
 	const money = new Intl.NumberFormat('en-BS', {
@@ -173,12 +174,12 @@
 		{
 			n: '01',
 			title: 'Start your page in five minutes',
-			body: 'Share your story, pick a cover photo, and list the Bahamian bank or Sand Dollar accounts you already use. A real person at ChipIn reviews every page before it goes live.',
+			body: 'Share your story, pick a cover photo, and list the Bahamian bank or SandDollar accounts you already use. A real person at ChipIn reviews every page before it goes live.',
 			photo: 'kitchen' as PrototypePhotoId,
 			photoPos: 'center 55%',
 			badge: 'Step 1 · Host setup',
 			captionTitle: 'Fit out the Fox Hill community kitchen',
-			captionMeta: 'Bank of The Bahamas + Sand Dollar linked · BSD $3,500 goal'
+			captionMeta: 'Bank of The Bahamas + SandDollar linked · BSD $3,500 goal'
 		},
 		{
 			n: '02',
@@ -256,28 +257,32 @@
 
 	const banks = BANK_CHANNELS.filter((b) => b.id !== 'other');
 
-	const promises = [
+	const trustPillars = [
 		{
-			n: '01',
+			tag: 'Human review',
 			title: 'A person checks every campaign',
-			body: 'Before a page goes live, someone at ChipIn reviews the story and the bank details it asks supporters to send to.'
+			body: 'Before any link goes live, someone at ChipIn reviews the story and every bank account it asks supporters to send to.',
+			icon: 'review'
 		},
 		{
-			n: '02',
+			tag: 'ID verified',
 			title: 'Hosts can verify who they are',
-			body: 'A verified host badge means ChipIn checked the host’s ID. You can see it right beside their name on every card.'
+			body: 'Hosts who submit government ID earn a visible gold verified badge beside their name on every card and campaign page.',
+			icon: 'badge'
 		},
 		{
-			n: '03',
+			tag: 'Host-confirmed',
 			title: 'Only confirmed money counts',
-			body: 'The coin-bar moves only when the host marks a gift received in their bank, and the page says so plainly.'
+			body: 'The coin-bar moves only when the host marks a transfer received in their bank — never guesswork or inflated numbers.',
+			icon: 'ledger'
 		},
 		{
-			n: '04',
+			tag: 'Zero custody',
 			title: 'ChipIn never holds the money',
-			body: 'There is no ChipIn balance and nothing to wait to withdraw. Every dollar travels straight from donor to host.'
+			body: 'No pooled ChipIn balance, no payout delays, and nothing for a third party to freeze or run off with.',
+			icon: 'direct'
 		}
-	];
+	] as const;
 
 	const faqs = [
 		{
@@ -313,7 +318,6 @@
 		}
 	];
 
-	/** SVG circle circumference for radius 58 (viewBox 0 0 124 124). */
 	const RING_C = 2 * Math.PI * 58;
 </script>
 
@@ -461,27 +465,68 @@
 		</div>
 	</section>
 
-	<!-- 2. Calm Bahamian proof strip ----------------------------------------- -->
-	<div class="proof-bar">
-		<div class="shell proof-grid">
-			<div class="proof-item">
-				<strong class="tabular">0%</strong>
-				<span>Platform fees — every dollar reaches the host</span>
+	<!-- 2. Elevated Direct-Giving Pillars Showcase --------------------------- -->
+	<section class="pillars-section shell" aria-label="Why Bahamians choose ChipIn">
+		<div class="pillars-card">
+			<div class="pillar">
+				<span class="pillar-icon gold" aria-hidden="true">
+					<svg viewBox="0 0 24 24">
+						<circle cx="12" cy="12" r="8.5" />
+						<path
+							d="M12 7.5v9M14.8 9.8c0-1-1.2-1.8-2.8-1.8s-2.8.8-2.8 1.8c0 2.2 5.6 1.2 5.6 3.6 0 1.1-1.2 2-2.8 2s-2.8-.8-2.8-2"
+						/>
+					</svg>
+				</span>
+				<div class="pillar-text">
+					<p class="pillar-stat tabular">0% fee</p>
+					<h2>Every dollar reaches the host</h2>
+					<p>No platform cut, no hidden deductions, and free to start any personal campaign.</p>
+				</div>
 			</div>
-			<div class="proof-item">
-				<strong>Direct bank transfers</strong>
-				<span>No US account, no payout holds, no middleman</span>
+
+			<div class="pillar">
+				<span class="pillar-icon aqua" aria-hidden="true">
+					<svg viewBox="0 0 24 24">
+						<path d="M3 9.5 12 4l9 5.5" />
+						<path d="M5 10v8M10 10v8M14 10v8M19 10v8M3 20h18" />
+					</svg>
+				</span>
+				<div class="pillar-text">
+					<p class="pillar-stat">Direct rail</p>
+					<h2>Straight to your own bank</h2>
+					<p>No US bank account, no payout holds, and no middleman sitting on your funds.</p>
+				</div>
 			</div>
-			<div class="proof-item">
-				<strong>Human-reviewed</strong>
-				<span>Every story &amp; account checked before launch</span>
+
+			<div class="pillar">
+				<span class="pillar-icon aqua" aria-hidden="true">
+					<svg viewBox="0 0 24 24">
+						<path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.2 7.5 9.5 4.3-1.3 7.5-4.9 7.5-9.5V6L12 3Z" />
+						<path d="m9 12 2 2 4-4" />
+					</svg>
+				</span>
+				<div class="pillar-text">
+					<p class="pillar-stat">Human check</p>
+					<h2>Reviewed before launch</h2>
+					<p>A real person checks every story and receiving bank account before it goes live.</p>
+				</div>
 			</div>
-			<div class="proof-item">
-				<strong>All 700 islands</strong>
-				<span>Grand Bahama to Inagua, plus family abroad</span>
+
+			<div class="pillar">
+				<span class="pillar-icon gold" aria-hidden="true">
+					<svg viewBox="0 0 24 24">
+						<circle cx="12" cy="12" r="9" />
+						<path d="M3.5 12h17M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />
+					</svg>
+				</span>
+				<div class="pillar-text">
+					<p class="pillar-stat tabular">700+ islands</p>
+					<h2>Grand Bahama to Inagua</h2>
+					<p>Works across every local bank and SandDollar wallet, plus family giving abroad.</p>
+				</div>
 			</div>
 		</div>
-	</div>
+	</section>
 
 	<!-- 3. Discover fundraisers — GoFundMe asymmetric spotlight grid --------- -->
 	<section class="section shell" id="campaigns" aria-labelledby="campaigns-heading">
@@ -516,7 +561,7 @@
 			<div class="empty-box">
 				<p><strong>The first campaigns are on their way.</strong></p>
 				<p>Be one of the first. It takes about five minutes to set up.</p>
-				<Button href={resolve('/start')}>Start a campaign</Button>
+				<Button href={resolve('/start')}>Start a ChipIn</Button>
 			</div>
 		{:else if useSpotlight && featured}
 			{@const featHref = hrefFor(featured)}
@@ -526,7 +571,6 @@
 					: 0}
 			{@const featDeadline = deadlineLabel(featured.endsAt)}
 			<div class="spotlight-layout">
-				<!-- Tall Flagship Spotlight Card -->
 				<article class="spotlight-card">
 					<div class="spotlight-media">
 						<img src={featured.coverImage} alt={featured.coverAlt} width="832" height="832" />
@@ -586,7 +630,6 @@
 					</div>
 				</article>
 
-				<!-- Right 2x2 Real-Photo Campaign Cards -->
 				<div class="spotlight-grid">
 					{#each gridCards as campaign (campaign.slug)}
 						<CampaignCard
@@ -636,7 +679,7 @@
 		</p>
 	</section>
 
-	<!-- 4. How ChipIn works — Interactive 3-step real-photo showcase --------- -->
+	<!-- 4. How ChipIn works — Steps, Direct MoneyPath & Actual Bank Logos ---- -->
 	<section class="band how-band" id="how" aria-labelledby="how-heading">
 		<div class="shell">
 			<div class="section-head">
@@ -645,8 +688,8 @@
 					<h2 id="how-heading">Fundraising on ChipIn is direct, local, and honest.</h2>
 				</div>
 				<p>
-					Your money never stops at ChipIn. It moves straight from your supporter’s Bahamian bank or
-					wallet to yours — while ChipIn keeps the page people trust.
+					Start in five minutes, share to WhatsApp, and receive gifts straight into your Bahamian
+					bank account — with ChipIn keeping the page people trust.
 				</p>
 			</div>
 
@@ -700,17 +743,36 @@
 				</div>
 			</div>
 
-			<div class="path-block">
+			<!-- Upgraded Money Flow Section -->
+			<div class="flow-subsection" aria-labelledby="flow-heading">
+				<div class="flow-head">
+					<p class="eyebrow">Where your money goes</p>
+					<h3 id="flow-heading">Your gift moves straight from your bank to theirs.</h3>
+					<p>
+						ChipIn sits strictly beside the transfer — never in the middle — so there are no
+						platform holds, no withdrawal fees, and no foreign accounts required.
+					</p>
+				</div>
 				<MoneyPath />
 			</div>
 
-			<div class="banks-strip" aria-labelledby="banks-heading">
-				<h3 id="banks-heading">Works with every Bahamian bank &amp; wallet you already use</h3>
-				<ul>
+			<!-- Actual Bank & Payment Network Logos Showcase -->
+			<div class="banks-showcase" aria-labelledby="banks-heading">
+				<div class="banks-head">
+					<p class="eyebrow">Local rails</p>
+					<h3 id="banks-heading">Works with every Bahamian bank, credit union &amp; wallet</h3>
+					<p>
+						Hosts can list every account they hold — supporters pick their own bank so transfers
+						often land the same day.
+					</p>
+				</div>
+				<ul class="bank-logos-grid">
 					{#each banks as bank (bank.id)}
-						<li title={bank.name}>
-							<BankMark {bank} size="md" />
-							<span>{bank.shortName}</span>
+						<li class="bank-logo-card" title={bank.name}>
+							<div class="logo-box">
+								<img src={asset(`/banks/logos/${bank.id}.svg`)} alt={bank.name} loading="lazy" />
+							</div>
+							<span class="bank-kind">{bankKindLabel(bank.kind)}</span>
 						</li>
 					{/each}
 				</ul>
@@ -742,7 +804,6 @@
 								alt={photoAlt(cause.photo)}
 								width="832"
 								height="832"
-								loading="lazy"
 								style:object-position={cause.pos}
 							/>
 						</div>
@@ -757,131 +818,166 @@
 		</ul>
 	</section>
 
-	<!-- 6. Ink Editorial Band — Real-photo community story, trust & host tools -->
-	<section class="band-dark on-dark story-band" id="trust" aria-labelledby="trust-heading">
+	<!-- 6. Brand-New Built for Trust Sanctuary (Deep Ink Editorial) ---------- -->
+	<section class="band-dark on-dark trust-sanctuary" id="trust" aria-labelledby="trust-heading">
 		<div class="shell">
-			<div class="story-split">
-				<div class="story-copy">
-					<p class="eyebrow">Built for trust</p>
-					<h2 id="trust-heading">We keep the page honest so your people feel safe giving.</h2>
-					<p class="story-lead">
-						Bahamians already chip in for each other every week — over WhatsApp, at church, and
-						around the table. ChipIn replaces scattered screenshots and guesswork with one clear,
-						human-checked page.
-					</p>
-
-					<ol class="trust-list">
-						{#each promises as p (p.n)}
-							<li>
-								<span class="trust-n tabular">{p.n}</span>
-								<div>
-									<h3>{p.title}</h3>
-									<p>{p.body}</p>
-								</div>
-							</li>
-						{/each}
-					</ol>
-
-					<p class="honest-note">
-						<strong>The honest part:</strong> review lowers risk; it cannot remove it. Always give to
-						people and causes you can check, and never send money to an account shared outside the campaign
-						page.
-					</p>
-				</div>
-
-				<div class="story-mosaic">
-					<figure class="mosaic-main">
-						<img
-							src={photoSrc('table', 'full')}
-							alt={photoAlt('table')}
-							width="1248"
-							height="832"
-							loading="lazy"
+			<div class="trust-header">
+				<div class="trust-crest" aria-hidden="true">
+					<svg viewBox="0 0 48 48">
+						<path
+							d="M24 4 8 10.5V22c0 10.2 6.8 18.2 16 21.5 9.2-3.3 16-11.3 16-21.5V10.5L24 4Z"
+							fill="rgba(5, 163, 155, 0.18)"
+							stroke="#14BEB2"
+							stroke-width="2.4"
+							stroke-linejoin="round"
 						/>
-					</figure>
-					<div class="mosaic-row">
-						<figure>
-							<img
-								src={photoSrc('plates', 'square')}
-								alt={photoAlt('plates')}
-								width="832"
-								height="832"
-								loading="lazy"
-							/>
-						</figure>
-						<figure>
-							<img
-								src={photoSrc('produce', 'square')}
-								alt={photoAlt('produce')}
-								width="864"
-								height="864"
-								loading="lazy"
-							/>
-						</figure>
-					</div>
+						<circle cx="24" cy="21" r="7" fill="#F2B01E" />
+						<path
+							d="m21 21 2.2 2.2 4.2-4.4"
+							fill="none"
+							stroke="#0C1B1A"
+							stroke-width="2.4"
+							stroke-linecap="round"
+							stroke-linejoin="round"
+						/>
+					</svg>
 				</div>
+				<p class="eyebrow">The ChipIn Trust Standard</p>
+				<h2 id="trust-heading">We protect your generosity — without ever touching your money.</h2>
+				<p class="trust-sub">
+					Bahamians already chip in for each other every week over WhatsApp and at church. ChipIn
+					replaces scattered screenshots and guesswork with one clear, human-reviewed page.
+				</p>
 			</div>
 
-			<!-- Host tools strip -->
-			<div class="host-tools" id="hosts">
-				<div class="host-tools-head">
-					<div>
-						<p class="eyebrow">For hosts</p>
-						<h3>Everything you need to rally your people. None of the fees.</h3>
-					</div>
-					<a class="btn cta-gold" href={resolve('/start')}>Start a ChipIn, free</a>
-				</div>
-
-				<div class="tools-grid">
-					<article class="tool-card">
-						<div class="tool-visual wa-preview" aria-hidden="true">
-							<div class="wa-bubble">
-								<strong>*Rainbow Community Centre*</strong>
-								We’re 66% there — thank you all! BSD $5,240 confirmed of $8,000.<br />
-								Chip in: chipin242.com/c/rainbow
-								<span class="wa-time">9:41 ✓✓</span>
-							</div>
+			<div class="trust-grid">
+				{#each trustPillars as item (item.tag)}
+					<article class="trust-card">
+						<div class="trust-card-top">
+							<span class="trust-ico" aria-hidden="true">
+								{#if item.icon === 'review'}
+									<svg viewBox="0 0 24 24">
+										<path
+											d="M12 3 4.5 6v5.5c0 4.6 3.2 8.2 7.5 9.5 4.3-1.3 7.5-4.9 7.5-9.5V6L12 3Z"
+										/>
+										<path d="m9 12 2 2 4-4" />
+									</svg>
+								{:else if item.icon === 'badge'}
+									<svg viewBox="0 0 24 24">
+										<circle cx="12" cy="8.5" r="4" />
+										<path d="M5 20a7 7 0 0 1 14 0" />
+										<path d="m16.5 11.5 1.5 1.5 3-3" />
+									</svg>
+								{:else if item.icon === 'ledger'}
+									<svg viewBox="0 0 24 24">
+										<rect x="4" y="4" width="16" height="16" rx="3" />
+										<path d="M8 9h8M8 13h5M8 17h3" />
+									</svg>
+								{:else}
+									<svg viewBox="0 0 24 24">
+										<path d="M4 12h16M14 6l6 6-6 6" />
+									</svg>
+								{/if}
+							</span>
+							<span class="trust-tag">{item.tag}</span>
 						</div>
-						<h4>WhatsApp kit &amp; Status card</h4>
-						<p>
-							A ready message for every group chat and a Status graphic that updates automatically
-							with your confirmed total.
-						</p>
+						<h3>{item.title}</h3>
+						<p>{item.body}</p>
 					</article>
+				{/each}
+			</div>
 
-					<article class="tool-card">
-						<div class="tool-visual cohost-preview" aria-hidden="true">
-							<span class="chip-face a">NG</span>
-							<span class="chip-face b">AR</span>
-							<span class="chip-face c">SF</span>
-							<span class="chip-face plus">+</span>
-						</div>
-						<h4>Co-hosts &amp; team pages</h4>
-						<p>
-							Invite up to five trusted helpers to confirm gifts and post updates, or let supporters
-							launch team pages that pay straight to you.
-						</p>
-					</article>
+			<!-- Balanced 3-up real Bahamian photo strip + honest guarantee callout -->
+			<div class="trust-gallery">
+				<figure>
+					<img src={photoSrc('table', 'full')} alt={photoAlt('table')} width="1248" height="832" />
+				</figure>
+				<figure>
+					<img
+						src={photoSrc('plates', 'full')}
+						alt={photoAlt('plates')}
+						width="1248"
+						height="832"
+					/>
+				</figure>
+				<figure>
+					<img
+						src={photoSrc('produce', 'full')}
+						alt={photoAlt('produce')}
+						width="1152"
+						height="864"
+					/>
+				</figure>
+			</div>
 
-					<article class="tool-card">
-						<div class="tool-visual app-preview" aria-hidden="true">
-							<img src={asset('/icons/icon-192.png')} alt="" width="64" height="64" />
-							<span>ChipIn</span>
-						</div>
-						<h4>On your home screen</h4>
-						<p>
-							Install ChipIn like an app straight from your browser — free, lightweight for mobile
-							data, and no app store needed.
-						</p>
-					</article>
-				</div>
+			<div class="honest-callout">
+				<span class="honest-badge">The honest part</span>
+				<p>
+					Human review lowers risk; it cannot remove it. Always give to people and causes you can
+					check, and never send money to an account shared outside the campaign page.
+				</p>
 			</div>
 		</div>
 	</section>
 
-	<!-- 7. Straight Answers (Two-column FAQ) --------------------------------- -->
-	<section class="section shell" id="faq" aria-labelledby="faq-heading">
-		<div class="faq-layout">
+	<!-- 7. For Hosts — Clean Warm Paper Showcase ----------------------------- -->
+	<section class="section shell" id="hosts" aria-labelledby="hosts-heading">
+		<div class="hosts-head">
+			<div>
+				<p class="eyebrow">For hosts</p>
+				<h2 id="hosts-heading">Everything you need to rally your people. None of the fees.</h2>
+			</div>
+			<a class="cta-primary" href={resolve('/start')}>Start a ChipIn, free</a>
+		</div>
+
+		<div class="tools-grid">
+			<article class="tool-card">
+				<div class="tool-visual wa-preview" aria-hidden="true">
+					<div class="wa-bubble">
+						<strong>*Rainbow Community Centre*</strong>
+						We’re 66% there — thank you all! BSD $5,240 confirmed of $8,000.<br />
+						Chip in: chipin242.com/c/rainbow
+						<span class="wa-time">9:41 ✓✓</span>
+					</div>
+				</div>
+				<h3>WhatsApp kit &amp; Status card</h3>
+				<p>
+					A ready message for every group chat and a Status graphic that updates automatically with
+					your host-confirmed total.
+				</p>
+			</article>
+
+			<article class="tool-card">
+				<div class="tool-visual cohost-preview" aria-hidden="true">
+					<span class="chip-face a">NG</span>
+					<span class="chip-face b">AR</span>
+					<span class="chip-face c">SF</span>
+					<span class="chip-face plus">+</span>
+				</div>
+				<h3>Co-hosts &amp; team pages</h3>
+				<p>
+					Invite up to five trusted helpers to confirm gifts and post updates, or let supporters
+					launch team pages that pay straight to you.
+				</p>
+			</article>
+
+			<article class="tool-card">
+				<div class="tool-visual app-preview" aria-hidden="true">
+					<img src={asset('/icons/icon-192.png')} alt="" width="64" height="64" />
+					<span>ChipIn</span>
+				</div>
+				<h3>On your home screen</h3>
+				<p>
+					Install ChipIn like an app straight from your browser — free, lightweight for mobile data,
+					and no app store needed.
+				</p>
+			</article>
+		</div>
+	</section>
+
+	<!-- 8. Straight Answers (Two-column FAQ) --------------------------------- -->
+	<section class="section band faq-band" id="faq" aria-labelledby="faq-heading">
+		<div class="shell faq-layout">
 			<div class="faq-intro">
 				<p class="eyebrow">Questions</p>
 				<h2 id="faq-heading">Straight answers.</h2>
@@ -895,7 +991,7 @@
 		</div>
 	</section>
 
-	<!-- 8. Closing Real-Photo CTA Banner ------------------------------------- -->
+	<!-- 9. Closing Real-Photo CTA Banner ------------------------------------- -->
 	<section class="closing-wrap shell" aria-labelledby="closing-heading">
 		<div class="closing-card on-dark">
 			<div class="closing-photo">
@@ -904,7 +1000,6 @@
 					alt={photoAlt('friends')}
 					width="1248"
 					height="832"
-					loading="lazy"
 				/>
 			</div>
 			<div class="closing-copy">
@@ -929,7 +1024,7 @@
 	/* ---- 1. Orbit Hero ----------------------------------------------------- */
 	.hero {
 		position: relative;
-		padding-block: clamp(44px, 6vw, 84px) clamp(40px, 5vw, 72px);
+		padding-block: clamp(36px, 5.5vw, 84px) clamp(32px, 4.5vw, 56px);
 		background:
 			radial-gradient(62% 55% at 50% 18%, rgb(227 244 242 / 75%), transparent 72%),
 			radial-gradient(40% 45% at 85% 75%, rgb(251 238 205 / 65%), transparent 70%), var(--paper);
@@ -959,7 +1054,7 @@
 	.hero-center h1 {
 		margin-bottom: var(--space-4);
 		color: var(--ink);
-		font-size: clamp(2.55rem, 5.2vw, 4.35rem);
+		font-size: clamp(2.45rem, 5.2vw, 4.35rem);
 		line-height: 1.01;
 		letter-spacing: -0.036em;
 	}
@@ -983,9 +1078,9 @@
 
 	.hero-lead {
 		max-width: 50ch;
-		margin: 0 auto var(--space-6);
+		margin: 0 auto var(--space-5);
 		color: var(--ink-60);
-		font-size: clamp(1.02rem, 1.45vw, 1.18rem);
+		font-size: clamp(0.98rem, 1.45vw, 1.18rem);
 		line-height: 1.55;
 	}
 
@@ -994,11 +1089,13 @@
 		font-weight: 700;
 	}
 
+	/* Side-by-side on mobile AND desktop — never stacks awkwardly on phones */
 	.hero-actions {
-		display: flex;
-		flex-wrap: wrap;
-		justify-content: center;
-		gap: var(--space-3);
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 10px;
+		max-width: 420px;
+		margin-inline: auto;
 	}
 
 	.cta-primary,
@@ -1006,21 +1103,41 @@
 	.cta-gold,
 	.cta-outline-dark {
 		display: inline-flex;
-		min-height: 52px;
+		min-height: 48px;
 		align-items: center;
 		justify-content: center;
-		padding: 0 28px;
+		padding: 0 14px;
 		border: 1.5px solid transparent;
 		border-radius: var(--radius-full);
 		font-family: var(--font-body);
-		font-size: var(--text-base);
+		font-size: 0.9rem;
 		font-weight: 700;
 		text-decoration: none;
+		white-space: nowrap;
 		transition:
 			background-color var(--dur-fast) var(--ease),
 			border-color var(--dur-fast) var(--ease),
 			transform var(--dur-fast) var(--ease),
 			box-shadow var(--dur-fast) var(--ease);
+	}
+
+	@media (min-width: 560px) {
+		.hero-actions {
+			display: inline-flex;
+			flex-wrap: nowrap;
+			justify-content: center;
+			max-width: none;
+			gap: var(--space-3);
+		}
+
+		.cta-primary,
+		.cta-secondary,
+		.cta-gold,
+		.cta-outline-dark {
+			min-height: 52px;
+			padding: 0 28px;
+			font-size: var(--text-base);
+		}
 	}
 
 	.cta-primary {
@@ -1073,7 +1190,7 @@
 		display: flex;
 		flex-wrap: wrap;
 		justify-content: center;
-		gap: var(--space-2) var(--space-5);
+		gap: var(--space-2) var(--space-4);
 		margin: var(--space-5) 0 0;
 		padding: 0;
 		list-style: none;
@@ -1098,7 +1215,7 @@
 		stroke-width: 2.2;
 	}
 
-	/* Circular real-photo medallions with SVG progress rings */
+	/* Circular real-photo medallions */
 	.medallion,
 	.mobile-medallion {
 		display: flex;
@@ -1180,12 +1297,11 @@
 		color: var(--aqua-deep);
 	}
 
-	/* Mobile & tablet real-photo medallion strip */
 	.mobile-orbit {
 		display: grid;
 		grid-template-columns: repeat(3, minmax(0, 1fr));
 		gap: var(--space-4) var(--space-3);
-		margin-top: var(--space-7);
+		margin-top: var(--space-6);
 	}
 
 	.mobile-medallion {
@@ -1202,10 +1318,9 @@
 		}
 	}
 
-	/* Desktop GoFundMe-style floating photo orbit around hero center */
 	@media (min-width: 1060px) {
 		.hero {
-			padding-block: clamp(56px, 7vw, 96px);
+			padding-block: clamp(56px, 6.5vw, 88px) clamp(44px, 5vw, 68px);
 		}
 
 		.hero-stage {
@@ -1266,45 +1381,126 @@
 		}
 	}
 
-	/* ---- 2. Proof Strip ---------------------------------------------------- */
-	.proof-bar {
-		border-block: 1px solid var(--line);
+	/* ---- 2. Sculptural Direct-Giving Pillars Showcase ---------------------- */
+	.pillars-section {
+		padding-block: var(--space-4) var(--space-3);
+	}
+
+	.pillars-card {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		overflow: hidden;
+		border: 1px solid var(--line);
+		border-radius: var(--radius-lg);
 		background: var(--surface);
+		box-shadow: var(--shadow-md);
 	}
 
-	.proof-grid {
+	.pillar {
+		display: flex;
+		align-items: flex-start;
+		gap: var(--space-4);
+		padding: var(--space-5);
+		border-top: 1px solid var(--line);
+	}
+
+	.pillar:first-child {
+		border-top: 0;
+	}
+
+	.pillar-icon {
 		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: var(--space-4) var(--space-5);
-		padding-block: var(--space-5);
+		width: 44px;
+		height: 44px;
+		flex: none;
+		place-items: center;
+		border-radius: 13px;
 	}
 
-	.proof-item {
+	.pillar-icon.gold {
+		background: var(--gold-tint);
+		color: #8a5a00;
+	}
+
+	.pillar-icon.aqua {
+		background: var(--aqua-tint);
+		color: var(--aqua-deep);
+	}
+
+	.pillar-icon svg {
+		width: 22px;
+		height: 22px;
+		fill: none;
+		stroke: currentColor;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+		stroke-width: 2;
+	}
+
+	.pillar-text {
 		display: grid;
-		gap: 2px;
+		gap: 3px;
 	}
 
-	.proof-item strong {
+	.pillar-stat {
+		margin: 0;
+		color: var(--aqua-deep);
+		font-size: 11px;
+		font-weight: 800;
+		letter-spacing: 0.09em;
+		text-transform: uppercase;
+	}
+
+	.pillar-text h2 {
+		margin: 0;
 		color: var(--ink);
 		font-family: var(--font-display);
 		font-size: var(--text-md);
-		font-weight: 700;
+		line-height: 1.2;
 	}
 
-	.proof-item span {
+	.pillar-text p:last-child {
+		margin: 2px 0 0;
 		color: var(--ink-60);
 		font-size: var(--text-xs);
-		line-height: 1.4;
+		line-height: 1.48;
 	}
 
-	@media (min-width: 900px) {
-		.proof-grid {
+	@media (min-width: 640px) {
+		.pillars-card {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+
+		.pillar {
+			border-top: 1px solid var(--line);
+			border-left: 1px solid var(--line);
+		}
+
+		.pillar:nth-child(odd) {
+			border-left: 0;
+		}
+
+		.pillar:nth-child(1),
+		.pillar:nth-child(2) {
+			border-top: 0;
+		}
+	}
+
+	@media (min-width: 1020px) {
+		.pillars-card {
 			grid-template-columns: repeat(4, minmax(0, 1fr));
 		}
 
-		.proof-item:not(:first-child) {
-			padding-left: var(--space-5);
+		.pillar {
+			flex-direction: column;
+			gap: var(--space-3);
+			padding: var(--space-6) var(--space-5);
+			border-top: 0;
 			border-left: 1px solid var(--line);
+		}
+
+		.pillar:first-child {
+			border-left: 0;
 		}
 	}
 
@@ -1498,7 +1694,7 @@
 		display: flex;
 		align-items: center;
 		gap: var(--space-2);
-		margin: 0 0 var(--space-5);
+		margin: 0 0 var(--space-4);
 		color: var(--ink-60);
 		font-size: var(--text-sm);
 	}
@@ -1599,7 +1795,7 @@
 		background: var(--surface);
 	}
 
-	/* ---- 4. How It Works — Interactive 3-step real-photo showcase ---------- */
+	/* ---- 4. How It Works, Direct Money Flow & Actual Bank Logos ------------ */
 	.how-band {
 		padding-block: var(--space-8);
 	}
@@ -1630,7 +1826,6 @@
 		cursor: pointer;
 		transition:
 			border-color var(--dur-fast) var(--ease),
-			background-color var(--dur-fast) var(--ease),
 			box-shadow var(--dur-fast) var(--ease);
 	}
 
@@ -1640,7 +1835,6 @@
 
 	.step-card.active {
 		border-color: var(--aqua-deep);
-		background: var(--surface);
 		box-shadow: var(--shadow-md);
 	}
 
@@ -1750,59 +1944,122 @@
 		}
 	}
 
-	.path-block {
-		margin-top: var(--space-7);
+	/* Direct Money Flow Subsection */
+	.flow-subsection {
+		margin-top: var(--space-8);
+		padding-top: var(--space-7);
+		border-top: 1px solid var(--line);
 	}
 
-	.banks-strip {
-		margin-top: var(--space-7);
-		padding-top: var(--space-6);
-		border-top: 1px solid var(--line);
+	.flow-head {
+		max-width: 60ch;
+		margin: 0 auto var(--space-6);
 		text-align: center;
 	}
 
-	.banks-strip h3 {
-		margin: 0 0 var(--space-5);
-		color: var(--ink-60);
-		font-family: var(--font-body);
-		font-size: var(--text-xs);
-		font-weight: 700;
-		letter-spacing: 0.09em;
-		text-transform: uppercase;
+	.flow-head h3 {
+		margin: 0 0 var(--space-2);
+		font-size: var(--text-xl);
 	}
 
-	.banks-strip ul {
+	.flow-head p:last-child {
+		margin: 0;
+		color: var(--ink-60);
+		font-size: var(--text-sm);
+		line-height: 1.55;
+	}
+
+	/* Actual Bahamian Bank & Network Logos Grid */
+	.banks-showcase {
+		margin-top: var(--space-8);
+		padding-top: var(--space-7);
+		border-top: 1px solid var(--line);
+	}
+
+	.banks-head {
+		max-width: 58ch;
+		margin: 0 auto var(--space-6);
+		text-align: center;
+	}
+
+	.banks-head h3 {
+		margin: 0 0 var(--space-2);
+		font-size: var(--text-xl);
+	}
+
+	.banks-head p:last-child {
+		margin: 0;
+		color: var(--ink-60);
+		font-size: var(--text-sm);
+		line-height: 1.5;
+	}
+
+	.bank-logos-grid {
 		display: grid;
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 		gap: var(--space-3);
-		max-width: 920px;
-		margin: 0 auto;
+		margin: 0;
 		padding: 0;
 		list-style: none;
 	}
 
-	.banks-strip li {
+	.bank-logo-card {
 		display: flex;
+		flex-direction: column;
 		align-items: center;
-		gap: var(--space-2);
-		padding: 8px 12px 8px 8px;
+		justify-content: space-between;
+		gap: 8px;
+		padding: 18px 16px 14px;
 		border: 1px solid var(--line);
-		border-radius: var(--radius-full);
-		background: var(--surface);
-		color: var(--ink);
-		font-size: var(--text-xs);
-		font-weight: 600;
+		border-radius: var(--radius-md);
+		background: #ffffff;
+		box-shadow: var(--shadow-sm);
+		transition:
+			transform var(--dur-fast) var(--ease),
+			border-color var(--dur-fast) var(--ease),
+			box-shadow var(--dur-fast) var(--ease);
 	}
 
-	@media (min-width: 600px) {
-		.banks-strip ul {
+	.bank-logo-card:hover {
+		border-color: var(--aqua);
+		box-shadow: var(--shadow-md);
+		transform: translateY(-2px);
+	}
+
+	.logo-box {
+		display: flex;
+		width: 100%;
+		height: 44px;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.logo-box img {
+		display: block;
+		max-width: 90%;
+		max-height: 40px;
+		width: auto;
+		height: auto;
+		object-fit: contain;
+	}
+
+	.bank-kind {
+		color: var(--ink-60);
+		font-size: 11px;
+		font-weight: 600;
+		letter-spacing: 0.03em;
+	}
+
+	@media (min-width: 640px) {
+		.bank-logos-grid {
 			grid-template-columns: repeat(3, minmax(0, 1fr));
 		}
 	}
 
-	@media (min-width: 860px) {
-		.banks-strip ul {
+	@media (min-width: 960px) {
+		.bank-logos-grid {
 			grid-template-columns: repeat(5, minmax(0, 1fr));
+			gap: var(--space-4);
 		}
 	}
 
@@ -1895,138 +2152,197 @@
 		font-weight: 700;
 	}
 
-	/* ---- 6. Dark Ink Editorial Band (Trust + Mosaic + Host Tools) ---------- */
-	.story-band {
+	/* ---- 6. Brand-New Built for Trust Sanctuary ---------------------------- */
+	.trust-sanctuary {
 		padding-block: var(--space-9);
+		background:
+			radial-gradient(65% 45% at 50% 0%, rgb(5 163 155 / 16%), transparent 68%), var(--ink);
 	}
 
-	.story-split {
-		display: grid;
-		gap: var(--space-7);
-		align-items: start;
+	.trust-header {
+		max-width: 680px;
+		margin: 0 auto var(--space-7);
+		text-align: center;
 	}
 
-	.story-copy h2 {
-		max-width: 18ch;
+	.trust-crest {
+		display: inline-grid;
+		width: 64px;
+		height: 64px;
 		margin-bottom: var(--space-4);
-		color: var(--paper);
-		font-size: var(--text-2xl);
+		place-items: center;
+		border: 1px solid rgb(20 190 178 / 28%);
+		border-radius: 20px;
+		background: rgb(251 247 238 / 5%);
 	}
 
-	.story-lead {
-		max-width: 54ch;
-		margin-bottom: var(--space-6);
+	.trust-crest svg {
+		width: 40px;
+		height: 40px;
+	}
+
+	.trust-header h2 {
+		margin-bottom: var(--space-3);
+		color: var(--paper);
+		font-size: clamp(1.85rem, 3.6vw, 2.75rem);
+		line-height: 1.1;
+		letter-spacing: -0.025em;
+	}
+
+	.trust-sub {
+		margin: 0 auto;
+		max-width: 56ch;
+		color: var(--on-ink-soft);
 		font-size: var(--text-base);
 		line-height: 1.6;
 	}
 
-	.trust-list {
+	.trust-grid {
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		gap: var(--space-4);
-		margin: 0 0 var(--space-6);
-		padding: 0;
-		list-style: none;
 	}
 
-	.trust-list li {
+	@media (min-width: 720px) {
+		.trust-grid {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+	}
+
+	.trust-card {
 		display: grid;
-		grid-template-columns: auto minmax(0, 1fr);
-		gap: var(--space-4);
-		align-items: start;
-		padding-top: var(--space-4);
-		border-top: 1px solid rgb(251 247 238 / 12%);
+		align-content: start;
+		gap: var(--space-3);
+		padding: var(--space-6);
+		border: 1px solid rgb(251 247 238 / 12%);
+		border-radius: var(--radius-lg);
+		background: rgb(251 247 238 / 5%);
+		transition: border-color var(--dur-fast) var(--ease);
 	}
 
-	.trust-n {
-		color: var(--gold);
-		font-family: var(--font-display);
-		font-size: var(--text-base);
-		font-weight: 700;
+	.trust-card:hover {
+		border-color: rgb(20 190 178 / 45%);
 	}
 
-	.trust-list h3 {
-		margin: 0 0 4px;
-		color: var(--paper);
-		font-size: var(--text-base);
-	}
-
-	.trust-list p {
-		margin: 0;
-		font-size: var(--text-sm);
-		line-height: 1.5;
-	}
-
-	.honest-note {
-		margin: 0;
-		padding: var(--space-4);
-		border-left: 3px solid var(--gold);
-		border-radius: 0 var(--radius-md) var(--radius-md) 0;
-		background: rgb(251 247 238 / 6%);
-		font-size: var(--text-sm);
-		line-height: 1.55;
-	}
-
-	.honest-note strong {
-		color: var(--paper);
-	}
-
-	.story-mosaic {
-		display: grid;
+	.trust-card-top {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
 		gap: var(--space-3);
 	}
 
-	.story-mosaic figure {
+	.trust-ico {
+		display: grid;
+		width: 44px;
+		height: 44px;
+		place-items: center;
+		border-radius: 13px;
+		background: rgb(20 190 178 / 14%);
+		color: var(--aqua-bright);
+	}
+
+	.trust-ico svg {
+		width: 22px;
+		height: 22px;
+		fill: none;
+		stroke: currentColor;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+		stroke-width: 1.9;
+	}
+
+	.trust-tag {
+		padding: 4px 11px;
+		border: 1px solid rgb(242 176 30 / 35%);
+		border-radius: var(--radius-full);
+		background: rgb(242 176 30 / 10%);
+		color: var(--gold);
+		font-size: 11px;
+		font-weight: 700;
+		letter-spacing: 0.04em;
+		text-transform: uppercase;
+	}
+
+	.trust-card h3 {
 		margin: 0;
+		color: var(--paper);
+		font-size: var(--text-lg);
+	}
+
+	.trust-card p {
+		margin: 0;
+		color: var(--on-ink-soft);
+		font-size: var(--text-sm);
+		line-height: 1.58;
+	}
+
+	/* Balanced 3-up real-photo strip inside Trust */
+	.trust-gallery {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-3);
+		margin-top: var(--space-6);
+	}
+
+	.trust-gallery figure {
+		margin: 0;
+		aspect-ratio: 16 / 10;
 		overflow: hidden;
 		border: 1px solid rgb(251 247 238 / 14%);
 		border-radius: var(--radius-lg);
 		background: rgb(251 247 238 / 6%);
 	}
 
-	.mosaic-main {
-		aspect-ratio: 16 / 10;
-	}
-
-	.mosaic-main img {
+	.trust-gallery img {
 		display: block;
 		width: 100%;
 		height: 100%;
 		object-fit: cover;
-		object-position: center 62%;
+		object-position: center 58%;
 	}
 
-	.mosaic-row {
-		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: var(--space-3);
-	}
-
-	.mosaic-row figure {
-		aspect-ratio: 4 / 3;
-	}
-
-	.mosaic-row img {
-		display: block;
-		width: 100%;
-		height: 100%;
-		object-fit: cover;
-	}
-
-	@media (min-width: 960px) {
-		.story-split {
-			grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
-			align-items: center;
+	@media (min-width: 680px) {
+		.trust-gallery {
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+			gap: var(--space-4);
 		}
 	}
 
-	/* Host tools strip inside Ink band */
-	.host-tools {
-		margin-top: var(--space-8);
-		padding-top: var(--space-8);
-		border-top: 1px solid rgb(251 247 238 / 14%);
+	.honest-callout {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-3) var(--space-4);
+		margin-top: var(--space-5);
+		padding: var(--space-4) var(--space-5);
+		border: 1px solid rgb(242 176 30 / 32%);
+		border-left: 4px solid var(--gold);
+		border-radius: var(--radius-md);
+		background: rgb(242 176 30 / 8%);
 	}
 
-	.host-tools-head {
+	.honest-badge {
+		padding: 4px 10px;
+		border-radius: var(--radius-full);
+		background: var(--gold);
+		color: var(--ink);
+		font-size: 11px;
+		font-weight: 800;
+		letter-spacing: 0.05em;
+		text-transform: uppercase;
+		white-space: nowrap;
+	}
+
+	.honest-callout p {
+		flex: 1 1 320px;
+		margin: 0;
+		color: var(--paper);
+		font-size: var(--text-sm);
+		line-height: 1.5;
+	}
+
+	/* ---- 7. For Hosts — Clean Warm Paper Showcase -------------------------- */
+	.hosts-head {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: flex-end;
@@ -2035,11 +2351,10 @@
 		margin-bottom: var(--space-6);
 	}
 
-	.host-tools-head h3 {
+	.hosts-head h2 {
 		max-width: 24ch;
 		margin: 0;
-		color: var(--paper);
-		font-size: var(--text-xl);
+		font-size: var(--text-2xl);
 	}
 
 	.tools-grid {
@@ -2059,19 +2374,20 @@
 		flex-direction: column;
 		gap: var(--space-3);
 		padding: var(--space-5);
-		border: 1px solid rgb(251 247 238 / 12%);
+		border: 1px solid var(--line);
 		border-radius: var(--radius-lg);
-		background: rgb(251 247 238 / 5%);
+		background: var(--surface);
+		box-shadow: var(--shadow-sm);
 	}
 
 	.tool-visual {
 		display: flex;
-		min-height: 112px;
+		min-height: 118px;
 		align-items: center;
 		justify-content: center;
 		padding: var(--space-4);
 		border-radius: var(--radius-md);
-		background: rgb(251 247 238 / 6%);
+		background: var(--paper-2);
 	}
 
 	.wa-bubble {
@@ -2082,6 +2398,7 @@
 		color: #0c1b1a;
 		font-size: 12px;
 		line-height: 1.4;
+		box-shadow: var(--shadow-sm);
 	}
 
 	.wa-bubble strong {
@@ -2103,15 +2420,16 @@
 
 	.chip-face {
 		display: grid;
-		width: 46px;
-		height: 46px;
+		width: 48px;
+		height: 48px;
 		margin-left: -10px;
 		place-items: center;
-		border: 2px solid var(--ink);
+		border: 2.5px solid var(--surface);
 		border-radius: 50%;
 		font-family: var(--font-display);
 		font-size: var(--text-sm);
 		font-weight: 700;
+		box-shadow: var(--shadow-sm);
 	}
 
 	.chip-face:first-child {
@@ -2119,7 +2437,7 @@
 	}
 
 	.chip-face.a {
-		background: var(--aqua);
+		background: var(--aqua-deep);
 		color: white;
 	}
 
@@ -2129,13 +2447,14 @@
 	}
 
 	.chip-face.c {
-		background: var(--paper-2);
-		color: var(--ink);
+		background: var(--ink);
+		color: var(--paper);
 	}
 
 	.chip-face.plus {
-		background: rgb(251 247 238 / 15%);
-		color: var(--paper);
+		background: var(--surface);
+		color: var(--ink);
+		border-color: var(--border);
 	}
 
 	.app-preview {
@@ -2149,25 +2468,29 @@
 	}
 
 	.app-preview span {
-		color: var(--paper);
+		color: var(--ink);
 		font-size: var(--text-xs);
 		font-weight: 700;
 	}
 
-	.tool-card h4 {
+	.tool-card h3 {
 		margin: var(--space-1) 0 0;
-		color: var(--paper);
-		font-family: var(--font-display);
+		color: var(--ink);
 		font-size: var(--text-lg);
 	}
 
 	.tool-card p {
 		margin: 0;
+		color: var(--ink-60);
 		font-size: var(--text-sm);
 		line-height: 1.55;
 	}
 
-	/* ---- 7. Two-Column FAQ ------------------------------------------------- */
+	/* ---- 8. Two-Column FAQ ------------------------------------------------- */
+	.faq-band {
+		padding-block: var(--space-8);
+	}
+
 	.faq-layout {
 		display: grid;
 		gap: var(--space-6);
@@ -2205,9 +2528,9 @@
 		}
 	}
 
-	/* ---- 8. Closing Real-Photo CTA Banner ---------------------------------- */
+	/* ---- 9. Closing Real-Photo CTA Banner ---------------------------------- */
 	.closing-wrap {
-		padding-bottom: var(--space-9);
+		padding-block: var(--space-8) var(--space-9);
 	}
 
 	.closing-card {

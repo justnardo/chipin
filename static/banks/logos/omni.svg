@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="260" height="88" viewBox="0 0 260 88">
+  <!-- Omni orbital O emblem -->
+  <g transform="translate(42 44)">
+    <circle r="28" fill="none" stroke="#1565A0" stroke-width="8"/>
+    <circle r="14" fill="none" stroke="#22A6C4" stroke-width="5.5"/>
+    <circle r="5" fill="#1565A0"/>
+  </g>
+  <text x="84" y="48" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="34" font-weight="800" letter-spacing="0.06em" fill="#1565A0">OMNI</text>
+  <text x="86" y="66" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13" font-weight="700" letter-spacing="0.14em" fill="#2286A6">FINANCIAL</text>
+</svg>
