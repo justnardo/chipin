@@ -1,14 +1,14 @@
 <script lang="ts">
 	/**
-	 * The architectural diagram that explains ChipIn in two seconds:
+	 * Direct bank-to-bank transfer diagram:
 	 *
 	 *   Top rail (solid, live):   You  ──▶  Your bank  ──▶  Host's bank
 	 *   Sidecar (dashed, off-rail):          ChipIn (page & ledger only)
 	 *
-	 * A glowing gold coin travels strictly along the direct bank-to-bank rail
-	 * and triggers a subtle confirmation halo at the host's bank — never passing
-	 * through ChipIn. Horizontal on desktop, vertical on phones; respects
-	 * `prefers-reduced-motion`.
+	 * Desktop: horizontal 3-column flow with animated coin & synchronized node halos.
+	 * Mobile: dedicated left timeline gutter so the vertical glowing coin & trail
+	 *         never collides with card borders or text.
+	 * Honors `prefers-reduced-motion`.
 	 */
 </script>
 
@@ -24,7 +24,7 @@
 		</div>
 
 		<div class="stations-wrap">
-			<!-- Animated rail track behind/between station icons -->
+			<!-- Animated rail track: dedicated left gutter on mobile, horizontal bar on desktop -->
 			<div class="rail-track" aria-hidden="true">
 				<span class="rail-base"></span>
 				<span class="rail-beam"></span>
@@ -34,48 +34,50 @@
 			</div>
 
 			<ol class="stations">
-				<li class="station">
-					<div class="station-top">
-						<span class="badge-disc step-1" aria-hidden="true">
-							<svg viewBox="0 0 24 24">
-								<rect x="6.5" y="2.5" width="11" height="19" rx="2.5" />
-								<path d="M10.5 18.5h3" />
-							</svg>
-						</span>
+				<li class="station-row">
+					<span class="badge-disc step-1" aria-hidden="true">
+						<span class="node-ring ring-1"></span>
+						<svg viewBox="0 0 24 24">
+							<rect x="6.5" y="2.5" width="11" height="19" rx="2.5" />
+							<path d="M10.5 18.5h3" />
+						</svg>
+					</span>
+					<div class="station-card">
 						<span class="step-tag">01 · Start</span>
+						<h4>You</h4>
+						<p>Open a cause and pick the host’s account at your own bank.</p>
 					</div>
-					<h4>You</h4>
-					<p>Open a cause and pick the host’s account at your own bank.</p>
 				</li>
 
-				<li class="station">
-					<div class="station-top">
-						<span class="badge-disc step-2" aria-hidden="true">
-							<svg viewBox="0 0 24 24">
-								<path d="M3 9.5 12 4l9 5.5" />
-								<path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18" />
-							</svg>
-						</span>
+				<li class="station-row">
+					<span class="badge-disc step-2" aria-hidden="true">
+						<span class="node-ring ring-2"></span>
+						<svg viewBox="0 0 24 24">
+							<path d="M3 9.5 12 4l9 5.5" />
+							<path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18" />
+						</svg>
+					</span>
+					<div class="station-card">
 						<span class="step-tag">02 · Transfer</span>
+						<h4>Your bank</h4>
+						<p>Send any amount straight from your usual online or mobile banking app.</p>
 					</div>
-					<h4>Your bank or wallet</h4>
-					<p>Send any amount straight from your usual banking app or SandDollar.</p>
 				</li>
 
-				<li class="station dest">
-					<div class="station-top">
-						<span class="badge-disc step-3" aria-hidden="true">
-							<span class="arrival-ring"></span>
-							<svg viewBox="0 0 24 24">
-								<path
-									d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10Z"
-								/>
-							</svg>
-						</span>
+				<li class="station-row dest">
+					<span class="badge-disc step-3" aria-hidden="true">
+						<span class="node-ring ring-3"></span>
+						<svg viewBox="0 0 24 24">
+							<path
+								d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10Z"
+							/>
+						</svg>
+					</span>
+					<div class="station-card dest-card">
 						<span class="step-tag dest-tag">03 · Arrives directly</span>
+						<h4>The host’s bank</h4>
+						<p>Funds land directly in their account. They confirm, and you get a thank-you.</p>
 					</div>
-					<h4>The host’s bank</h4>
-					<p>Funds land directly in their account. They confirm, and you get a thank-you.</p>
 				</li>
 			</ol>
 		</div>
@@ -120,7 +122,7 @@
 
 	/* ---- Main Direct Rail Stage -------------------------------------------- */
 	.rail-stage {
-		padding: clamp(20px, 3.5vw, 32px);
+		padding: clamp(18px, 3.5vw, 32px);
 		border: 1px solid var(--line);
 		border-radius: var(--radius-lg);
 		background: var(--surface);
@@ -133,7 +135,7 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: var(--space-2) var(--space-4);
-		margin-bottom: var(--space-6);
+		margin-bottom: var(--space-5);
 		padding-bottom: var(--space-4);
 		border-bottom: 1px solid var(--line);
 	}
@@ -164,6 +166,7 @@
 		text-transform: uppercase;
 	}
 
+	/* ---- Mobile Dedicated Timeline Gutter Layout --------------------------- */
 	.stations-wrap {
 		position: relative;
 	}
@@ -177,35 +180,19 @@
 		list-style: none;
 	}
 
-	.station {
-		position: relative;
+	.station-row {
 		display: grid;
-		gap: 6px;
-		padding: var(--space-4) var(--space-4) var(--space-4) 76px;
-		border: 1px solid var(--line);
-		border-radius: var(--radius-md);
-		background: var(--paper);
-	}
-
-	.station.dest {
-		border-color: #e4c678;
-		background: var(--gold-tint);
-	}
-
-	.station-top {
-		display: flex;
+		grid-template-columns: 52px minmax(0, 1fr);
+		gap: 14px;
 		align-items: center;
-		gap: var(--space-3);
 	}
 
 	.badge-disc {
-		position: absolute;
+		position: relative;
 		z-index: 4;
-		top: 18px;
-		left: 14px;
 		display: grid;
-		width: 48px;
-		height: 48px;
+		width: 52px;
+		height: 52px;
 		place-items: center;
 		border: 2.5px solid var(--aqua);
 		border-radius: 50%;
@@ -233,13 +220,41 @@
 		stroke-width: 2;
 	}
 
-	.arrival-ring {
+	.node-ring {
 		position: absolute;
 		inset: -6px;
-		border: 2.5px solid var(--gold);
+		border: 2.5px solid var(--aqua);
 		border-radius: 50%;
 		opacity: 0;
-		animation: arrival-pulse 3.8s ease-out infinite;
+		pointer-events: none;
+	}
+
+	.ring-1 {
+		animation: pulse-1 4s ease-out infinite;
+	}
+
+	.ring-2 {
+		border-color: var(--aqua-deep);
+		animation: pulse-2 4s ease-out infinite;
+	}
+
+	.ring-3 {
+		border-color: var(--gold);
+		animation: pulse-3 4s ease-out infinite;
+	}
+
+	.station-card {
+		display: grid;
+		gap: 4px;
+		padding: 14px 16px;
+		border: 1px solid var(--line);
+		border-radius: var(--radius-md);
+		background: var(--paper);
+	}
+
+	.station-card.dest-card {
+		border-color: #e4c678;
+		background: var(--gold-tint);
 	}
 
 	.step-tag {
@@ -254,42 +269,43 @@
 		color: #7c5200;
 	}
 
-	.station h4 {
+	.station-card h4 {
 		margin: 0;
 		color: var(--ink);
 		font-family: var(--font-display);
-		font-size: var(--text-lg);
+		font-size: var(--text-md);
 		line-height: 1.2;
 	}
 
-	.station p {
+	.station-card p {
 		margin: 0;
 		color: var(--ink-60);
 		font-size: var(--text-sm);
 		line-height: 1.45;
 	}
 
-	.station.dest p {
+	.station-card.dest-card p {
 		color: #3d3522;
 	}
 
-	/* ---- Vertical Mobile Track --------------------------------------------- */
+	/* Mobile vertical animated rail: starts at Node 1 center, ends at Node 3 center */
 	.rail-track {
 		position: absolute;
 		z-index: 3;
 		pointer-events: none;
-		top: 42px;
-		bottom: 42px;
-		left: 36px;
+		top: 58px;
+		bottom: 66px;
+		left: 23px;
 		width: 6px;
 	}
 
 	.rail-base {
 		position: absolute;
 		inset: 0;
+		overflow: hidden;
 		border-radius: 999px;
 		background: linear-gradient(180deg, var(--aqua), var(--gold));
-		opacity: 0.35;
+		opacity: 0.28;
 	}
 
 	.rail-beam {
@@ -297,10 +313,10 @@
 		top: 0;
 		left: 0;
 		width: 100%;
-		height: 36%;
+		height: 30%;
 		border-radius: 999px;
 		background: linear-gradient(180deg, transparent, var(--aqua), var(--gold));
-		animation: beam-down 3.8s cubic-bezier(0.45, 0, 0.35, 1) infinite;
+		animation: beam-down 4s cubic-bezier(0.42, 0, 0.32, 1) infinite;
 	}
 
 	.rail-coin {
@@ -308,23 +324,23 @@
 		top: 0;
 		left: 50%;
 		display: grid;
-		width: 26px;
-		height: 26px;
-		margin-left: -13px;
+		width: 24px;
+		height: 24px;
+		margin-left: -12px;
 		place-items: center;
-		border: 2.5px solid var(--gold-deep);
+		border: 2px solid var(--gold-deep);
 		border-radius: 50%;
 		background: var(--gold);
 		color: var(--ink);
 		box-shadow:
 			0 2px 8px rgb(217 151 26 / 45%),
-			0 0 0 5px rgb(242 176 30 / 24%);
-		animation: coin-down 3.8s cubic-bezier(0.45, 0, 0.35, 1) infinite;
+			0 0 0 5px rgb(242 176 30 / 26%);
+		animation: coin-down 4s cubic-bezier(0.42, 0, 0.32, 1) infinite;
 	}
 
 	.coin-glyph {
 		font-family: var(--font-display);
-		font-size: 13px;
+		font-size: 12px;
 		font-weight: 800;
 		line-height: 1;
 	}
@@ -333,39 +349,42 @@
 		0% {
 			top: 0;
 			opacity: 0;
-			transform: scale(0.75);
+			transform: scale(0.7);
 		}
 		10% {
+			top: 0;
 			opacity: 1;
 			transform: scale(1);
+		}
+		42% {
+			top: calc(50% - 12px);
+			opacity: 1;
+			transform: scale(1.04);
 		}
 		76% {
-			top: calc(100% - 26px);
+			top: calc(100% - 24px);
 			opacity: 1;
 			transform: scale(1);
 		}
-		88% {
-			top: calc(100% - 26px);
-			opacity: 0;
-			transform: scale(1.18);
-		}
+		88%,
 		100% {
-			top: calc(100% - 26px);
+			top: calc(100% - 24px);
 			opacity: 0;
+			transform: scale(1.2);
 		}
 	}
 
 	@keyframes beam-down {
 		0% {
-			top: -10%;
+			top: -8%;
 			opacity: 0;
 		}
-		15% {
+		14% {
 			opacity: 0.9;
 		}
 		76% {
 			top: 72%;
-			opacity: 0.85;
+			opacity: 0.9;
 		}
 		90%,
 		100% {
@@ -374,15 +393,49 @@
 		}
 	}
 
-	@keyframes arrival-pulse {
+	@keyframes pulse-1 {
+		0%,
+		4% {
+			opacity: 0;
+			transform: scale(0.92);
+		}
+		12% {
+			opacity: 0.7;
+			transform: scale(1.06);
+		}
+		26%,
+		100% {
+			opacity: 0;
+			transform: scale(1.3);
+		}
+	}
+
+	@keyframes pulse-2 {
+		0%,
+		36% {
+			opacity: 0;
+			transform: scale(0.92);
+		}
+		44% {
+			opacity: 0.75;
+			transform: scale(1.06);
+		}
+		58%,
+		100% {
+			opacity: 0;
+			transform: scale(1.32);
+		}
+	}
+
+	@keyframes pulse-3 {
 		0%,
 		70% {
 			opacity: 0;
 			transform: scale(0.92);
 		}
 		78% {
-			opacity: 0.9;
-			transform: scale(1.06);
+			opacity: 0.92;
+			transform: scale(1.08);
 		}
 		100% {
 			opacity: 0;
@@ -504,32 +557,21 @@
 		white-space: nowrap;
 	}
 
-	/* ---- Desktop Horizontal Flow ------------------------------------------- */
+	/* ---- Desktop Horizontal Flow: Dedicated Top Rail Above Cards ----------- */
 	@media (min-width: 860px) {
 		.stations {
 			grid-template-columns: repeat(3, minmax(0, 1fr));
-			gap: var(--space-6);
+			gap: var(--space-5);
 		}
 
-		.station {
+		.station-row {
 			display: flex;
 			flex-direction: column;
 			align-items: center;
-			padding: var(--space-5);
-			text-align: center;
-		}
-
-		.station-top {
-			flex-direction: column;
-			gap: 10px;
-			margin-bottom: 4px;
+			gap: var(--space-4);
 		}
 
 		.badge-disc {
-			position: relative;
-			z-index: 4;
-			top: auto;
-			left: auto;
 			width: 64px;
 			height: 64px;
 		}
@@ -539,10 +581,21 @@
 			height: 26px;
 		}
 
+		.station-card {
+			width: 100%;
+			flex: 1;
+			justify-items: center;
+			padding: var(--space-5);
+			text-align: center;
+		}
+
+		.station-card h4 {
+			font-size: var(--text-lg);
+		}
+
+		/* Horizontal track runs cleanly along the center of the 64px top discs (y = 32px) */
 		.rail-track {
-			z-index: 3;
-			pointer-events: none;
-			top: 52px;
+			top: 29px;
 			right: calc(100% / 6);
 			bottom: auto;
 			left: calc(100% / 6);
@@ -566,6 +619,8 @@
 		.rail-coin {
 			top: 50%;
 			left: 0;
+			width: 26px;
+			height: 26px;
 			margin-top: -13px;
 			margin-left: 0;
 			animation-name: coin-across;
@@ -578,22 +633,25 @@
 				transform: scale(0.75);
 			}
 			10% {
+				left: 0;
 				opacity: 1;
 				transform: scale(1);
+			}
+			42% {
+				left: calc(50% - 13px);
+				opacity: 1;
+				transform: scale(1.04);
 			}
 			76% {
 				left: calc(100% - 26px);
 				opacity: 1;
 				transform: scale(1);
 			}
-			88% {
-				left: calc(100% - 26px);
-				opacity: 0;
-				transform: scale(1.18);
-			}
+			88%,
 			100% {
 				left: calc(100% - 26px);
 				opacity: 0;
+				transform: scale(1.2);
 			}
 		}
 
@@ -602,12 +660,12 @@
 				left: -8%;
 				opacity: 0;
 			}
-			15% {
+			14% {
 				opacity: 0.9;
 			}
 			76% {
 				left: 72%;
-				opacity: 0.85;
+				opacity: 0.9;
 			}
 			90%,
 			100% {
@@ -620,20 +678,20 @@
 	@media (prefers-reduced-motion: reduce) {
 		.rail-beam,
 		.rail-coin,
-		.arrival-ring {
+		.node-ring {
 			animation: none;
 		}
 
 		.rail-beam,
-		.arrival-ring {
+		.node-ring {
 			display: none;
 		}
 
 		.rail-coin {
 			top: 50%;
 			left: 50%;
-			margin-top: -13px;
-			margin-left: -13px;
+			margin-top: -12px;
+			margin-left: -12px;
 			opacity: 1;
 		}
 	}

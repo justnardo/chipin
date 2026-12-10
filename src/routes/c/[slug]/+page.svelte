@@ -25,7 +25,7 @@
 	import { deadlineLabel, endDateText, timeAgo } from '$lib/deadline';
 	import VerifiedBadge from '$lib/components/VerifiedBadge.svelte';
 	import { COVER_PRESETS, coverBand, formatGoal } from '$lib/prototype/campaigns';
-	import { PHOTO_BAND, PROTOTYPE_PHOTO_DISCLOSURE } from '$lib/prototype/photos';
+	import { PHOTO_BAND } from '$lib/prototype/photos';
 	import {
 		dataMode,
 		hostProfileId,
@@ -156,9 +156,7 @@
 				width={PHOTO_BAND.width}
 				height={PHOTO_BAND.height}
 			/>
-			{#if !live}
-				<figcaption>{PROTOTYPE_PHOTO_DISCLOSURE}</figcaption>
-			{:else if stockCover}
+			{#if live && stockCover}
 				<figcaption>Illustrative photo. It is not a picture of this campaign.</figcaption>
 			{/if}
 		</figure>

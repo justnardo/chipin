@@ -14,12 +14,7 @@
 	import ShareButtons from '$lib/components/ShareButtons.svelte';
 	import SupportWall from '$lib/components/SupportWall.svelte';
 	import UpdateFeed from '$lib/components/UpdateFeed.svelte';
-	import {
-		PHOTO_BAND,
-		PROTOTYPE_PHOTO_DISCLOSURE,
-		photoAlt,
-		photoSrc
-	} from '$lib/prototype/photos';
+	import { PHOTO_BAND, photoAlt, photoSrc } from '$lib/prototype/photos';
 
 	const campaign = {
 		title: 'Reopen the Rainbow Community Centre',
@@ -69,7 +64,6 @@
 			height={PHOTO_BAND.height}
 			fetchpriority="high"
 		/>
-		<figcaption class="disclosure">{PROTOTYPE_PHOTO_DISCLOSURE}</figcaption>
 	</figure>
 	<section class="campaign-hero shell" aria-labelledby="campaign-title">
 		<div class="campaign-intro">
@@ -297,10 +291,6 @@
 		.campaign-cover img {
 			aspect-ratio: 1400 / 665;
 		}
-	}
-	.campaign-cover figcaption {
-		max-width: 92ch;
-		margin-top: var(--space-2);
 	}
 	.campaign-hero {
 		display: grid;
