@@ -41,6 +41,12 @@
 
 	type Step = 'pledge' | 'transfer' | 'report' | 'done';
 
+	const STEPS: Array<{ id: Exclude<Step, 'done'>; label: string }> = [
+		{ id: 'pledge', label: 'Amount' },
+		{ id: 'transfer', label: 'Transfer' },
+		{ id: 'report', label: 'Confirm' }
+	];
+
 	let campaign = $state<CampaignView | null>(null);
 	let accounts = $state<ReceivingAccount[]>([]);
 	let loaded = $state(false);
@@ -107,11 +113,6 @@
 			: -1
 	);
 	const sameBankSuggestion = $derived(
-		// Compare BANKS, not list positions. findIndex returns the first account
-		// at the donor's bank, so a host with chequing + savings there made this
-		// fire while the donor was already on a same-bank account — promising a
-		// speed-up that resolveRail returns 'internal' for either way, next to a
-		// row already badged "Same bank as you".
 		sameBankIndex >= 0 && selectedAccount?.bankId !== senderBankId ? accounts[sameBankIndex] : null
 	);
 
@@ -128,27 +129,26 @@
 	);
 
 	function applyExtraction(read: ExtractedReceipt) {
-		const receipt = read;
 		const next: Record<string, string> = {};
 
-		if (receipt.amountCents) {
-			reportInput = (receipt.amountCents.value / 100).toFixed(2);
+		if (read.amountCents) {
+			reportInput = (read.amountCents.value / 100).toFixed(2);
 			next.reportInput = reportInput;
 		}
-		if (receipt.transferDate) {
-			transferDate = receipt.transferDate.value;
+		if (read.transferDate) {
+			transferDate = read.transferDate.value;
 			next.transferDate = transferDate;
 		}
-		if (receipt.reference) {
-			bankReference = receipt.reference.value;
+		if (read.reference) {
+			bankReference = read.reference.value;
 			next.bankReference = bankReference;
 		}
 		// Decide provenance BEFORE adopting the bank, so "did the image tell us this?"
 		// is answered against what the donor had already chosen.
-		const contributed = screenshotContributed(receipt, Boolean(senderBankId));
+		const contributed = screenshotContributed(read, Boolean(senderBankId));
 
-		if (receipt.bankId && !senderBankId) {
-			senderBankId = receipt.bankId.value;
+		if (read.bankId && !senderBankId) {
+			senderBankId = read.bankId.value;
 		}
 
 		prefilled = next;
@@ -207,6 +207,12 @@
 			step = 'transfer';
 		}
 		error = '';
+	}
+
+	function jumpBack(target: Exclude<Step, 'done'>) {
+		error = '';
+		step = target;
+		if (browser) window.scrollTo({ top: 0, behavior: 'smooth' });
 	}
 
 	const statusUrl = $derived(
@@ -318,7 +324,7 @@
 	<title>Chip in | {campaign?.title ?? 'Campaign'}</title>
 	<meta
 		name="description"
-		content="Report a transfer you sent to a ChipIn campaign. No money moves through ChipIn."
+		content="Send directly from your Bahamian bank to the host and let them know on ChipIn — 0% platform fees."
 	/>
 	<meta name="robots" content="noindex" />
 </svelte:head>
@@ -326,368 +332,423 @@
 {#if !live}
 	<div class="prototype-banner">
 		<strong>Product prototype</strong>
-		<span>Fictional flow only. No money can be sent through ChipIn.</span>
+		<span>Interactive walkthrough — no real bank transfer is made here.</span>
 	</div>
 {/if}
 
 <!--
 	A focused flow, like a checkout: no site menu or footer to wander into, a
-	back arrow, where you are, and one action at the bottom of the screen.
+	clean campaign header + numbered stepper, and one clear action at the bottom.
 -->
-<div class="flow">
-	{#if !loaded}
-		<p class="lede" role="status">Loading campaign…</p>
-	{:else if loadError}
-		<section class="card">
-			<h2>Could not load this campaign</h2>
-			<p>{loadError}</p>
-		</section>
-	{:else if !campaign}
-		<section class="card">
-			<h2>Campaign not found</h2>
-			{#if live}
-				<p>Check the link you were sent, or browse live campaigns.</p>
-				<a class="primary" href={resolve('/discover')}>Browse campaigns</a>
-			{:else}
-				<p>Start a campaign in this browser, then chip in from that page.</p>
-				<a class="primary" href={resolve('/start')}>Start a campaign</a>
-			{/if}
-		</section>
-	{:else if live && campaign.status !== 'active'}
-		<section class="card">
-			<h2>{campaign.title}</h2>
-			<p>
-				This campaign is not taking contributions right now. Do not send money to any account you
-				were given for it until the page says it is open again.
-			</p>
-			<a class="ghost" href={campaignHref}>Back to campaign</a>
-		</section>
-	{:else}
-		{#if step !== 'done'}
-			<header class="flow-head">
-				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- campaignHref comes from resolve() -->
-				<a class="back" href={campaignHref} onclick={back}>
-					<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
-					<span class="visually-hidden"
-						>{step === 'pledge' ? 'Back to the campaign' : 'Back a step'}</span
-					>
-				</a>
-				<div class="where">
-					<p class="step-label">Step {stepNumber} of 3</p>
-					<p class="campaign-name">{campaign.title}</p>
-				</div>
-			</header>
-			<div class="segments" role="img" aria-label="Step {stepNumber} of 3">
-				{#each [1, 2, 3] as n (n)}
-					<span class:on={n <= stepNumber}></span>
-				{/each}
+<div class="flow-bg">
+	<div class="flow">
+		{#if !loaded}
+			<div class="loading-card" role="status">
+				<p>Loading fundraiser…</p>
 			</div>
-			{#if teamName}
-				<p class="through">
-					<span class="coin" aria-hidden="true"></span>
-					Chipping in through <strong>{teamName}</strong>’s page. It all goes to {campaign.hostName}.
-				</p>
-			{/if}
-		{/if}
-
-		{#if step === 'pledge'}
-			<form class="step" onsubmit={goTransfer}>
-				<h1>How much would you like to chip in?</h1>
-
-				<label class="amount-box">
-					<span class="visually-hidden">Amount in Bahamian dollars</span>
-					<span class="currency" aria-hidden="true">$</span>
-					<input
-						type="text"
-						inputmode="decimal"
-						bind:value={pledgeInput}
-						oninput={() => (selectedSuggestion = 'custom')}
-						onfocus={pickCustom}
-						required
-						autocomplete="off"
-					/>
-					<span class="code" aria-hidden="true">BSD</span>
-				</label>
-
-				<div class="amount-grid" role="group" aria-label="Suggested amounts">
-					{#each suggestedAmounts as amount (amount)}
-						<button
-							type="button"
-							class="amount-chip"
-							class:selected={selectedSuggestion === amount}
-							aria-pressed={selectedSuggestion === amount}
-							onclick={() => pickAmount(amount)}
-						>
-							${amount}
-						</button>
-					{/each}
-				</div>
-
-				{#if pledgePreviewCents > 0 && campaign.goalCents > 0}
-					<div class="preview" aria-live="polite">
-						<div class="mini-bar" aria-hidden="true">
-							<span class="now" style:width="{nowPercent}%"></span>
-							<span class="add" style:width="{Math.max(0, afterPercent - nowPercent)}%"></span>
-						</div>
-						<p>
-							<strong
-								>{formatBsd(pledgePreviewCents)} brings them to {Math.round(afterPercent)}%</strong
-							>
-							of their goal.
-						</p>
-					</div>
+		{:else if loadError}
+			<section class="state-card">
+				<h2>Could not load this campaign</h2>
+				<p>{loadError}</p>
+			</section>
+		{:else if !campaign}
+			<section class="state-card">
+				<h2>Campaign not found</h2>
+				{#if live}
+					<p>Check the link you were sent, or browse live Bahamian fundraisers.</p>
+					<a class="primary" href={resolve('/discover')}>Browse fundraisers</a>
+				{:else}
+					<p>Start a campaign in this browser, then chip in from that page.</p>
+					<a class="primary" href={resolve('/start')}>Start a ChipIn</a>
 				{/if}
-
-				{#if error}
-					<p class="error" role="alert">{error}</p>
-				{/if}
-
-				<div class="action-bar">
-					<button type="submit" class="primary">
-						Continue{pledgePreviewCents > 0 ? ` with ${formatBsd(pledgePreviewCents)}` : ''}
-					</button>
-					<p class="fine">No card needed. You’ll send it from your own bank.</p>
-				</div>
-			</form>
-		{:else if step === 'transfer'}
-			<section class="step">
-				<h1>Send {formatBsd(pledgeCents)} from your bank</h1>
-				<p class="sub">
-					Copy these details into your banking app. The money goes straight to {campaign.hostName}.
+			</section>
+		{:else if live && campaign.status !== 'active'}
+			<section class="state-card">
+				<h2>{campaign.title}</h2>
+				<p>
+					This campaign is not taking contributions right now. Do not send money to any account you
+					were given for it until the page says it is open again.
 				</p>
+				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- campaignHref comes from resolve() -->
+				<a class="secondary" href={campaignHref}>Back to campaign</a>
+			</section>
+		{:else}
+			{#if step !== 'done'}
+				<header class="flow-top">
+					<div class="flow-bar">
+						<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- campaignHref comes from resolve() -->
+						<a class="back-btn" href={campaignHref} onclick={back}>
+							<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+							<span class="visually-hidden">
+								{step === 'pledge' ? 'Back to the campaign' : 'Back a step'}
+							</span>
+						</a>
 
-				{#if selectedAccount}
-					{#if accounts.length > 1}
-						<div class="card account-picker">
-							<h2>Pick the bank that works for you</h2>
-							<p>
-								{campaign.hostName} can receive at {accounts.length} places. Sending inside your own bank
-								usually arrives the same day.
-							</p>
-							<div class="account-options" role="group" aria-label="Host's receiving accounts">
-								{#each accounts as account, index (index)}
-									{@const bank = getBank(account.bankId)}
-									<button
-										type="button"
-										class="account-option"
-										class:selected={index === accountIndex}
-										aria-pressed={index === accountIndex}
-										onclick={() => (accountIndex = index)}
-									>
-										{#if bank}
-											<BankMark {bank} size="sm" />
-										{/if}
-										<span class="account-option-text">
-											<strong>{bank?.shortName ?? 'Unrecognised channel'}</strong>
-											{#if accounts.filter((a) => a.bankId === account.bankId).length > 1}
-												<!-- Two accounts at one institution are a real case (chequing +
-												     savings). Without the tail they were two identical buttons
-												     wired to different account numbers. -->
-												<em class="account-discriminator"
-													>{account.accountName} · ••{accountTail(account)}</em
-												>
-											{/if}
-											{#if senderBankId && account.bankId === senderBankId}
-												<em>Same bank as you — usually same day</em>
-											{/if}
-										</span>
-									</button>
-								{/each}
+						<div class="campaign-pill">
+							{#if campaign.coverImage}
+								<img src={campaign.coverImage} alt="" width="36" height="36" />
+							{/if}
+							<div class="campaign-pill-text">
+								<p class="campaign-name">{campaign.title}</p>
+								<p class="campaign-sub">0% fee · Direct to {campaign.hostName}</p>
 							</div>
 						</div>
-					{/if}
+					</div>
 
-					{#if sameBankSuggestion}
-						{@const suggestedBank = getBank(sameBankSuggestion.bankId)}
-						<div class="same-bank-tip" role="status">
-							<p>
-								You bank with {suggestedBank?.shortName ?? sameBankSuggestion.bankId}, and so does
-								{campaign.hostName} — sending there usually arrives the same day instead of taking days.
-							</p>
-							<button type="button" onclick={() => (accountIndex = sameBankIndex)}>
-								Use their {suggestedBank?.shortName ?? sameBankSuggestion.bankId} account
+					<ol class="stepper" aria-label="Contribution progress">
+						{#each STEPS as item, i (item.id)}
+							{@const idx = i + 1}
+							{@const isDone = idx < stepNumber}
+							{@const isCurrent = idx === stepNumber}
+							<li
+								class:done={isDone}
+								class:current={isCurrent}
+								aria-current={isCurrent ? 'step' : undefined}
+							>
+								{#if isDone}
+									<button
+										type="button"
+										class="step-btn"
+										aria-label="Go back to step {idx}: {item.label}"
+										onclick={() => jumpBack(item.id)}
+									>
+										<span class="step-dot" aria-hidden="true">
+											<svg viewBox="0 0 16 16"><path d="m3.5 8.5 3 3 6-6.5" /></svg>
+										</span>
+										<span class="step-label">{item.label}</span>
+									</button>
+								{:else}
+									<div class="step-node">
+										<span class="step-dot tabular" aria-hidden="true">{idx}</span>
+										<span class="step-label">{item.label}</span>
+									</div>
+								{/if}
+							</li>
+						{/each}
+					</ol>
+				</header>
+
+				{#if teamName}
+					<p class="through">
+						<span class="coin" aria-hidden="true"></span>
+						Chipping in through <strong>{teamName}</strong>’s page. Every dollar goes to {campaign.hostName}.
+					</p>
+				{/if}
+			{/if}
+
+			{#if step === 'pledge'}
+				<form class="step-card" onsubmit={goTransfer}>
+					<div class="step-head">
+						<p class="eyebrow">Step 1 · Choose amount</p>
+						<h1>How much would you like to chip in?</h1>
+					</div>
+
+					<label class="amount-box">
+						<span class="visually-hidden">Amount in Bahamian dollars</span>
+						<span class="currency" aria-hidden="true">$</span>
+						<input
+							type="text"
+							inputmode="decimal"
+							bind:value={pledgeInput}
+							oninput={() => (selectedSuggestion = 'custom')}
+							onfocus={pickCustom}
+							required
+							autocomplete="off"
+						/>
+						<span class="code" aria-hidden="true">BSD</span>
+					</label>
+
+					<div class="amount-grid" role="group" aria-label="Suggested amounts">
+						{#each suggestedAmounts as amount (amount)}
+							<button
+								type="button"
+								class="amount-chip tabular"
+								class:selected={selectedSuggestion === amount}
+								aria-pressed={selectedSuggestion === amount}
+								onclick={() => pickAmount(amount)}
+							>
+								${amount}
 							</button>
+						{/each}
+					</div>
+
+					{#if pledgePreviewCents > 0 && campaign.goalCents > 0}
+						<div class="impact-box" aria-live="polite">
+							<div class="mini-bar" aria-hidden="true">
+								<span class="now" style:width="{nowPercent}%"></span>
+								<span class="add" style:width="{Math.max(0, afterPercent - nowPercent)}%"></span>
+							</div>
+							<p>
+								<strong>
+									{formatBsd(pledgePreviewCents)} brings them to {Math.round(afterPercent)}%
+								</strong>
+								of their goal.
+							</p>
 						</div>
 					{/if}
 
-					<BankTransferPortal
-						receiving={selectedAccount}
-						hostName={campaign.hostName}
-						amountCents={pledgeCents}
-						bind:senderBankId
-					/>
-
-					<p class="warning">
-						<svg viewBox="0 0 24 24" aria-hidden="true"
-							><path d="M12 3 2.5 20h19L12 3Z" /><path d="M12 10v4M12 17v.5" /></svg
-						>
-						Only send to these details. ChipIn will never ask you to send money anywhere else.
-					</p>
-
-					<ul class="tips">
-						<li>Take a screenshot of the confirmation. It fills in the next step for you.</li>
-						{#if window_}
-							<li>{window_.donorGuidance}</li>
-						{/if}
-					</ul>
-				{:else}
-					<div class="card">
-						<h2>This host has not added transfer details yet</h2>
-						<!--
-							With no receiving details on the campaign there is nothing here for
-							the donor to have paid, so the standard CTA read as an invitation to
-							report a transfer they could not have made. The path stays open —
-							people do send money after arranging it privately — but it is named
-							for what it is, and the host is told the report cannot be matched.
-						-->
-						<p>
-							If you already sent this host money some other way, you can still record it. Without
-							receiving details on the campaign, the host will not be able to match your report to
-							an account — they will have to recognise it themselves.
-						</p>
-					</div>
-				{/if}
-
-				<div class="action-bar">
-					<button type="button" class="primary" onclick={goReport}>
-						{accounts.length > 0 ? 'I’ve sent it' : 'Record a transfer I already sent'}
-					</button>
-				</div>
-			</section>
-		{:else if step === 'report'}
-			<section class="step">
-				<h1>Tell the host you sent it</h1>
-				<p class="sub">They check their account, confirm it, and your gift joins the total.</p>
-
-				<ReceiptScanner onextract={applyExtraction} onfile={(file) => (screenshot = file)} {live} />
-
-				<form class="card report-form" id="report-form" onsubmit={submitReport}>
-					{#if reportSource === 'screenshot'}
-						<p class="prefill-note" role="status">
-							Some fields were filled in from your screenshot. Check each one — ChipIn read them
-							from an image and has not confirmed anything with a bank.
-						</p>
-					{/if}
-
-					<Field label="Amount sent (BSD)">
-						<input type="text" inputmode="decimal" bind:value={reportInput} required />
-					</Field>
-					<DateSentField bind:value={transferDate} />
-					<Field
-						label="Reference number your bank showed you (optional)"
-						hint="Helps the host find your transfer on their statement."
-					>
-						<input type="text" bind:value={bankReference} placeholder="If your bank showed one" />
-					</Field>
-					<Field
-						label="Your name (optional)"
-						hint="The host sees this. Leave it blank to stay anonymous."
-					>
-						<input type="text" bind:value={donorName} maxlength="80" autocomplete="name" />
-					</Field>
-					{#if live && donorName.trim()}
-						<label class="check">
-							<input type="checkbox" bind:checked={showName} />
-							<span
-								>Show my name with my gift on the campaign page, once the host confirms it.
-								<em>Otherwise it shows as “A neighbour”.</em></span
-							>
-						</label>
-					{/if}
-					<Field
-						label="Email or mobile for updates (optional)"
-						hint="So the host can tell you when it’s confirmed, or ask you something."
-					>
-						<input type="text" bind:value={contact} placeholder="you@example.com" />
-					</Field>
 					{#if error}
 						<p class="error" role="alert">{error}</p>
 					{/if}
+
+					<div class="action-bar">
+						<button type="submit" class="primary">
+							Continue{pledgePreviewCents > 0 ? ` with ${formatBsd(pledgePreviewCents)}` : ''}
+						</button>
+						<p class="fine">0% platform fee · No card needed · Send straight from your bank.</p>
+					</div>
 				</form>
-
-				<div class="action-bar">
-					<button type="submit" form="report-form" class="primary" disabled={submitting}>
-						{submitting ? 'Sending…' : 'Send to the host'}
-					</button>
-					<p class="fine">Only the host sees your screenshot.</p>
-				</div>
-			</section>
-		{:else}
-			<section class="done">
-				<span class="done-coin" aria-hidden="true">
-					<svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
-				</span>
-				<h1>Thank you for chipping in</h1>
-				<p class="sub">
-					{campaign.hostName} has been told about your {formatBsd(
-						dollarsToCents(reportInput) ?? pledgeCents
-					)}. The total moves when they confirm it.
-				</p>
-
-				{#if screenshotError}
-					<p class="error" role="alert">
-						{screenshotError} Your report still went through. You can add the screenshot from your status
-						link.
-					</p>
-				{/if}
-
-				<ol class="timeline">
-					<li class="ok"><span><strong>You sent it</strong> and told the host</span></li>
-					<li class="next">
-						<span
-							><strong>The host checks</strong> their account{window_ && senderBank
-								? ` (${window_.label.toLowerCase()})`
-								: ''}</span
-						>
-					</li>
-					<li><span>Your gift joins the campaign total</span></li>
-				</ol>
-
-				<div class="status-card">
-					<h2>Save your private status link</h2>
-					{#if live}
-						<p>
-							It’s the only way to check on your gift or answer the host, and ChipIn can’t show it
-							again. Don’t share it.
+			{:else if step === 'transfer'}
+				<section class="step-stack">
+					<div class="step-intro">
+						<p class="eyebrow">Step 2 · Direct bank transfer</p>
+						<h1>Send {formatBsd(pledgeCents)} from your bank</h1>
+						<p class="sub">
+							Copy these details into your Bahamian banking app. Every dollar goes straight to {campaign.hostName}.
 						</p>
-						{#if statusUrl}
-							<div class="link-row">
-								<code>{statusUrl}</code>
-								<button type="button" onclick={copyStatus}>{copied ? 'Copied' : 'Copy'}</button>
+					</div>
+
+					{#if selectedAccount}
+						{#if accounts.length > 1}
+							<div class="surface-box account-picker">
+								<h2>Pick the bank that works for you</h2>
+								<p>
+									{campaign.hostName} can receive at {accounts.length} places. Sending inside your own
+									bank usually arrives the same day.
+								</p>
+								<div class="account-options" role="group" aria-label="Host's receiving accounts">
+									{#each accounts as account, index (index)}
+										{@const bank = getBank(account.bankId)}
+										<button
+											type="button"
+											class="account-option"
+											class:selected={index === accountIndex}
+											aria-pressed={index === accountIndex}
+											onclick={() => (accountIndex = index)}
+										>
+											{#if bank}
+												<BankMark {bank} size="sm" />
+											{/if}
+											<span class="account-option-text">
+												<strong>{bank?.shortName ?? 'Unrecognised channel'}</strong>
+												{#if accounts.filter((a) => a.bankId === account.bankId).length > 1}
+													<em class="account-discriminator">
+														{account.accountName} · ••{accountTail(account)}
+													</em>
+												{/if}
+												{#if senderBankId && account.bankId === senderBankId}
+													<em>Same bank as you — usually same day</em>
+												{/if}
+											</span>
+										</button>
+									{/each}
+								</div>
 							</div>
 						{/if}
+
+						{#if sameBankSuggestion}
+							{@const suggestedBank = getBank(sameBankSuggestion.bankId)}
+							<div class="same-bank-tip" role="status">
+								<p>
+									<strong>Faster same-bank option:</strong> You bank with {suggestedBank?.shortName ??
+										sameBankSuggestion.bankId}, and so does {campaign.hostName} — transfers inside the
+									same bank usually arrive the same day.
+								</p>
+								<button type="button" onclick={() => (accountIndex = sameBankIndex)}>
+									Switch to their {suggestedBank?.shortName ?? sameBankSuggestion.bankId} account
+								</button>
+							</div>
+						{/if}
+
+						<BankTransferPortal
+							receiving={selectedAccount}
+							hostName={campaign.hostName}
+							amountCents={pledgeCents}
+							bind:senderBankId
+						/>
+
+						<p class="warning">
+							<svg viewBox="0 0 24 24" aria-hidden="true">
+								<path d="M12 3 2.5 20h19L12 3Z" />
+								<path d="M12 10v4M12 17v.5" />
+							</svg>
+							<span>
+								Only send to these details. ChipIn will never ask you to send money anywhere else.
+							</span>
+						</p>
+
+						<ul class="tips">
+							<li>Take a screenshot of your confirmation — it fills in the next step for you.</li>
+							{#if window_}
+								<li>{window_.donorGuidance}</li>
+							{/if}
+						</ul>
 					{:else}
-						<p>
-							In a live product this would be emailed or texted; here it stays in this browser on
-							this device. Report <code>{submittedId}</code>.
+						<div class="surface-box">
+							<h2>This host has not added transfer details yet</h2>
+							<p>
+								If you already sent this host money some other way, you can still record it. Without
+								receiving details on the campaign, the host will not be able to match your report to
+								an account — they will have to recognise it themselves.
+							</p>
+						</div>
+					{/if}
+
+					<div class="action-bar">
+						<button type="button" class="primary" onclick={goReport}>
+							{accounts.length > 0
+								? 'I’ve sent the transfer →'
+								: 'Record a transfer I already sent'}
+						</button>
+					</div>
+				</section>
+			{:else if step === 'report'}
+				<section class="step-stack">
+					<div class="step-intro">
+						<p class="eyebrow">Step 3 · Confirm your transfer</p>
+						<h1>Tell the host you sent it</h1>
+						<p class="sub">
+							They check their bank statement, confirm it arrived, and your gift joins the total.
+						</p>
+					</div>
+
+					<ReceiptScanner
+						onextract={applyExtraction}
+						onfile={(file) => (screenshot = file)}
+						{live}
+					/>
+
+					<form class="surface-box report-form" id="report-form" onsubmit={submitReport}>
+						{#if reportSource === 'screenshot'}
+							<p class="prefill-note" role="status">
+								Some fields were filled in from your screenshot. Double-check each one — ChipIn read
+								them from an image and has not confirmed anything with a bank.
+							</p>
+						{/if}
+
+						<Field label="Amount sent (BSD)">
+							<input type="text" inputmode="decimal" bind:value={reportInput} required />
+						</Field>
+						<DateSentField bind:value={transferDate} />
+						<Field
+							label="Reference number your bank showed you (optional)"
+							hint="Helps the host match your transfer on their statement."
+						>
+							<input type="text" bind:value={bankReference} placeholder="If your bank showed one" />
+						</Field>
+						<Field
+							label="Your name (optional)"
+							hint="The host sees this. Leave it blank to stay anonymous."
+						>
+							<input type="text" bind:value={donorName} maxlength="80" autocomplete="name" />
+						</Field>
+						{#if live && donorName.trim()}
+							<label class="check">
+								<input type="checkbox" bind:checked={showName} />
+								<span>
+									Show my name with my gift on the campaign page once the host confirms it.
+									<em>Otherwise it shows as “A neighbour”.</em>
+								</span>
+							</label>
+						{/if}
+						<Field
+							label="Email or mobile for updates (optional)"
+							hint="So the host can notify you when it’s confirmed, or ask a question."
+						>
+							<input type="text" bind:value={contact} placeholder="you@example.com" />
+						</Field>
+						{#if error}
+							<p class="error" role="alert">{error}</p>
+						{/if}
+					</form>
+
+					<div class="action-bar">
+						<button type="submit" form="report-form" class="primary" disabled={submitting}>
+							{submitting ? 'Sending…' : 'Send to the host'}
+						</button>
+						<p class="fine">Only the host sees your screenshot and transfer reference.</p>
+					</div>
+				</section>
+			{:else}
+				<section class="done-card">
+					<span class="done-coin" aria-hidden="true">
+						<svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
+					</span>
+					<p class="done-eyebrow">Report sent</p>
+					<h1>Thank you for chipping in</h1>
+					<p class="done-sub">
+						{campaign.hostName} has been notified about your {formatBsd(
+							dollarsToCents(reportInput) ?? pledgeCents
+						)}. The campaign total updates as soon as they confirm it.
+					</p>
+
+					{#if screenshotError}
+						<p class="error" role="alert">
+							{screenshotError} Your report still went through. You can add the screenshot from your status
+							link.
 						</p>
 					{/if}
-					{#if statusHref}
-						<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- statusHref comes from resolve() -->
-						<a class="status-open" href={statusHref}>Open your status page</a>
-					{/if}
-				</div>
 
-				<div class="action-bar">
-					<p class="fine strong">One share can bring in more than one gift.</p>
-					<!-- Through a team page, the share brings friends back to that page. -->
-					<ShareButtons
-						url={teamName ? resolve('/t/[slug]', { slug: teamSlug }) : campaignHref}
-						message={teamName
-							? `I just chipped in to ${campaign.title} through ${teamName}'s page. Join me`
-							: `I just chipped in to ${campaign.title}. Join me`}
-						emphasis
-					/>
-					<a class="text-link" href={campaignHref}>Back to the campaign</a>
-					{#if !live}
-						<a class="text-link" href={resolve('/c/[slug]/host', { slug: campaign.slug })}
-							>Open host view (prototype)</a
-						>
-					{/if}
-				</div>
-			</section>
+					<ol class="timeline">
+						<li class="ok"><span><strong>You sent it</strong> and told the host</span></li>
+						<li class="next">
+							<span>
+								<strong>The host checks</strong> their account{window_ && senderBank
+									? ` (${window_.label.toLowerCase()})`
+									: ''}
+							</span>
+						</li>
+						<li><span>Your gift joins the campaign total</span></li>
+					</ol>
+
+					<div class="status-card">
+						<h2>Save your private status link</h2>
+						{#if live}
+							<p>
+								It’s the only way to check on your gift or reply to the host, and ChipIn can’t show
+								it again. Keep it private.
+							</p>
+							{#if statusUrl}
+								<div class="link-row">
+									<code>{statusUrl}</code>
+									<button type="button" onclick={copyStatus}>{copied ? 'Copied' : 'Copy'}</button>
+								</div>
+							{/if}
+						{:else}
+							<p>
+								In live mode this is emailed or texted; in this prototype it stays in your browser.
+								Report <code>{submittedId}</code>.
+							</p>
+						{/if}
+						{#if statusHref}
+							<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- statusHref comes from resolve() -->
+							<a class="status-open" href={statusHref}>Open your status page →</a>
+						{/if}
+					</div>
+
+					<div class="share-done">
+						<p class="share-prompt">One share on WhatsApp often inspires another neighbour.</p>
+						<ShareButtons
+							url={teamName ? resolve('/t/[slug]', { slug: teamSlug }) : campaignHref}
+							message={teamName
+								? `I just chipped in to ${campaign.title} through ${teamName}'s page. Join me`
+								: `I just chipped in to ${campaign.title}. Join me`}
+							emphasis
+						/>
+						<div class="done-links">
+							<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- campaignHref comes from resolve() -->
+							<a class="text-link" href={campaignHref}>Back to the campaign</a>
+							{#if !live}
+								<a class="text-link" href={resolve('/c/[slug]/host', { slug: campaign.slug })}>
+									Open host view (prototype)
+								</a>
+							{/if}
+						</div>
+					</div>
+				</section>
+			{/if}
 		{/if}
-	{/if}
+	</div>
 </div>
 
 <style>
@@ -708,178 +769,318 @@
 		font-family: var(--font-display);
 	}
 
-	/* One phone-width column, centred on larger screens. */
-	.flow {
-		display: flex;
+	.flow-bg {
 		min-height: 100dvh;
-		max-width: 560px;
-		flex-direction: column;
-		margin-inline: auto;
-		padding: var(--space-3) var(--space-4) 0;
+		background:
+			radial-gradient(ellipse 75% 45% at 50% -10%, rgb(5 163 155 / 9%), transparent 70%),
+			var(--paper);
+		padding: clamp(16px, 3vw, 28px) var(--space-4) clamp(36px, 6vw, 64px);
 	}
 
-	.lede {
-		color: var(--ink-60);
-	}
-
-	.flow-head {
-		display: flex;
-		align-items: center;
-		gap: var(--space-2);
-		margin-left: calc(-1 * var(--space-2));
-	}
-
-	.back {
+	.flow {
 		display: grid;
-		width: var(--control-md);
-		height: var(--control-md);
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-5);
+		max-width: 600px;
+		margin-inline: auto;
+	}
+
+	/* ---- Header & Numbered Stepper ---- */
+	.flow-top {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-3);
+		padding: var(--space-4);
+		border: 1px solid var(--line);
+		border-radius: var(--radius-lg);
+		background: var(--surface);
+		box-shadow: var(--shadow-sm);
+	}
+
+	.flow-bar {
+		display: flex;
+		min-width: 0;
+		align-items: center;
+		gap: var(--space-3);
+	}
+
+	.back-btn {
+		display: grid;
+		width: 44px;
+		height: 44px;
 		flex: none;
 		place-items: center;
-		border-radius: var(--radius-md);
-		transition: background-color var(--dur-fast) var(--ease);
+		border: 1px solid var(--border);
+		border-radius: 50%;
+		background: var(--paper);
+		color: var(--ink);
+		text-decoration: none;
+		transition:
+			background-color var(--dur-fast) var(--ease),
+			border-color var(--dur-fast) var(--ease);
 	}
 
-	.back:hover {
-		background: var(--paper-2);
+	.back-btn:hover {
+		border-color: var(--aqua-deep);
+		background: var(--aqua-tint);
+		color: var(--aqua-deep);
 	}
 
-	.back svg {
-		width: 22px;
-		height: 22px;
+	.back-btn svg {
+		width: 20px;
+		height: 20px;
 		fill: none;
-		stroke: var(--ink);
+		stroke: currentColor;
 		stroke-linecap: round;
 		stroke-linejoin: round;
-		stroke-width: 2;
+		stroke-width: 2.2;
 	}
 
-	.where {
+	.campaign-pill {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		min-width: 0;
+		flex: 1;
+	}
+
+	.campaign-pill img {
+		width: 38px;
+		height: 38px;
+		flex: none;
+		border-radius: var(--radius-sm);
+		object-fit: cover;
+	}
+
+	.campaign-pill-text {
 		min-width: 0;
 	}
 
-	.step-label {
-		margin: 0;
-		color: var(--aqua-deep);
-		font-size: var(--text-xs);
-		font-weight: 700;
-		letter-spacing: 0.06em;
-		text-transform: uppercase;
-	}
-
 	.campaign-name {
-		overflow: hidden;
 		margin: 0;
-		color: var(--ink-60);
+		color: var(--ink);
+		font-weight: 700;
 		font-size: var(--text-sm);
+		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
 
-	.segments {
+	.campaign-sub {
+		margin: 1px 0 0;
+		color: var(--aqua-deep);
+		font-size: 11px;
+		font-weight: 700;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.stepper {
 		display: grid;
 		grid-template-columns: repeat(3, minmax(0, 1fr));
 		gap: 6px;
-		margin-top: var(--space-2);
+		margin: 0;
+		padding: var(--space-3) 0 0;
+		border-top: 1px solid var(--line);
+		list-style: none;
 	}
 
-	.segments span {
-		height: 5px;
+	.stepper li {
+		min-width: 0;
+	}
+
+	.step-node,
+	.step-btn {
+		position: relative;
+		display: flex;
+		width: 100%;
+		align-items: center;
+		justify-content: center;
+		gap: 8px;
+		padding: 6px 10px;
+		border: 1px solid transparent;
 		border-radius: var(--radius-full);
-		background: var(--line);
-		transition: background-color var(--dur-slow) var(--ease);
+		background: transparent;
+		color: var(--ink-60);
+		font-family: var(--font-body);
+		font-size: var(--text-xs);
+		font-weight: 600;
 	}
 
-	.segments span.on {
-		background: var(--gold);
+	.step-btn {
+		cursor: pointer;
+	}
+
+	.step-btn:hover {
+		background: var(--paper);
+		color: var(--ink);
+	}
+
+	.stepper li.current .step-node {
+		border-color: rgb(5 163 155 / 35%);
+		background: var(--aqua-tint);
+		color: var(--ink);
+		font-weight: 700;
+	}
+
+	.stepper li.done .step-btn {
+		color: var(--ink);
+	}
+
+	.step-dot {
+		display: grid;
+		width: 22px;
+		height: 22px;
+		flex: none;
+		place-items: center;
+		border-radius: 50%;
+		background: var(--paper-2);
+		color: var(--ink-60);
+		font-size: 11px;
+		font-weight: 800;
+	}
+
+	.stepper li.current .step-dot {
+		background: var(--aqua-deep);
+		color: white;
+	}
+
+	.stepper li.done .step-dot {
+		background: var(--aqua);
+		color: white;
+	}
+
+	.step-dot svg {
+		width: 13px;
+		height: 13px;
+		fill: none;
+		stroke: currentColor;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+		stroke-width: 2.6;
 	}
 
 	.through {
 		display: flex;
 		align-items: center;
 		gap: var(--space-2);
-		margin: var(--space-3) 0 0;
-		padding: var(--space-2) var(--space-3);
+		margin: 0;
+		padding: var(--space-3) var(--space-4);
 		border-radius: var(--radius-md);
 		background: var(--gold-tint);
+		color: var(--ink);
 		font-size: var(--text-sm);
 	}
 
 	.through .coin {
-		width: 16px;
-		height: 16px;
+		width: 10px;
+		height: 10px;
 		flex: none;
 		border-radius: 50%;
-		background: radial-gradient(circle at 35% 30%, #ffd66b, var(--gold) 60%, var(--gold-deep));
+		background: var(--gold);
 	}
 
-	.step {
-		display: flex;
-		flex: 1;
-		flex-direction: column;
+	/* ---- Cards & Typography ---- */
+	.step-card,
+	.surface-box,
+	.state-card,
+	.loading-card,
+	.done-card {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-5);
+		padding: clamp(20px, 4vw, 34px);
+		border: 1px solid var(--line);
+		border-radius: var(--radius-lg);
+		background: var(--surface);
+		box-shadow: var(--shadow-md);
+	}
+
+	.step-stack {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		gap: var(--space-4);
-		padding-top: var(--space-5);
+	}
+
+	.step-intro {
+		padding-inline: 4px;
+	}
+
+	.eyebrow {
+		margin: 0 0 var(--space-1);
+		color: var(--aqua-deep);
+		font-size: var(--text-xs);
+		font-weight: 800;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
 	}
 
 	h1 {
 		margin: 0;
-		font-size: clamp(1.6rem, 6.5vw, 2rem);
-		line-height: 1.1;
-		letter-spacing: -0.02em;
+		font-size: clamp(1.55rem, 3.6vw, 2.05rem);
+		line-height: 1.12;
 	}
 
 	.sub {
-		margin: calc(-1 * var(--space-2)) 0 0;
+		margin: var(--space-2) 0 0;
 		color: var(--ink-60);
+		font-size: var(--text-sm);
+		line-height: 1.55;
 	}
 
-	/* The amount, big, like a payment app. */
+	/* ---- Step 1: Pledge Amount ---- */
 	.amount-box {
 		display: flex;
+		min-width: 0;
 		align-items: center;
 		gap: var(--space-2);
-		padding: var(--space-3) 18px;
-		border: 2px solid var(--aqua-deep);
-		border-radius: 18px;
-		background: var(--surface);
-		cursor: text;
-		transition: box-shadow var(--dur-fast) var(--ease);
+		padding: var(--space-3) clamp(14px, 3vw, 20px);
+		border: 2px solid var(--border-strong);
+		border-radius: var(--radius-lg);
+		background: var(--paper);
+		transition:
+			border-color var(--dur-fast) var(--ease),
+			box-shadow var(--dur-fast) var(--ease);
 	}
 
 	.amount-box:focus-within {
+		border-color: var(--aqua-deep);
 		box-shadow: 0 0 0 4px var(--aqua-tint);
+		background: var(--surface);
 	}
 
 	.currency {
 		color: var(--ink-60);
 		font-family: var(--font-display);
-		font-size: 1.75rem;
-		font-weight: 700;
+		font-size: clamp(1.8rem, 5vw, 2.3rem);
+		font-weight: 800;
 	}
 
 	.amount-box input {
 		width: 100%;
 		min-width: 0;
-		min-height: 0;
-		flex: 1;
-		padding: 0;
 		border: 0;
+		padding: 0;
 		background: transparent;
+		color: var(--ink);
 		font-family: var(--font-display);
-		font-size: 3rem;
-		font-weight: 700;
-		line-height: 1.1;
+		font-size: clamp(2.1rem, 6vw, 2.75rem);
+		font-weight: 800;
 		font-variant-numeric: tabular-nums;
 	}
 
 	.amount-box input:focus {
-		border: 0;
-		box-shadow: none;
+		outline: none;
 	}
 
 	.code {
+		padding: 4px 10px;
+		border-radius: var(--radius-full);
+		background: var(--paper-2);
 		color: var(--ink-60);
-		font-size: var(--text-sm);
-		font-weight: 700;
+		font-size: var(--text-xs);
+		font-weight: 800;
 	}
 
 	.amount-grid {
@@ -889,121 +1090,164 @@
 	}
 
 	.amount-chip {
-		min-height: var(--control-lg);
-		border: 1.5px solid var(--line);
-		border-radius: 14px;
+		min-height: 48px;
+		border: 1.5px solid var(--border);
+		border-radius: var(--radius-full);
+		background: var(--paper);
 		color: var(--ink);
-		background: var(--surface);
 		font-family: var(--font-display);
-		font-size: var(--text-md);
-		font-weight: 700;
+		font-size: var(--text-base);
+		font-weight: 800;
 		cursor: pointer;
 		transition:
-			border-color var(--dur-fast) var(--ease),
-			background-color var(--dur-fast) var(--ease);
+			background-color var(--dur-fast) var(--ease),
+			border-color var(--dur-fast) var(--ease);
 	}
 
 	.amount-chip:hover {
 		border-color: var(--aqua-deep);
-	}
-
-	.amount-chip.selected {
-		border-color: var(--aqua-deep);
-		color: var(--aqua-deep);
 		background: var(--aqua-tint);
 	}
 
-	.preview {
-		display: flex;
-		align-items: center;
-		gap: 14px;
-		padding: 14px var(--space-4);
+	.amount-chip.selected {
+		border-color: var(--ink);
+		background: var(--ink);
+		color: var(--paper);
+	}
+
+	.impact-box {
+		display: grid;
+		gap: 8px;
+		padding: var(--space-4);
+		border: 1px solid rgb(5 163 155 / 25%);
 		border-radius: var(--radius-md);
-		background: var(--gold-tint);
+		background: var(--aqua-tint);
 	}
 
 	.mini-bar {
 		display: flex;
-		width: 42%;
 		height: 10px;
-		flex: none;
-		overflow: hidden;
 		border-radius: var(--radius-full);
-		background: var(--surface);
+		background: rgb(255 255 255 / 80%);
+		overflow: hidden;
 	}
 
 	.mini-bar .now {
-		background: var(--aqua-deep);
+		background: var(--aqua);
 	}
 
 	.mini-bar .add {
 		background: var(--gold);
-		transition: width var(--dur-base) var(--ease);
 	}
 
-	.preview p {
-		margin: 0;
-		color: #4a3a12;
-		font-size: var(--text-sm);
-		line-height: 1.4;
-	}
-
-	.preview strong {
-		color: var(--ink);
-	}
-
-	/*
-	 * The one action, pinned to the bottom of the phone screen so it is always a
-	 * thumb away, fading the content out behind it rather than cutting it off.
-	 */
-	.action-bar {
-		position: sticky;
-		bottom: 0;
-		display: grid;
-		gap: var(--space-2);
-		margin: auto calc(-1 * var(--space-4)) 0;
-		padding: var(--space-5) var(--space-4) calc(var(--space-5) + env(safe-area-inset-bottom));
-		background: linear-gradient(rgb(251 247 238 / 0%), var(--paper) 28%);
-	}
-
-	.action-bar .primary {
-		width: 100%;
-		min-height: 54px;
-		border-radius: 14px;
-		font-size: var(--text-md);
-	}
-
-	.fine {
+	.impact-box p {
 		margin: 0;
 		color: var(--ink-60);
 		font-size: var(--text-sm);
-		text-align: center;
 	}
 
-	.fine.strong {
+	.impact-box strong {
 		color: var(--ink);
-		font-weight: 700;
 	}
 
-	.text-link {
+	/* ---- Step 2: Account Picker & Same Bank Tip ---- */
+	.account-picker h2 {
+		margin: 0;
+		font-size: var(--text-lg);
+	}
+
+	.account-picker p {
+		margin: calc(-1 * var(--space-3)) 0 0;
+		color: var(--ink-60);
+		font-size: var(--text-sm);
+	}
+
+	.account-options {
 		display: grid;
-		min-height: var(--control-md);
-		place-items: center;
+		gap: var(--space-2);
+	}
+
+	.account-option {
+		display: flex;
+		width: 100%;
+		min-height: 58px;
+		align-items: center;
+		gap: var(--space-3);
+		padding: var(--space-3) var(--space-4);
+		border: 1.5px solid var(--border);
+		border-radius: var(--radius-md);
+		background: var(--paper);
+		color: var(--ink);
+		text-align: left;
+		cursor: pointer;
+	}
+
+	.account-option.selected {
+		border-color: var(--aqua-deep);
+		background: var(--aqua-tint);
+	}
+
+	.account-option-text {
+		display: grid;
+		gap: 2px;
+		font-size: var(--text-sm);
+	}
+
+	.account-option-text em {
+		font-style: normal;
+		font-size: var(--text-xs);
 		color: var(--aqua-deep);
 		font-weight: 700;
 	}
 
-	.text-link:hover {
+	.account-discriminator {
+		color: var(--ink-60) !important;
+		font-weight: 600 !important;
+	}
+
+	.same-bank-tip {
+		display: grid;
+		gap: var(--space-3);
+		padding: var(--space-4);
+		border: 1px solid rgb(5 163 155 / 35%);
+		border-radius: var(--radius-lg);
+		background: var(--aqua-tint);
+		font-size: var(--text-sm);
+	}
+
+	.same-bank-tip p {
+		margin: 0;
 		color: var(--ink);
-		text-decoration-color: var(--gold);
+		line-height: 1.5;
+	}
+
+	.same-bank-tip button {
+		min-height: 44px;
+		padding: 0 18px;
+		border: 0;
+		border-radius: var(--radius-full);
+		background: var(--aqua-deep);
+		color: white;
+		font-family: var(--font-body);
+		font-size: var(--text-xs);
+		font-weight: 700;
+		justify-self: start;
+		cursor: pointer;
 	}
 
 	.warning {
 		display: flex;
+		align-items: flex-start;
 		gap: 10px;
 		margin: 0;
-		color: var(--ink-60);
-		font-size: var(--text-sm);
+		padding: var(--space-3) var(--space-4);
+		border-left: 3px solid var(--gold);
+		border-radius: 0 var(--radius-md) var(--radius-md) 0;
+		background: var(--gold-tint);
+		color: #3d3522;
+		font-size: var(--text-xs);
+		font-weight: 600;
+		line-height: 1.5;
 	}
 
 	.warning svg {
@@ -1012,38 +1256,47 @@
 		flex: none;
 		margin-top: 1px;
 		fill: none;
-		stroke: var(--gold-deep);
+		stroke: #9c6a00;
 		stroke-linecap: round;
 		stroke-linejoin: round;
 		stroke-width: 2;
 	}
 
 	.tips {
+		display: grid;
+		gap: 6px;
 		margin: 0;
-		padding-left: var(--space-5);
+		padding-left: 1.3em;
 		color: var(--ink-60);
-		font-size: var(--text-sm);
+		font-size: var(--text-xs);
+		line-height: 1.5;
 	}
 
-	.card {
-		padding: var(--space-5);
-		border-radius: var(--radius-lg);
+	/* ---- Step 3: Report Form ---- */
+	.report-form {
+		gap: var(--space-4);
 	}
 
-	.card h2 {
-		margin: 0 0 var(--space-2);
-		font-size: var(--text-lg);
-	}
-
-	.card > p {
-		color: var(--ink-60);
+	.prefill-note {
+		margin: 0;
+		padding: var(--space-3) var(--space-4);
+		border-radius: var(--radius-md);
+		background: var(--aqua-tint);
+		color: var(--ink);
+		font-size: var(--text-xs);
+		line-height: 1.5;
 	}
 
 	.check {
 		display: flex;
-		align-items: flex-start;
+		align-items: start;
 		gap: var(--space-3);
+		padding: var(--space-3) var(--space-4);
+		border: 1px solid var(--line);
+		border-radius: var(--radius-md);
+		background: var(--paper);
 		font-size: var(--text-sm);
+		line-height: 1.45;
 		cursor: pointer;
 	}
 
@@ -1051,7 +1304,7 @@
 		width: 20px;
 		height: 20px;
 		flex: none;
-		margin-top: 1px;
+		margin-top: 2px;
 		accent-color: var(--aqua-deep);
 	}
 
@@ -1059,272 +1312,265 @@
 		display: block;
 		color: var(--ink-60);
 		font-style: normal;
-	}
-
-	.report-form {
-		display: grid;
-		gap: var(--space-4);
-		align-content: start;
-	}
-
-	.account-options {
-		display: grid;
-		gap: var(--space-2);
-		margin-top: var(--space-4);
-	}
-
-	.account-option {
-		display: flex;
-		align-items: center;
-		gap: var(--space-3);
-		min-height: 56px;
-		padding: var(--space-3);
-		border: 1.5px solid var(--line);
-		border-radius: var(--radius-md);
-		background: var(--surface);
-		color: var(--ink);
-		font-size: var(--text-sm);
-		text-align: left;
-		cursor: pointer;
-		transition:
-			border-color var(--dur-fast) var(--ease),
-			background-color var(--dur-fast) var(--ease);
-	}
-
-	.account-option:hover {
-		border-color: var(--aqua-deep);
-	}
-
-	.account-option.selected {
-		border-color: var(--aqua-deep);
-		background: var(--aqua-tint);
-	}
-
-	.account-discriminator {
-		display: block;
-		color: var(--ink-60);
 		font-size: var(--text-xs);
-		font-style: normal;
-		font-weight: 400;
 	}
 
-	.account-option-text {
-		display: grid;
-		gap: 2px;
-	}
-
-	.account-option-text em {
-		color: var(--aqua-deep);
-		font-size: var(--text-xs);
-		font-style: normal;
-		font-weight: 700;
-	}
-
-	.same-bank-tip {
-		display: grid;
-		gap: var(--space-3);
-		padding: var(--space-4);
-		border-radius: var(--radius-md);
-		background: var(--received-tint);
-	}
-
-	.same-bank-tip p {
-		margin: 0;
-		color: var(--status-received);
-		font-size: var(--text-sm);
-		font-weight: 600;
-	}
-
-	.same-bank-tip button {
-		min-height: 44px;
-		justify-self: start;
-		padding: 0 var(--space-4);
-		border: 1.5px solid var(--status-received);
-		border-radius: var(--radius-md);
-		background: var(--surface);
-		color: var(--status-received);
-		font-size: var(--text-sm);
-		font-weight: 700;
-		cursor: pointer;
-		transition: background-color var(--dur-fast) var(--ease);
-	}
-
-	.same-bank-tip button:hover {
-		background: var(--aqua-tint);
-	}
-
-	.prefill-note {
-		margin: 0;
-		padding: var(--space-3);
-		border-radius: var(--radius-md);
-		background: var(--gold-tint);
-		color: var(--ink-60);
-		font-size: var(--text-sm);
-	}
-
-	.error {
-		margin: 0;
-		color: var(--status-dispute);
-		font-size: var(--text-sm);
-		font-weight: 600;
-	}
-
-	/* Done */
-	.done .action-bar {
-		position: static;
-		background: none;
-	}
-
-	.done {
-		display: flex;
-		flex: 1;
-		flex-direction: column;
-		gap: var(--space-4);
-		padding-top: var(--space-6);
+	/* ---- Step 4: Done ---- */
+	.done-card {
+		justify-items: center;
 		text-align: center;
 	}
 
 	.done-coin {
 		display: grid;
-		width: 88px;
-		height: 88px;
+		width: 68px;
+		height: 68px;
 		place-items: center;
-		align-self: center;
+		border: 4px solid var(--gold-tint);
 		border-radius: 50%;
-		background: radial-gradient(circle at 35% 30%, #ffd66b, var(--gold) 60%, var(--gold-deep));
-		box-shadow:
-			inset 0 0 0 6px rgb(122 78 0 / 14%),
-			0 6px 0 var(--gold-deep);
-		animation: pop 480ms var(--ease);
-	}
-
-	@keyframes pop {
-		from {
-			transform: scale(0.6);
-			opacity: 0;
-		}
+		background: var(--aqua-deep);
+		color: white;
 	}
 
 	.done-coin svg {
-		width: 40px;
-		height: 40px;
+		width: 32px;
+		height: 32px;
 		fill: none;
-		stroke: var(--ink);
+		stroke: currentColor;
 		stroke-linecap: round;
 		stroke-linejoin: round;
-		stroke-width: 2.4;
+		stroke-width: 2.6;
+	}
+
+	.done-eyebrow {
+		margin: calc(-1 * var(--space-3)) 0 calc(-1 * var(--space-4));
+		color: var(--aqua-deep);
+		font-size: var(--text-xs);
+		font-weight: 800;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+	}
+
+	.done-sub {
+		margin: calc(-1 * var(--space-2)) 0 0;
+		max-width: 44ch;
+		color: var(--ink-60);
+		font-size: var(--text-sm);
+		line-height: 1.55;
 	}
 
 	.timeline {
 		display: grid;
+		width: 100%;
 		gap: var(--space-3);
-		margin: var(--space-2) 0 0;
+		margin: 0;
 		padding: var(--space-4);
 		border: 1px solid var(--line);
-		border-radius: 18px;
-		background: var(--surface);
+		border-radius: var(--radius-md);
+		background: var(--paper);
 		list-style: none;
 		text-align: left;
+		font-size: var(--text-sm);
 	}
 
 	.timeline li {
 		display: flex;
 		align-items: center;
-		gap: var(--space-3);
+		gap: 10px;
 		color: var(--ink-60);
 	}
 
 	.timeline li::before {
-		width: 24px;
-		height: 24px;
-		flex: none;
-		border: 2px solid var(--line);
-		border-radius: 50%;
 		content: '';
+		width: 10px;
+		height: 10px;
+		flex: none;
+		border-radius: 50%;
+		background: var(--border-strong);
+	}
+
+	.timeline li.ok {
+		color: var(--ink);
 	}
 
 	.timeline li.ok::before {
-		border-color: var(--aqua);
-		background: var(--aqua)
-			url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m6 12.5 4 4L18 8' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
-			center / 16px no-repeat;
+		background: var(--aqua-deep);
 	}
 
 	.timeline li.next::before {
-		border-color: var(--gold);
-	}
-
-	.timeline strong {
-		color: var(--ink);
+		background: var(--gold);
 	}
 
 	.status-card {
 		display: grid;
-		gap: var(--space-2);
+		width: 100%;
+		gap: var(--space-3);
 		padding: var(--space-4);
-		border-radius: 18px;
+		border: 1px solid rgb(242 176 30 / 40%);
+		border-radius: var(--radius-md);
 		background: var(--gold-tint);
 		text-align: left;
 	}
 
 	.status-card h2 {
 		margin: 0;
-		font-family: var(--font-body);
 		font-size: var(--text-base);
-		font-weight: 800;
-		letter-spacing: 0;
 	}
 
 	.status-card p {
 		margin: 0;
-		color: #4a3a12;
-		font-size: var(--text-sm);
+		color: #3d3522;
+		font-size: var(--text-xs);
+		line-height: 1.5;
 	}
 
 	.link-row {
 		display: flex;
 		align-items: center;
-		gap: var(--space-2);
-		padding: 6px 6px 6px var(--space-3);
+		gap: 8px;
+		padding: 6px 6px 6px 12px;
 		border-radius: var(--radius-md);
 		background: var(--surface);
+		border: 1px solid var(--line);
 	}
 
 	.link-row code {
-		overflow: hidden;
 		flex: 1;
-		font-family: var(--font-mono);
-		font-size: var(--text-sm);
+		min-width: 0;
+		font-size: var(--text-xs);
+		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
 
 	.link-row button {
-		min-height: var(--control-sm);
-		padding: 0 var(--space-3);
+		min-height: 36px;
+		padding: 0 14px;
 		border: 0;
-		border-radius: var(--radius-sm);
-		color: var(--aqua-deep);
-		background: var(--aqua-tint);
+		border-radius: var(--radius-full);
+		background: var(--ink);
+		color: var(--paper);
+		font-size: var(--text-xs);
 		font-weight: 700;
 		cursor: pointer;
-		transition:
-			background-color var(--dur-fast) var(--ease),
-			color var(--dur-fast) var(--ease);
-	}
-
-	.link-row button:hover {
-		color: white;
-		background: var(--aqua-deep);
 	}
 
 	.status-open {
-		justify-self: start;
+		color: var(--aqua-deep);
+		font-size: var(--text-xs);
+		font-weight: 800;
+		text-decoration: none;
+	}
+
+	.status-open:hover {
+		text-decoration: underline;
+	}
+
+	.share-done {
+		display: grid;
+		width: 100%;
+		gap: var(--space-3);
+		padding-top: var(--space-3);
+		border-top: 1px solid var(--line);
+	}
+
+	.share-prompt {
+		margin: 0;
+		color: var(--ink);
 		font-size: var(--text-sm);
 		font-weight: 700;
 	}
 
-	.done code {
-		font-family: var(--font-mono);
+	.done-links {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: var(--space-4);
+		padding-top: var(--space-2);
+	}
+
+	.text-link {
+		color: var(--aqua-deep);
+		font-size: var(--text-sm);
+		font-weight: 700;
+		text-decoration: none;
+	}
+
+	.text-link:hover {
+		text-decoration: underline;
+	}
+
+	/* ---- Actions & Errors ---- */
+	.action-bar {
+		display: grid;
+		gap: var(--space-2);
+		padding-top: var(--space-2);
+	}
+
+	.primary,
+	.secondary {
+		display: inline-flex;
+		width: 100%;
+		min-height: 52px;
+		align-items: center;
+		justify-content: center;
+		padding: 10px 22px;
+		border: 1.5px solid transparent;
+		border-radius: var(--radius-full);
+		font-family: var(--font-body);
+		font-size: var(--text-base);
+		font-weight: 800;
+		text-decoration: none;
+		cursor: pointer;
+		transition: background-color var(--dur-fast) var(--ease);
+	}
+
+	.primary {
+		background: var(--aqua-deep);
+		color: white;
+	}
+
+	.primary:hover:not(:disabled) {
+		background: var(--aqua-press);
+	}
+
+	.primary:disabled {
+		opacity: 0.65;
+		cursor: not-allowed;
+	}
+
+	.secondary {
+		border-color: var(--border-strong);
+		background: var(--paper);
+		color: var(--ink);
+	}
+
+	.fine {
+		margin: 0;
+		color: var(--ink-60);
+		font-size: var(--text-xs);
+		text-align: center;
+	}
+
+	.error {
+		margin: 0;
+		padding: var(--space-3) var(--space-4);
+		border-radius: var(--radius-md);
+		background: #fbeae7;
+		color: var(--status-disputed);
+		font-size: var(--text-sm);
+		font-weight: 600;
+	}
+
+	.visually-hidden {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		padding: 0;
+		margin: -1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		border: 0;
+		white-space: nowrap;
 	}
 </style>

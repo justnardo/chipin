@@ -212,28 +212,40 @@
 
 <style>
 	.portal {
-		padding: var(--space-6);
+		padding: clamp(20px, 3vw, 28px);
 		border: 1px solid var(--line);
-		border-radius: var(--radius-md);
+		border-radius: var(--radius-lg);
 		background: var(--surface);
-		box-shadow: var(--shadow-raise);
+		box-shadow: var(--shadow-md);
 	}
 
 	.head {
 		display: flex;
 		align-items: center;
 		gap: var(--space-4);
+		margin-bottom: var(--space-4);
+	}
+
+	.eyebrow {
+		margin: 0 0 2px;
+		color: var(--aqua-deep);
+		font-size: var(--text-xs);
+		font-weight: 800;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
 	}
 
 	h2 {
 		margin: 0;
-		font-size: var(--text-lg);
+		font-size: clamp(1.2rem, 2.4vw, 1.45rem);
+		line-height: 1.15;
 	}
 
 	.bank-name {
-		margin: 0;
+		margin: 4px 0 0;
 		color: var(--ink-60);
 		font-size: var(--text-sm);
+		font-weight: 600;
 	}
 
 	/*
@@ -243,21 +255,24 @@
 	 * sentence that distinguishes this page from a scam should not need a tap.
 	 */
 	.custody-note {
-		margin: 0 0 var(--space-4);
+		margin: 0 0 var(--space-3);
 		padding: var(--space-3) var(--space-4);
 		border-left: 3px solid var(--aqua-deep);
-		border-radius: var(--radius-sm);
+		border-radius: 0 var(--radius-md) var(--radius-md) 0;
 		background: var(--aqua-tint);
+		color: var(--ink);
 		font-size: var(--text-sm);
+		line-height: 1.5;
 	}
 
 	.gate-note {
-		margin: var(--space-4) 0 0;
-		padding: var(--space-3);
-		border-radius: var(--radius-sm);
+		margin: 0;
+		padding: var(--space-3) var(--space-4);
+		border-radius: var(--radius-md);
 		background: var(--gold-tint);
-		color: var(--ink-60);
-		font-size: var(--text-sm);
+		color: #3d3522;
+		font-size: var(--text-xs);
+		line-height: 1.5;
 	}
 
 	.fields {
@@ -273,9 +288,9 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: var(--space-3);
-		padding: var(--space-3);
+		padding: var(--space-3) var(--space-4);
 		border: 1px solid var(--line);
-		border-radius: var(--radius-sm);
+		border-radius: var(--radius-md);
 		background: var(--paper);
 	}
 
@@ -293,6 +308,7 @@
 
 	.field-value {
 		overflow-wrap: anywhere;
+		color: var(--ink);
 		font-weight: 700;
 	}
 
@@ -303,39 +319,58 @@
 
 	.copy {
 		flex-shrink: 0;
-		min-height: 44px;
-		padding: 0 var(--space-4);
-		border: 1px solid var(--ink);
-		border-radius: var(--radius-sm);
-		background: var(--paper);
+		min-height: 40px;
+		padding: 0 16px;
+		border: 1.5px solid var(--border-strong);
+		border-radius: var(--radius-full);
+		background: var(--surface);
 		color: var(--ink);
+		font-family: var(--font-body);
+		font-size: var(--text-xs);
 		font-weight: 700;
 		cursor: pointer;
+		transition:
+			background-color var(--dur-fast) var(--ease),
+			border-color var(--dur-fast) var(--ease),
+			color var(--dur-fast) var(--ease);
+	}
+
+	.copy:hover {
+		border-color: var(--aqua-deep);
+		background: var(--aqua-tint);
+		color: var(--aqua-deep);
 	}
 
 	.copy.copied {
-		border-color: var(--status-received, var(--aqua-deep));
-		color: var(--status-received, var(--aqua-deep));
+		border-color: var(--aqua-deep);
+		background: var(--aqua-deep);
+		color: white;
 	}
 
 	.reveal {
 		margin-top: var(--space-3);
-		min-height: 44px;
-		padding: 0;
-		border: 0;
-		background: transparent;
+		min-height: 40px;
+		padding: 0 14px;
+		border: 1px solid var(--border);
+		border-radius: var(--radius-full);
+		background: var(--paper);
 		color: var(--aqua-deep);
-		font-size: var(--text-sm);
+		font-family: var(--font-body);
+		font-size: var(--text-xs);
 		font-weight: 700;
-		text-decoration: underline;
-		text-underline-offset: 0.2em;
 		cursor: pointer;
+	}
+
+	.reveal:hover {
+		border-color: var(--aqua-deep);
+		background: var(--aqua-tint);
 	}
 
 	.sender-disclosure {
 		border: 1px solid var(--line);
 		border-radius: var(--radius-md);
-		background: var(--surface);
+		background: var(--paper);
+		overflow: hidden;
 	}
 
 	.sender-disclosure summary {
@@ -364,53 +399,68 @@
 	.summary-action {
 		flex-shrink: 0;
 		color: var(--aqua-deep);
+		font-size: var(--text-xs);
 		font-weight: 700;
-		text-decoration: underline;
-		text-underline-offset: 0.2em;
 	}
 
 	.sender-disclosure[open] summary {
 		border-bottom: 1px solid var(--line);
+		background: var(--surface);
+	}
+
+	.sender-disclosure :global(.picker),
+	.sender-disclosure :global(.coming-soon),
+	.sender-disclosure :global(.affiliation) {
+		margin-inline: var(--space-3);
 	}
 
 	.sender-disclosure :global(.picker) {
-		padding: var(--space-3);
+		margin-top: var(--space-3);
+	}
+
+	.sender-disclosure :global(.affiliation) {
+		margin-bottom: var(--space-3);
 	}
 
 	.sender {
-		margin-top: var(--space-6);
+		margin-top: var(--space-5);
 		padding-top: var(--space-5);
 		border-top: 1px solid var(--line);
 	}
 
 	.sender-label {
-		margin: 0 0 var(--space-1);
+		margin: 0 0 4px;
 		font-weight: 700;
-	}
-
-	.sender-hint {
-		margin: 0 0 var(--space-4);
-		color: var(--ink-60);
 		font-size: var(--text-sm);
 	}
 
+	.sender-hint {
+		margin: 0 0 var(--space-3);
+		color: var(--ink-60);
+		font-size: var(--text-xs);
+		line-height: 1.5;
+	}
+
 	.window {
-		margin-top: var(--space-5);
+		margin-top: var(--space-4);
 		padding: var(--space-4);
-		border-radius: var(--radius-sm);
+		border-left: 3px solid var(--gold);
+		border-radius: 0 var(--radius-md) var(--radius-md) 0;
 		background: var(--gold-tint);
 	}
 
 	.window p {
 		margin: 0;
-		color: var(--ink-60);
-		font-size: var(--text-sm);
+		color: #3d3522;
+		font-size: var(--text-xs);
+		line-height: 1.55;
 	}
 
 	.window-label {
-		margin-bottom: var(--space-1) !important;
+		margin-bottom: 4px !important;
 		color: var(--ink) !important;
-		font-weight: 700;
+		font-size: var(--text-sm) !important;
+		font-weight: 800;
 	}
 
 	.window-note {
@@ -426,6 +476,7 @@
 	.accordion summary {
 		min-height: 44px;
 		align-content: center;
+		font-size: var(--text-sm);
 		font-weight: 700;
 		cursor: pointer;
 	}
@@ -434,7 +485,8 @@
 		margin: var(--space-2) 0 0;
 		padding-left: var(--space-5);
 		color: var(--ink-60);
-		font-size: var(--text-sm);
+		font-size: var(--text-xs);
+		line-height: 1.55;
 	}
 
 	.accordion li + li {
