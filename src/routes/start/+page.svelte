@@ -203,6 +203,7 @@
 	let island = $state<CampaignIsland>('np');
 	let story = $state('');
 	let goalInput = $state('5000');
+	let goalInputEl = $state<HTMLInputElement | null>(null);
 	/** Optional last day to give, YYYY-MM-DD on the Nassau calendar. */
 	let endDate = $state('');
 	const minEnd = nassauDay(1);
@@ -213,6 +214,11 @@
 		{ label: 'In 60 days', value: nassauDay(60) }
 	];
 	const previewDeadline = $derived(endDate ? deadlineLabel(endOfDayInNassau(endDate)) : '');
+
+	function focusCustomGoal() {
+		goalInputEl?.focus();
+		goalInputEl?.select();
+	}
 
 	/** Required host-uploaded cover photo (never pulled from site presets). */
 	let uploadedCover = $state<PreparedCover | null>(null);
@@ -361,6 +367,9 @@
 	}
 
 	const goalCents = $derived(dollarsToGoalCents(goalInput));
+	const isPresetGoal = $derived(
+		goalCents !== null && GOAL_PRESETS.some((p) => Number(p) * 100 === goalCents)
+	);
 	const publishedHref = $derived(published ? resolve('/c/[slug]', { slug: published.slug }) : '');
 	const storyLen = $derived(story.trim().length);
 
@@ -716,9 +725,26 @@
 
 							<div class="goal-block">
 								<div class="field-pair">
-									<Field label="Goal (BSD $)">
-										<input type="text" inputmode="decimal" bind:value={goalInput} required />
-									</Field>
+									<div class="field">
+										<label for="goal-amount-input">Fundraising goal</label>
+										<div class="goal-input-wrap">
+											<span class="currency-prefix" aria-hidden="true">BSD $</span>
+											<input
+												bind:this={goalInputEl}
+												id="goal-amount-input"
+												type="text"
+												inputmode="decimal"
+												class="tabular"
+												bind:value={goalInput}
+												placeholder="Enter any amount"
+												aria-describedby="goal-amount-hint"
+												required
+											/>
+										</div>
+										<small id="goal-amount-hint">
+											Prefilled estimate — type any amount from BSD $100 up, or pick below.
+										</small>
+									</div>
 									<div class="field">
 										<label for="end-date-picker">Last day to give (optional)</label>
 										<DatePicker
@@ -735,17 +761,30 @@
 										<small>Midnight, Nassau time.</small>
 									</div>
 								</div>
-								<div class="goal-chips" aria-label="Suggested goal amounts">
-									{#each GOAL_PRESETS as preset (preset)}
+								<div class="goal-chips-row">
+									<span class="goal-chips-label">Quick amounts:</span>
+									<div class="goal-chips" role="group" aria-label="Quick goal amounts">
+										{#each GOAL_PRESETS as preset (preset)}
+											<button
+												type="button"
+												class="goal-chip tabular"
+												class:active={goalCents === Number(preset) * 100}
+												aria-pressed={goalCents === Number(preset) * 100}
+												onclick={() => (goalInput = preset)}
+											>
+												BSD ${Number(preset).toLocaleString('en-US')}
+											</button>
+										{/each}
 										<button
 											type="button"
-											class="goal-chip tabular"
-											class:active={goalInput === preset}
-											onclick={() => (goalInput = preset)}
+											class="goal-chip custom-chip"
+											class:active={!isPresetGoal && goalInput.trim() !== ''}
+											aria-pressed={!isPresetGoal && goalInput.trim() !== ''}
+											onclick={focusCustomGoal}
 										>
-											BSD ${Number(preset).toLocaleString('en-US')}
+											Custom amount
 										</button>
-									{/each}
+									</div>
 								</div>
 							</div>
 
@@ -1740,6 +1779,78 @@
 		gap: var(--space-3);
 	}
 
+	.goal-input-wrap {
+		display: flex;
+		align-items: center;
+		width: 100%;
+		min-width: 0;
+		min-height: 48px;
+		border: 1px solid var(--border);
+		border-radius: var(--radius-md);
+		background: var(--surface);
+		transition:
+			border-color var(--dur-fast) var(--ease),
+			box-shadow var(--dur-fast) var(--ease);
+	}
+
+	.goal-input-wrap:hover {
+		border-color: var(--border-strong);
+	}
+
+	.goal-input-wrap:focus-within {
+		border-color: var(--aqua-deep);
+		box-shadow: 0 0 0 3px var(--aqua-tint);
+	}
+
+	.currency-prefix {
+		display: grid;
+		align-self: stretch;
+		place-items: center;
+		padding: 0 12px;
+		border-right: 1px solid var(--line);
+		border-radius: calc(var(--radius-md) - 1px) 0 0 calc(var(--radius-md) - 1px);
+		background: var(--paper);
+		color: var(--ink-60);
+		font-size: var(--text-xs);
+		font-weight: 800;
+		letter-spacing: 0.03em;
+		white-space: nowrap;
+		flex: none;
+	}
+
+	.goal-input-wrap input {
+		flex: 1;
+		width: 100%;
+		min-width: 0;
+		min-height: 46px;
+		padding: 0 12px;
+		border: 0;
+		border-radius: 0 calc(var(--radius-md) - 1px) calc(var(--radius-md) - 1px) 0;
+		background: transparent;
+		color: var(--ink);
+		font-size: var(--text-base);
+		font-weight: 600;
+		box-shadow: none;
+	}
+
+	.goal-input-wrap input:hover,
+	.goal-input-wrap input:focus {
+		border: 0;
+		box-shadow: none;
+		outline: none;
+	}
+
+	.goal-chips-row {
+		display: grid;
+		gap: 8px;
+	}
+
+	.goal-chips-label {
+		color: var(--ink-60);
+		font-size: var(--text-xs);
+		font-weight: 700;
+	}
+
 	.goal-chips {
 		display: flex;
 		flex-wrap: wrap;
@@ -1770,6 +1881,17 @@
 		border-color: var(--ink);
 		background: var(--ink);
 		color: var(--paper);
+	}
+
+	.goal-chip.custom-chip {
+		border-style: dashed;
+	}
+
+	.goal-chip.custom-chip.active {
+		border-style: solid;
+		border-color: var(--aqua-deep);
+		background: var(--aqua-deep);
+		color: white;
 	}
 
 	.cover-fieldset,
