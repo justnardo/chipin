@@ -543,7 +543,12 @@
 							aria-current={isCurrent ? 'step' : undefined}
 						>
 							{#if isDone && step !== 'done'}
-								<button type="button" class="step-btn" onclick={() => jumpToStep(item.step)}>
+								<button
+									type="button"
+									class="step-btn"
+									aria-label="Go back to step {i + 1}: {item.label}"
+									onclick={() => jumpToStep(item.step)}
+								>
 									<span class="step-dot" aria-hidden="true">
 										<svg viewBox="0 0 16 16"><path d="m3.5 8.5 3 3 6-6.5" /></svg>
 									</span>
@@ -1417,12 +1422,22 @@
 	@media (max-width: 640px) {
 		.step-node,
 		.step-btn {
+			position: relative;
 			justify-content: center;
+			gap: 0;
 			padding: 4px;
 		}
 
 		.step-label {
-			display: none;
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			padding: 0;
+			margin: -1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+			border: 0;
+			white-space: nowrap;
 		}
 	}
 
