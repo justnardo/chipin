@@ -270,12 +270,13 @@ returns jsonb language sql stable security definer set search_path = '' as $$
 	from public.hosts h where h.id = auth.uid();
 $$;
 
--- Reviewer queue: exposes organisation details + host active receiving account names.
+-- Reviewer queue: exposes organisation details + host active receiving account names and IDs.
 drop function if exists public.admin_list_verifications(text);
 create function public.admin_list_verifications(p_status text default 'pending')
 returns table(
 	id uuid, host_id uuid, host_name text, host_email text, host_phone text, id_type text,
-	verification_kind text, org_name text, org_doc_path text, receiving_account_names text[],
+	verification_kind text, org_name text, org_doc_path text,
+	receiving_account_names text[], receiving_account_ids uuid[],
 	status text, id_path text, selfie_path text, submitted_at timestamptz, agent_grade jsonb,
 	decision_note text, live_campaigns bigint
 )
@@ -294,6 +295,12 @@ begin
 			join public.campaigns c on c.id = a.campaign_id
 			where c.host_id = h.id and a.retired_at is null
 		), array[]::text[]),
+		coalesce((
+			select array_agg(a.id order by a.id)
+			from public.receiving_accounts a
+			join public.campaigns c on c.id = a.campaign_id
+			where c.host_id = h.id and a.retired_at is null
+		), array[]::uuid[]),
 		v.status, v.id_path, v.selfie_path,
 		v.submitted_at, v.agent_grade, v.decision_note,
 		(select count(*) from public.campaigns c where c.host_id = h.id and c.status in ('active', 'paused'))
@@ -308,14 +315,17 @@ $$;
 revoke all on function public.admin_list_verifications(text) from public, anon;
 grant execute on function public.admin_list_verifications(text) to authenticated;
 
--- Review verification: records reviewer-controlled verified_kind and bank_name_matched.
+-- Review verification: records reviewer-controlled verified_kind and bank_name_matched,
+-- verifying that the reviewed receiving account IDs still match the host's active accounts.
 drop function if exists public.review_verification(uuid, text, text, jsonb);
+drop function if exists public.review_verification(uuid, text, text, jsonb, boolean);
 create function public.review_verification(
 	p_verification_id uuid,
 	p_decision text,
 	p_note text default '',
 	p_grade jsonb default null,
-	p_bank_name_matched boolean default false
+	p_bank_name_matched boolean default false,
+	p_reviewed_account_ids uuid[] default null
 )
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
@@ -324,6 +334,8 @@ declare
 	my_role text;
 	actor public.actor_kind;
 	matched boolean := coalesce(p_bank_name_matched, false);
+	current_account_ids uuid[] := array[]::uuid[];
+	expected_account_ids uuid[] := array[]::uuid[];
 	badge_name text;
 begin
 	select a.role into my_role from public.admins a where a.user_id = auth.uid();
@@ -353,7 +365,10 @@ begin
 	if p_decision in ('reject', 'flag') and char_length(btrim(coalesce(p_note, ''))) < 5 then
 		perform private.fail('reason_required');
 	end if;
-	select * into h from public.hosts where id = v.host_id;
+
+	-- Lock campaigns before hosts to match private.on_receiving_accounts_change().
+	perform 1 from public.campaigns where host_id = v.host_id order by id for update;
+	select * into h from public.hosts where id = v.host_id for update;
 
 	if p_decision = 'flag' then
 		update public.host_verifications set status = 'flagged',
@@ -366,6 +381,24 @@ begin
 			'/admin/verifications/' || v.id, null, true, 'verflag:' || v.id, 'Review verification',
 			jsonb_build_object('quote', btrim(p_note), 'quote_by', 'Review agent', 'host_name', h.display_name));
 		return jsonb_build_object('status', 'flagged');
+	end if;
+
+	if p_decision = 'approve' and matched then
+		select coalesce(array_agg(a.id order by a.id), array[]::uuid[])
+		into current_account_ids
+		from public.receiving_accounts a
+		join public.campaigns c on c.id = a.campaign_id
+		where c.host_id = h.id and a.retired_at is null;
+
+		select coalesce(array_agg(distinct x order by x), array[]::uuid[])
+		into expected_account_ids
+		from unnest(coalesce(p_reviewed_account_ids, array[]::uuid[])) as x
+		where x is not null;
+
+		if coalesce(array_length(current_account_ids, 1), 0) = 0
+			or current_account_ids is distinct from expected_account_ids then
+			perform private.fail('accounts_changed_since_review');
+		end if;
 	end if;
 
 	update public.host_verifications set
@@ -382,6 +415,7 @@ begin
 			'host_id', h.id,
 			'verification_kind', v.verification_kind,
 			'bank_name_matched', matched,
+			'account_ids', current_account_ids,
 			'grade', p_grade
 		));
 
@@ -401,7 +435,9 @@ begin
 			host_bank_matched = case
 				when matched and exists (
 					select 1 from public.receiving_accounts a
-					where a.campaign_id = c.id and a.retired_at is null
+					where a.campaign_id = c.id
+						and a.retired_at is null
+						and a.id = any(expected_account_ids)
 				) then true
 				else false
 			end
@@ -421,8 +457,80 @@ begin
 	return jsonb_build_object('status', case p_decision when 'approve' then 'approved' else 'rejected' end);
 end;
 $$;
-revoke all on function public.review_verification(uuid, text, text, jsonb, boolean) from public, anon;
-grant execute on function public.review_verification(uuid, text, text, jsonb, boolean) to authenticated;
+revoke all on function public.review_verification(uuid, text, text, jsonb, boolean, uuid[]) from public, anon;
+grant execute on function public.review_verification(uuid, text, text, jsonb, boolean, uuid[]) to authenticated;
+
+-- Re-confirm or clear receiving bank-account name match for a campaign whose
+-- host is already verified (e.g. after receiving accounts change or when a
+-- verified host launches a new campaign).
+create or replace function public.admin_set_campaign_bank_match(
+	p_campaign_id uuid,
+	p_matched boolean,
+	p_reviewed_account_ids uuid[] default null
+)
+returns boolean language plpgsql security definer set search_path = '' as $$
+declare
+	c public.campaigns;
+	h public.hosts;
+	matched boolean := coalesce(p_matched, false);
+	current_account_ids uuid[] := array[]::uuid[];
+	expected_account_ids uuid[] := array[]::uuid[];
+begin
+	if not public.is_reviewer() then
+		perform private.fail('not_allowed');
+	end if;
+	select * into c from public.campaigns where id = p_campaign_id for update;
+	if not found then
+		perform private.fail('campaign_not_found');
+	end if;
+	select * into h from public.hosts where id = c.host_id for update;
+	if matched and h.verified_at is null then
+		perform private.fail('not_verified');
+	end if;
+
+	if matched then
+		select coalesce(array_agg(a.id order by a.id), array[]::uuid[])
+		into current_account_ids
+		from public.receiving_accounts a
+		where a.campaign_id = c.id and a.retired_at is null;
+
+		select coalesce(array_agg(distinct x order by x), array[]::uuid[])
+		into expected_account_ids
+		from unnest(coalesce(p_reviewed_account_ids, array[]::uuid[])) as x
+		where x is not null;
+
+		if coalesce(array_length(current_account_ids, 1), 0) = 0
+			or current_account_ids is distinct from expected_account_ids then
+			perform private.fail('accounts_changed_since_review');
+		end if;
+	end if;
+
+	update public.campaigns set host_bank_matched = matched where id = c.id;
+
+	perform set_config('chipin.verification_write', 'on', true);
+	update public.hosts set bank_name_matched = coalesce((
+		select bool_and(c2.host_bank_matched)
+		from public.campaigns c2
+		where c2.host_id = c.host_id
+			and (c2.status in ('active', 'paused', 'submitted', 'under_review') or c2.id = c.id)
+			and exists (
+				select 1 from public.receiving_accounts a
+				where a.campaign_id = c2.id and a.retired_at is null
+			)
+	), false)
+	where id = c.host_id;
+
+	perform private.log_admin_action('admin', 'campaign_bank_match', 'campaign', c.id, '',
+		jsonb_build_object(
+			'host_id', c.host_id,
+			'bank_name_matched', matched,
+			'account_ids', current_account_ids
+		));
+	return matched;
+end;
+$$;
+revoke all on function public.admin_set_campaign_bank_match(uuid, boolean, uuid[]) from public, anon;
+grant execute on function public.admin_set_campaign_bank_match(uuid, boolean, uuid[]) to authenticated;
 
 -- Revocation clears verified_at, verified_kind, and bank_name_matched.
 create or replace function public.admin_revoke_verification(p_host_id uuid, p_reason text)

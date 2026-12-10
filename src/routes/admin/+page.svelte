@@ -28,6 +28,7 @@
 		loadReviewQueue,
 		loadVerificationQueue,
 		reviewCampaign,
+		setCampaignBankMatch,
 		settleCampaignReports,
 		verificationPhoto,
 		type CampaignReportRow,
@@ -42,6 +43,7 @@
 	/** Per-campaign reject reason and messages, keyed by campaign id. */
 	let reasons = $state<Record<string, string>>({});
 	let messages = $state<Record<string, string>>({});
+	let campaignBankMatched = $state<Record<string, boolean>>({});
 	let busy = $state<string | null>(null);
 
 	type Tab = 'campaigns' | 'reports' | 'ids';
@@ -54,6 +56,12 @@
 	>({});
 	let notes = $state<Record<string, string>>({});
 	let bankMatched = $state<Record<string, boolean>>({});
+
+	function syncCampaignBankMatches(rows: CampaignView[]) {
+		campaignBankMatched = Object.fromEntries(
+			rows.filter((r) => r.id).map((r) => [r.id!, Boolean(r.hostBankMatched)])
+		);
+	}
 
 	/** Open reports grouped by campaign, most-reported first. */
 	const reportGroups = $derived.by(() => {
@@ -114,6 +122,7 @@
 		}
 		reports = reports.filter((r) => r.campaignId !== id);
 		queue = await loadReviewQueue();
+		syncCampaignBankMatches(queue);
 	}
 
 	async function decideCheck(c: VerificationReviewRow, decision: 'approve' | 'reject') {
@@ -126,7 +135,14 @@
 			return;
 		}
 		busy = c.id;
-		const error = await decideVerification(c.id, decision, note, Boolean(bankMatched[c.id]));
+		const confirmBankMatch = Boolean(bankMatched[c.id]) && c.receivingAccountIds.length > 0;
+		const error = await decideVerification(
+			c.id,
+			decision,
+			note,
+			confirmBankMatch,
+			c.receivingAccountIds
+		);
 		busy = null;
 		if (error) {
 			messages = { ...messages, [c.id]: error };
@@ -147,6 +163,7 @@
 				return;
 			}
 			queue = await loadReviewQueue();
+			syncCampaignBankMatches(queue);
 			await loadSafety();
 			view = 'ready';
 		} catch {
@@ -176,6 +193,20 @@
 			return;
 		}
 		busy = c.id;
+		if (to === 'active' && c.hostVerified && c.receivingAccounts.length > 0) {
+			const wantMatched = Boolean(campaignBankMatched[c.id]);
+			const accountIds = c.receivingAccounts
+				.map((a) => a.id)
+				.filter((id): id is string => Boolean(id));
+			if (wantMatched || c.hostBankMatched) {
+				const matchError = await setCampaignBankMatch(c.id, wantMatched, accountIds);
+				if (matchError) {
+					busy = null;
+					messages = { ...messages, [c.id]: matchError };
+					return;
+				}
+			}
+		}
 		const error = await reviewCampaign(c.id, to, reason);
 		busy = null;
 		if (error) {
@@ -360,10 +391,17 @@
 					{:else}
 						<button type="button" class="ghost" onclick={() => showPhotos(c)}>Show photos</button>
 					{/if}
-					<label class="bank-match-check">
-						<input type="checkbox" bind:checked={bankMatched[c.id]} />
-						<span>Receiving bank account name matches this verified ID / organisation</span>
-					</label>
+					{#if c.receivingAccountIds.length > 0}
+						<label class="bank-match-check">
+							<input type="checkbox" bind:checked={bankMatched[c.id]} />
+							<span>Receiving bank account name matches this verified ID / organisation</span>
+						</label>
+					{:else}
+						<p class="meta">
+							No receiving bank accounts on file yet — bank-name match can be confirmed when their
+							campaign is reviewed.
+						</p>
+					{/if}
 					<Field label="Note" hint="Required to decline. The host sees it.">
 						<input type="text" maxlength="500" bind:value={notes[c.id]} />
 					</Field>
@@ -449,6 +487,16 @@
 							{/each}
 						</ul>
 					</section>
+
+					{#if c.id && c.hostVerified && c.receivingAccounts.length > 0}
+						<label class="bank-match-check">
+							<input type="checkbox" bind:checked={campaignBankMatched[c.id]} />
+							<span>
+								Receiving bank account name matches this verified
+								{c.hostVerifiedKind === 'organisation' ? 'organisation' : 'host'}
+							</span>
+						</label>
+					{/if}
 
 					{#if c.id}
 						<Field label="Reason, if not approving" hint="The host is told this.">

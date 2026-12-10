@@ -285,6 +285,7 @@ export type VerificationReviewRow = {
 	orgName: string;
 	orgDocPath: string | null;
 	receivingAccountNames: string[];
+	receivingAccountIds: string[];
 	status: 'pending' | 'flagged';
 	idPath: string;
 	selfiePath: string;
@@ -304,6 +305,7 @@ type VerificationReviewJson = {
 	org_name?: string | null;
 	org_doc_path?: string | null;
 	receiving_account_names?: string[] | null;
+	receiving_account_ids?: string[] | null;
 	status: VerificationReviewRow['status'];
 	id_path: string;
 	selfie_path: string;
@@ -330,6 +332,7 @@ export async function fetchVerificationQueue(db: Db): Promise<VerificationReview
 		receivingAccountNames: Array.isArray(r.receiving_account_names)
 			? r.receiving_account_names
 			: [],
+		receivingAccountIds: Array.isArray(r.receiving_account_ids) ? r.receiving_account_ids : [],
 		status: r.status,
 		idPath: r.id_path,
 		selfiePath: r.selfie_path,
@@ -351,7 +354,8 @@ export async function decideVerification(
 	verificationId: string,
 	decision: 'approve' | 'reject',
 	note: string,
-	bankNameMatched = false
+	bankNameMatched = false,
+	reviewedAccountIds: string[] = []
 ): Promise<void> {
 	const params: Record<string, unknown> = {
 		p_verification_id: verificationId,
@@ -360,6 +364,24 @@ export async function decideVerification(
 	};
 	if (decision === 'approve' && bankNameMatched) {
 		params.p_bank_name_matched = true;
+		params.p_reviewed_account_ids = reviewedAccountIds;
 	}
 	await call(db, 'review_verification', params);
+}
+
+/**
+ * Confirm or clear the receiving bank-account name match on a campaign whose
+ * host is already verified. Requires the exact active account IDs reviewed.
+ */
+export async function setCampaignBankMatch(
+	db: Db,
+	campaignId: string,
+	matched: boolean,
+	reviewedAccountIds: string[] = []
+): Promise<boolean> {
+	return call<boolean>(db, 'admin_set_campaign_bank_match', {
+		p_campaign_id: campaignId,
+		p_matched: matched,
+		p_reviewed_account_ids: matched ? reviewedAccountIds : null
+	});
 }

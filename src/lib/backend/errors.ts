@@ -52,6 +52,10 @@ const MESSAGES: Record<string, string> = {
 	owner_decides: 'Approve or decline this check.',
 	bad_outcome: 'Choose what to do with these reports.',
 	not_verified: 'This host is not verified.',
+	bad_verification_kind: 'Choose whether you are verifying as an individual or an organisation.',
+	org_name_required: 'Enter your church, charity, school, or organisation name.',
+	accounts_changed_since_review:
+		'Receiving accounts changed since you loaded this check. Reload and confirm the current account names.',
 	avatar_not_yours: 'That photo belongs to another account. Upload your own.',
 	bad_end_date: 'Pick an end date from tomorrow up to a year from now.',
 	too_many_cohosts: 'A campaign can have up to five co-hosts. Remove one to add another.',

@@ -631,10 +631,32 @@ export async function decideVerification(
 	verificationId: string,
 	decision: 'approve' | 'reject',
 	note: string,
-	bankNameMatched = false
+	bankNameMatched = false,
+	reviewedAccountIds: string[] = []
 ): Promise<string> {
 	try {
-		await safety.decideVerification(supabase(), verificationId, decision, note, bankNameMatched);
+		await safety.decideVerification(
+			supabase(),
+			verificationId,
+			decision,
+			note,
+			bankNameMatched,
+			reviewedAccountIds
+		);
+		return '';
+	} catch (err) {
+		return friendlyMessage(err);
+	}
+}
+
+export async function setCampaignBankMatch(
+	campaignId: string,
+	matched: boolean,
+	reviewedAccountIds: string[] = []
+): Promise<string> {
+	if (!liveMode) return '';
+	try {
+		await safety.setCampaignBankMatch(supabase(), campaignId, matched, reviewedAccountIds);
 		return '';
 	} catch (err) {
 		return friendlyMessage(err);
