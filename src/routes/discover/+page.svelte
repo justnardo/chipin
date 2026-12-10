@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { browser } from '$app/environment';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -98,10 +99,13 @@
 	let searchInput = $state('');
 
 	$effect(() => {
-		activeCategory = causeParam || 'All';
-		activeIsland = urlIsland;
-		if (searchInput.trim() !== urlQuery) {
-			searchInput = urlQuery;
+		const nextCat = causeParam || 'All';
+		const nextIsl = urlIsland;
+		const nextQ = urlQuery;
+		activeCategory = nextCat;
+		activeIsland = nextIsl;
+		if (untrack(() => searchInput).trim() !== nextQ) {
+			searchInput = nextQ;
 		}
 	});
 
@@ -131,8 +135,9 @@
 		syncUrl(activeCategory, next, searchInput);
 	}
 
-	function onSearchInput() {
-		syncUrl(activeCategory, activeIsland, searchInput);
+	function onSearchInput(nextValue: string) {
+		searchInput = nextValue;
+		syncUrl(activeCategory, activeIsland, nextValue);
 	}
 
 	function clearSearch() {
@@ -266,8 +271,8 @@
 					<span class="sr-only">Search fundraisers by name, cause, host, or island</span>
 					<input
 						type="search"
-						bind:value={searchInput}
-						oninput={onSearchInput}
+						value={searchInput}
+						oninput={(e) => onSearchInput(e.currentTarget.value)}
 						placeholder="Search by cause, family name, or island…"
 					/>
 					{#if searchInput}
