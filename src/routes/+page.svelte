@@ -320,7 +320,6 @@
 
 <SiteHeader
 	links={[
-		{ label: 'Fundraisers', href: '#campaigns' },
 		{ label: 'How it works', href: '#how' },
 		{ label: 'Causes', href: '#causes' },
 		{ label: 'Trust', href: '#trust' }
@@ -992,7 +991,7 @@
 					No fine print and no hidden cuts. If something is unclear, we’d rather say it plainly
 					right here.
 				</p>
-				<a class="faq-contact" href="mailto:hello@chipin242.com">Ask us directly →</a>
+				<a class="faq-contact" href={resolve('/contact')}>Ask us directly →</a>
 			</div>
 			<FaqAccordion items={faqs} label="Frequently asked questions" />
 		</div>

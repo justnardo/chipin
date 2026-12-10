@@ -72,7 +72,7 @@
 				<a href={resolve('/start')}>Start a ChipIn</a>
 				<a href={resolve('/c/rainbow')}>Example campaign</a>
 				<a href={resolve('/c/rainbow/host')}>Host dashboard</a>
-				<a href="mailto:hello@chipin242.com">Contact us</a>
+				<a href={resolve('/contact')}>Contact us</a>
 			</div>
 
 			<div class="coverage-card">

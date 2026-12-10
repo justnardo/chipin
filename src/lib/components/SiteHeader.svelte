@@ -77,6 +77,7 @@
 	const pathname = $derived(page.url.pathname);
 	const discoverHref = resolve('/discover');
 	const hostHref = resolve('/host');
+	const contactHref = resolve('/contact');
 	const defaultLinks: Array<{ label: string; href: string }> = [
 		{ label: 'How it works', href: resolve('/#how') },
 		{ label: 'Causes', href: resolve('/#causes') },
@@ -111,6 +112,9 @@
 			{/each}
 			<a href={hostHref} aria-current={pathname === hostHref ? 'page' : undefined}>
 				Your campaigns
+			</a>
+			<a href={contactHref} aria-current={pathname === contactHref ? 'page' : undefined}>
+				Contact
 			</a>
 		</nav>
 
