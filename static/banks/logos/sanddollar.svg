@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="88" viewBox="0 0 320 88">
+  <!-- 5-petal SandDollar rosette emblem -->
+  <g transform="translate(44 44)">
+    <circle r="32" fill="#007A87"/>
+    <circle r="27" fill="none" stroke="#F2B01E" stroke-width="2.2" stroke-opacity="0.85"/>
+    <g fill="#FBF7EE">
+      <ellipse cx="0" cy="-14" rx="4.4" ry="10"/>
+      <ellipse cx="0" cy="-14" rx="4.4" ry="10" transform="rotate(72)"/>
+      <ellipse cx="0" cy="-14" rx="4.4" ry="10" transform="rotate(144)"/>
+      <ellipse cx="0" cy="-14" rx="4.4" ry="10" transform="rotate(216)"/>
+      <ellipse cx="0" cy="-14" rx="4.4" ry="10" transform="rotate(288)"/>
+    </g>
+    <circle r="5.2" fill="#F2B01E"/>
+  </g>
+  <!-- Wordmark -->
+  <text x="90" y="53" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="34" font-weight="800" letter-spacing="-0.025em" fill="#006A75">Sand<tspan fill="#C98A12">Dollar</tspan></text>
+</svg>

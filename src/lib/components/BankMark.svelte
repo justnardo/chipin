@@ -104,12 +104,17 @@
 	<span
 		class="chip {size}"
 		class:emblem={useEmblem}
-		style="--tint: {bank.tint}; --ink: {bank.ink};{useEmblem
-			? ` --mask: url('${logoSrc}'); --mask-size: ${maskSize}; --mask-pos: ${maskPos};`
-			: ''}"
+		style="--tint: {bank.tint}; --ink: {bank.ink};"
 		aria-hidden="true"
 	>
-		{#if !useEmblem}{bank.monogram}{/if}
+		{#if useEmblem}
+			<span
+				class="emblem-glyph"
+				style="mask-image: url('{logoSrc}'); -webkit-mask-image: url('{logoSrc}'); mask-size: {maskSize}; -webkit-mask-size: {maskSize}; mask-position: {maskPos}; -webkit-mask-position: {maskPos};"
+			></span>
+		{:else}
+			{bank.monogram}
+		{/if}
 	</span>
 {/if}
 
@@ -136,17 +141,16 @@
 	/*
 	 * The emblem is painted by masking the chip's own foreground colour, so the
 	 * knockout is always --ink on --tint and can never come out black-on-black
-	 * the way the raw <img> did.
+	 * the way the raw <img> did. Applied inline so relative base paths resolve
+	 * against the document rather than the compiled stylesheet directory.
 	 */
-	.chip.emblem::after {
-		content: '';
+	.emblem-glyph {
+		display: block;
 		width: 100%;
 		height: 100%;
 		background: var(--ink);
-		mask-image: var(--mask);
-		mask-size: var(--mask-size);
-		mask-position: var(--mask-pos);
 		mask-repeat: no-repeat;
+		-webkit-mask-repeat: no-repeat;
 	}
 
 	.chip.sm {

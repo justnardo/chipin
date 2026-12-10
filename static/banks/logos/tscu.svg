@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="290" height="88" viewBox="0 0 290 88">
+  <!-- TSWCCU credit union shield emblem -->
+  <g transform="translate(42 44)">
+    <path d="M0 -30 L26 -20 V2 C26 17 15 27 0 32 C-15 27 -26 17 -26 2 V-20 Z" fill="#4B359A"/>
+    <circle cx="0" cy="-3" r="13" fill="none" stroke="#F2B01E" stroke-width="3.2"/>
+    <path d="M-13 -3 H13 M0 -16 C5 -11 5 5 0 10 M0 -16 C-5 -11 -5 5 0 10" fill="none" stroke="#FBF7EE" stroke-width="2.2"/>
+  </g>
+  <text x="82" y="47" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="31" font-weight="800" letter-spacing="0.02em" fill="#4B359A">TSWCCU</text>
+  <text x="83" y="65" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11.5" font-weight="700" letter-spacing="0.08em" fill="#5D4D8C">CREDIT UNION</text>
+</svg>
