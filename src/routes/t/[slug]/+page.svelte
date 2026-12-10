@@ -154,7 +154,13 @@
 							surface="var(--surface)"
 						/>
 						<span>{data.campaign.hostName}</span>
-						{#if data.campaign.hostVerified}<VerifiedBadge size="sm" />{/if}
+						{#if data.campaign.hostVerified}
+							<VerifiedBadge
+								size="sm"
+								kind={data.campaign.hostVerifiedKind}
+								bankMatched={data.campaign.hostBankMatched}
+							/>
+						{/if}
 					</p>
 					<a href={resolve('/c/[slug]', { slug: data.campaign.slug })}>See the whole campaign</a>
 				</div>

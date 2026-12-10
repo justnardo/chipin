@@ -164,9 +164,13 @@ export type IdType = (typeof ID_TYPES)[number]['value'];
 
 export type VerificationState = 'none' | 'collecting' | 'pending' | 'approved' | 'rejected';
 
+export type VerificationKind = 'person' | 'organisation';
+
 export type HostVerification = {
 	verified: boolean;
 	verifiedAt: string | null;
+	kind: VerificationKind;
+	bankNameMatched: boolean;
 	state: VerificationState;
 	submittedAt: string | null;
 	/** Why the last check was declined, written by ChipIn. */
@@ -176,8 +180,11 @@ export type HostVerification = {
 type StatusJson = {
 	verified: boolean;
 	verified_at: string | null;
+	verified_kind?: VerificationKind | null;
+	bank_name_matched?: boolean;
 	latest: {
 		status: string;
+		verification_kind?: VerificationKind;
 		submitted_at: string | null;
 		note: string;
 	} | null;
@@ -193,6 +200,8 @@ export async function fetchVerification(db: Db): Promise<HostVerification> {
 	return {
 		verified: json?.verified === true,
 		verifiedAt: json?.verified_at ?? null,
+		kind: json?.verified_kind ?? latest?.verification_kind ?? 'person',
+		bankNameMatched: json?.bank_name_matched === true,
 		state,
 		submittedAt: latest?.submitted_at ?? null,
 		note: latest?.status === 'rejected' ? (latest.note ?? '') : ''
@@ -209,29 +218,50 @@ export function checkPhoto(file: File | null, what: string): string {
 	return '';
 }
 
+export type VerificationSubmitOptions = {
+	kind?: VerificationKind;
+	orgName?: string;
+	orgDoc?: File | null;
+};
+
 /**
- * Open an upload window, put both photos into the private bucket, and send
+ * Open an upload window, put verification photos into the private bucket, and send
  * them for review. The window lasts 30 minutes and only this host can write to
- * it; nobody but a ChipIn reviewer can read the photos, and they are deleted
+ * it; nobody but a ChipIn reviewer can read the files, and they are deleted
  * once a decision is made.
  */
 export async function submitVerification(
 	db: Db,
 	idType: IdType,
 	idPhoto: File,
-	selfie: File
+	selfie: File,
+	options: VerificationSubmitOptions = {}
 ): Promise<void> {
+	const kind = options.kind ?? 'person';
+	const orgName = options.orgName?.trim() ?? '';
+	const params: Record<string, unknown> = { p_id_type: idType };
+	if (kind === 'organisation') {
+		params.p_kind = 'organisation';
+		params.p_org_name = orgName;
+	}
+
 	const slot = await call<{
 		verification_id: string;
 		id_upload_path: string;
 		selfie_upload_path: string;
-	}>(db, 'host_start_verification', { p_id_type: idType });
+		org_doc_upload_path?: string | null;
+	}>(db, 'host_start_verification', params);
 
-	const bucket = db.storage.from(VERIFICATION_BUCKET);
-	for (const [path, file] of [
+	const uploads: Array<[string, File]> = [
 		[slot.id_upload_path, idPhoto],
 		[slot.selfie_upload_path, selfie]
-	] as const) {
+	];
+	if (kind === 'organisation' && slot.org_doc_upload_path && options.orgDoc) {
+		uploads.push([slot.org_doc_upload_path, options.orgDoc]);
+	}
+
+	const bucket = db.storage.from(VERIFICATION_BUCKET);
+	for (const [path, file] of uploads) {
 		const { error } = await bucket.upload(path, file, { contentType: file.type, upsert: false });
 		if (error) {
 			throw new ChipInError(
@@ -251,6 +281,11 @@ export type VerificationReviewRow = {
 	hostEmail: string;
 	hostPhone: string;
 	idType: string;
+	verificationKind: VerificationKind;
+	orgName: string;
+	orgDocPath: string | null;
+	receivingAccountNames: string[];
+	receivingAccountIds: string[];
 	status: 'pending' | 'flagged';
 	idPath: string;
 	selfiePath: string;
@@ -266,6 +301,11 @@ type VerificationReviewJson = {
 	host_email: string;
 	host_phone: string | null;
 	id_type: string;
+	verification_kind?: VerificationKind;
+	org_name?: string | null;
+	org_doc_path?: string | null;
+	receiving_account_names?: string[] | null;
+	receiving_account_ids?: string[] | null;
 	status: VerificationReviewRow['status'];
 	id_path: string;
 	selfie_path: string;
@@ -286,6 +326,13 @@ export async function fetchVerificationQueue(db: Db): Promise<VerificationReview
 		hostEmail: r.host_email,
 		hostPhone: r.host_phone ?? '',
 		idType: r.id_type,
+		verificationKind: r.verification_kind ?? 'person',
+		orgName: r.org_name ?? '',
+		orgDocPath: r.org_doc_path ?? null,
+		receivingAccountNames: Array.isArray(r.receiving_account_names)
+			? r.receiving_account_names
+			: [],
+		receivingAccountIds: Array.isArray(r.receiving_account_ids) ? r.receiving_account_ids : [],
 		status: r.status,
 		idPath: r.id_path,
 		selfiePath: r.selfie_path,
@@ -306,11 +353,35 @@ export async function decideVerification(
 	db: Db,
 	verificationId: string,
 	decision: 'approve' | 'reject',
-	note: string
+	note: string,
+	bankNameMatched = false,
+	reviewedAccountIds: string[] = []
 ): Promise<void> {
-	await call(db, 'review_verification', {
+	const params: Record<string, unknown> = {
 		p_verification_id: verificationId,
 		p_decision: decision,
 		p_note: note.trim()
+	};
+	if (decision === 'approve' && bankNameMatched) {
+		params.p_bank_name_matched = true;
+		params.p_reviewed_account_ids = reviewedAccountIds;
+	}
+	await call(db, 'review_verification', params);
+}
+
+/**
+ * Confirm or clear the receiving bank-account name match on a campaign whose
+ * host is already verified. Requires the exact active account IDs reviewed.
+ */
+export async function setCampaignBankMatch(
+	db: Db,
+	campaignId: string,
+	matched: boolean,
+	reviewedAccountIds: string[] = []
+): Promise<boolean> {
+	return call<boolean>(db, 'admin_set_campaign_bank_match', {
+		p_campaign_id: campaignId,
+		p_matched: matched,
+		p_reviewed_account_ids: matched ? reviewedAccountIds : null
 	});
 }

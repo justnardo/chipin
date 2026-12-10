@@ -633,6 +633,7 @@
 							hostAvatar={campaign.hostAvatar}
 							hostKind={campaign.hostKind}
 							hostVerified={campaign.hostVerified}
+							hostVerifiedKind={campaign.hostVerifiedKind}
 							endsAt={campaign.endsAt}
 						/>
 					{/each}
@@ -654,6 +655,7 @@
 						hostAvatar={campaign.hostAvatar}
 						hostKind={campaign.hostKind}
 						hostVerified={campaign.hostVerified}
+						hostVerifiedKind={campaign.hostVerifiedKind}
 						endsAt={campaign.endsAt}
 					/>
 				{/each}
@@ -921,6 +923,7 @@
 				<p>
 					Human review lowers risk; it cannot remove it. Always give to people and causes you can
 					check, and never send money to an account shared outside the campaign page.
+					<a class="honest-link" href={resolve('/trust')}>How verification works →</a>
 				</p>
 			</div>
 		</div>
@@ -2421,6 +2424,19 @@
 		color: var(--paper);
 		font-size: var(--text-sm);
 		line-height: 1.5;
+	}
+
+	.honest-link {
+		display: inline-block;
+		margin-left: 8px;
+		color: var(--gold);
+		font-weight: 800;
+		text-decoration: none;
+		white-space: nowrap;
+	}
+
+	.honest-link:hover {
+		text-decoration: underline;
 	}
 
 	/* ---- 7. For Hosts — Clean Warm Paper Showcase -------------------------- */

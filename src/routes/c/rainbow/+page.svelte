@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import AccountabilityStrip from '$lib/components/AccountabilityStrip.svelte';
 	import Avatar from '$lib/components/Avatar.svelte';
 	import BrandMark from '$lib/components/BrandMark.svelte';
 	import ProgressCoinBar from '$lib/components/ProgressCoinBar.svelte';
@@ -13,6 +14,7 @@
 	import ShareButtons from '$lib/components/ShareButtons.svelte';
 	import SupportWall from '$lib/components/SupportWall.svelte';
 	import UpdateFeed from '$lib/components/UpdateFeed.svelte';
+	import VerifiedBadge from '$lib/components/VerifiedBadge.svelte';
 	import { PHOTO_BAND, photoAlt, photoSrc } from '$lib/prototype/photos';
 
 	const campaign = {
@@ -119,13 +121,15 @@
 							<p class="host-sub">{campaign.location} · Verified local organisation</p>
 						</div>
 					</div>
-					<span class="direct-pill">
-						<svg viewBox="0 0 16 16" aria-hidden="true">
-							<path d="m3.5 8.5 3 3 6-6.5" />
-						</svg>
-						Direct to host's bank
-					</span>
+					<VerifiedBadge size="sm" kind="organisation" bankMatched />
 				</div>
+
+				<AccountabilityStrip
+					confirmedGifts={campaign.supporters}
+					updateCount={2}
+					verifiedCohosts={2}
+					bankMatched
+				/>
 			</div>
 
 			<aside class="side-col" aria-label="Campaign progress and trust checks">
@@ -195,7 +199,10 @@
 						These checks confirm who is behind the page and where funds land. ChipIn does not hold
 						money and cannot reverse an external bank transfer.
 					</p>
-					<a class="trust-link" href="#report">Report a concern about this page</a>
+					<div class="trust-links">
+						<a class="trust-link" href={resolve('/trust')}>How verification works →</a>
+						<a class="trust-link" href="#report">Report a concern about this page</a>
+					</div>
 				</section>
 
 				<section class="words-card" aria-labelledby="words-heading">
@@ -543,28 +550,6 @@
 		font-weight: 600;
 	}
 
-	.direct-pill {
-		display: inline-flex;
-		align-items: center;
-		gap: 6px;
-		padding: 5px 12px;
-		border-radius: var(--radius-full);
-		background: var(--aqua-tint);
-		color: var(--aqua-deep);
-		font-size: var(--text-xs);
-		font-weight: 700;
-	}
-
-	.direct-pill svg {
-		width: 14px;
-		height: 14px;
-		fill: none;
-		stroke: currentColor;
-		stroke-linecap: round;
-		stroke-linejoin: round;
-		stroke-width: 2.5;
-	}
-
 	/* ---- Money Card ---- */
 	.money-card {
 		border: 1px solid var(--line);
@@ -721,6 +706,12 @@
 		color: var(--ink-60);
 		font-size: var(--text-xs);
 		line-height: 1.55;
+	}
+
+	.trust-links {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 10px 16px;
 	}
 
 	.trust-link {

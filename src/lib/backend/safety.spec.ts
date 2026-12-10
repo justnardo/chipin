@@ -95,3 +95,78 @@ describe('reportCampaign', () => {
 		).rejects.toThrow('You have done that a lot today. Try again tomorrow.');
 	});
 });
+
+describe('verification review and bank-name match', () => {
+	it('maps receiving account IDs and organisation fields from admin_list_verifications', async () => {
+		const db = rpcDb({
+			admin_list_verifications: [
+				{
+					id: 'ver-1',
+					host_id: 'host-1',
+					host_name: 'St. Jude Parish',
+					host_email: 'parish@example.bs',
+					host_phone: '242-555-0100',
+					id_type: 'passport',
+					verification_kind: 'organisation',
+					org_name: 'St. Jude Parish',
+					org_doc_path: 'host-1/ver-1/org-abc',
+					receiving_account_names: ['St. Jude Parish Relief Fund'],
+					receiving_account_ids: ['acct-1', 'acct-2'],
+					status: 'pending',
+					id_path: 'host-1/ver-1/id-abc',
+					selfie_path: 'host-1/ver-1/selfie-abc',
+					submitted_at: '2026-12-10T10:00:00Z',
+					agent_grade: null,
+					live_campaigns: 1
+				}
+			]
+		});
+		const rows = await safety.fetchVerificationQueue(db);
+		expect(rows).toHaveLength(1);
+		expect(rows[0].verificationKind).toBe('organisation');
+		expect(rows[0].orgName).toBe('St. Jude Parish');
+		expect(rows[0].receivingAccountNames).toEqual(['St. Jude Parish Relief Fund']);
+		expect(rows[0].receivingAccountIds).toEqual(['acct-1', 'acct-2']);
+	});
+
+	it('forwards reviewed account IDs when approving with bank-name match', async () => {
+		const calls: { fn: string; args: unknown }[] = [];
+		const db = rpcDb({ review_verification: { status: 'approved' } }, calls);
+		await safety.decideVerification(db, 'ver-1', 'approve', '  looks good  ', true, [
+			'acct-1',
+			'acct-2'
+		]);
+		expect(calls[0]).toEqual({
+			fn: 'review_verification',
+			args: {
+				p_verification_id: 'ver-1',
+				p_decision: 'approve',
+				p_note: 'looks good',
+				p_bank_name_matched: true,
+				p_reviewed_account_ids: ['acct-1', 'acct-2']
+			}
+		});
+	});
+
+	it('calls admin_set_campaign_bank_match with reviewed account IDs and maps stale account errors', async () => {
+		const calls: { fn: string; args: unknown }[] = [];
+		const db = rpcDb({ admin_set_campaign_bank_match: true }, calls);
+		const matched = await safety.setCampaignBankMatch(db, 'camp-1', true, ['acct-1']);
+		expect(matched).toBe(true);
+		expect(calls[0]).toEqual({
+			fn: 'admin_set_campaign_bank_match',
+			args: {
+				p_campaign_id: 'camp-1',
+				p_matched: true,
+				p_reviewed_account_ids: ['acct-1']
+			}
+		});
+
+		const staleDb = rpcDb({
+			admin_set_campaign_bank_match: new Error('chipin:accounts_changed_since_review')
+		});
+		await expect(safety.setCampaignBankMatch(staleDb, 'camp-1', true, ['acct-1'])).rejects.toThrow(
+			/Receiving accounts changed since you loaded this check/
+		);
+	});
+});

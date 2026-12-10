@@ -56,6 +56,10 @@ export type CampaignView = PrototypeCampaign & {
 	allowTeamPages?: boolean;
 	/** ChipIn checked the host's ID. Live only. */
 	hostVerified?: boolean;
+	/** Reviewer-controlled verification tier (never derived from editable hostKind). */
+	hostVerifiedKind?: 'person' | 'organisation';
+	/** Reviewer confirmed the receiving bank account name matches the verified host/org. */
+	hostBankMatched?: boolean;
 };
 
 function fromPrototype(c: PrototypeCampaign): CampaignView {
@@ -357,6 +361,7 @@ export type CardCampaign = PrototypeCampaign & {
 	status?: string;
 	reviewNote?: string;
 	hostVerified?: boolean;
+	hostVerifiedKind?: 'person' | 'organisation';
 	role?: 'owner' | 'cohost';
 };
 
@@ -512,7 +517,9 @@ export {
 	type HostVerification,
 	type IdType,
 	type ReportReason,
-	type VerificationReviewRow
+	type VerificationKind,
+	type VerificationReviewRow,
+	type VerificationSubmitOptions
 } from '$lib/backend/safety';
 
 /** The confirmation wording hosts tick before submitting. */
@@ -546,10 +553,11 @@ export async function loadVerification(): Promise<safety.HostVerification | null
 export async function submitVerification(
 	idType: safety.IdType,
 	idPhoto: File,
-	selfie: File
+	selfie: File,
+	options?: safety.VerificationSubmitOptions
 ): Promise<string> {
 	try {
-		await safety.submitVerification(supabase(), idType, idPhoto, selfie);
+		await safety.submitVerification(supabase(), idType, idPhoto, selfie, options);
 		return '';
 	} catch (err) {
 		return friendlyMessage(err);
@@ -622,10 +630,33 @@ export async function verificationPhoto(path: string): Promise<string | null> {
 export async function decideVerification(
 	verificationId: string,
 	decision: 'approve' | 'reject',
-	note: string
+	note: string,
+	bankNameMatched = false,
+	reviewedAccountIds: string[] = []
 ): Promise<string> {
 	try {
-		await safety.decideVerification(supabase(), verificationId, decision, note);
+		await safety.decideVerification(
+			supabase(),
+			verificationId,
+			decision,
+			note,
+			bankNameMatched,
+			reviewedAccountIds
+		);
+		return '';
+	} catch (err) {
+		return friendlyMessage(err);
+	}
+}
+
+export async function setCampaignBankMatch(
+	campaignId: string,
+	matched: boolean,
+	reviewedAccountIds: string[] = []
+): Promise<string> {
+	if (!liveMode) return '';
+	try {
+		await safety.setCampaignBankMatch(supabase(), campaignId, matched, reviewedAccountIds);
 		return '';
 	} catch (err) {
 		return friendlyMessage(err);

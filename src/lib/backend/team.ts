@@ -136,6 +136,8 @@ export type TeamPageWithCampaign = TeamPage & {
 		coverAlt: string;
 		hostName: string;
 		hostVerified: boolean;
+		hostVerifiedKind: 'person' | 'organisation';
+		hostBankMatched: boolean;
 		hostAvatar: string;
 		hostKind: 'person' | 'organisation';
 		goalCents: number;
@@ -164,6 +166,8 @@ type PageJson = {
 		cover_alt: string;
 		host_display_name: string;
 		host_verified: boolean;
+		host_verified_kind?: 'person' | 'organisation' | null;
+		host_bank_matched?: boolean;
 		host_avatar_path: string | null;
 		host_kind: string;
 		goal_cents: number;
@@ -202,6 +206,8 @@ export async function fetchTeamPage(db: Db, slug: string): Promise<TeamPageWithC
 			coverAlt: c.cover_alt,
 			hostName: c.host_display_name,
 			hostVerified: c.host_verified === true,
+			hostVerifiedKind: c.host_verified_kind === 'organisation' ? 'organisation' : 'person',
+			hostBankMatched: c.host_bank_matched === true,
 			hostAvatar: avatarUrl(c.host_avatar_path),
 			hostKind: c.host_kind === 'organisation' ? 'organisation' : 'person',
 			goalCents: Number(c.goal_cents),
