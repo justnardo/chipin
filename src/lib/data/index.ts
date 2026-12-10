@@ -15,6 +15,7 @@ import { supabase } from '$lib/backend/client';
 import { liveMode } from '$lib/backend/config';
 import { friendlyMessage } from '$lib/backend/errors';
 import * as live from '$lib/backend/live';
+import { uploadCover } from '$lib/cover';
 import { endOfDayInNassau } from '$lib/deadline';
 import * as safety from '$lib/backend/safety';
 import * as community from '$lib/backend/community';
@@ -383,22 +384,30 @@ export async function loadMyCampaigns(): Promise<CardCampaign[]> {
 	return (await live.fetchMyCampaigns(db, user.id)).map(toCard);
 }
 
-export type NewCampaign = live.NewCampaignInput;
+export type NewCampaign = live.NewCampaignInput & {
+	/** Compressed host-uploaded cover photo blob; uploaded to Storage in live mode. */
+	coverBlob?: Blob | null;
+};
 
 /**
  * The campaign a failed submit left behind, so pressing Submit again finishes
  * it rather than starting a second one. Kept for this visit only.
  */
 let pendingDraft: { userId: string; draft: live.CampaignDraft } | null = null;
+/** Uploaded cover URL cached across retries so re-submitting does not upload duplicates. */
+let pendingCover: { userId: string; blob: Blob; url: string } | null = null;
 
 /**
- * Live: create the campaign as a draft and submit it for review.
+ * Live: upload the host's cover photo, create the campaign as a draft, and submit for review.
  * Prototype: save it in this browser, published immediately, as before.
  */
 export async function createCampaign(
 	input: NewCampaign
 ): Promise<{ slug: string; reviewPending: boolean; error: string }> {
 	if (!liveMode) {
+		if (!input.coverImage.trim()) {
+			return { slug: '', reviewPending: false, error: 'Upload a cover photo for your fundraiser.' };
+		}
 		const saved = saveCampaign({
 			title: input.title,
 			hostName: input.hostDisplayName,
@@ -408,7 +417,8 @@ export async function createCampaign(
 			story: input.story,
 			goalCents: input.goalCents,
 			coverImage: input.coverImage,
-			coverImageWide: input.coverImageWide,
+			// Avoid duplicating a base64 data URL twice in localStorage; coverBand() falls back to coverImage.
+			coverImageWide: input.coverImage.startsWith('data:') ? undefined : input.coverImageWide,
 			coverAlt: input.coverAlt,
 			endsAt: input.endDate ? endOfDayInNassau(input.endDate) : undefined,
 			receivingAccounts: input.accounts
@@ -419,11 +429,35 @@ export async function createCampaign(
 		const db = supabase();
 		const user = await live.currentUser(db);
 		if (!user) return { slug: '', reviewPending: true, error: 'Sign in again to submit.' };
+
+		let coverImage = input.coverImage.trim();
+		let coverImageWide = input.coverImageWide.trim();
+		if (input.coverBlob) {
+			if (pendingCover?.userId === user.id && pendingCover.blob === input.coverBlob) {
+				coverImage = pendingCover.url;
+				coverImageWide = pendingCover.url;
+			} else {
+				const url = await uploadCover(db, user.id, input.coverBlob);
+				pendingCover = { userId: user.id, blob: input.coverBlob, url };
+				coverImage = url;
+				coverImageWide = url;
+			}
+		} else if (!coverImage || coverImage.startsWith('data:')) {
+			return { slug: '', reviewPending: true, error: 'Upload a cover photo for your fundraiser.' };
+		}
+
 		const resume = pendingDraft?.userId === user.id ? pendingDraft.draft : null;
-		const created = await live.createCampaign(db, user.id, input, resume, (draft) => {
-			pendingDraft = { userId: user.id, draft };
-		});
+		const created = await live.createCampaign(
+			db,
+			user.id,
+			{ ...input, coverImage, coverImageWide: coverImageWide || coverImage },
+			resume,
+			(draft) => {
+				pendingDraft = { userId: user.id, draft };
+			}
+		);
 		pendingDraft = null;
+		pendingCover = null;
 		return { slug: created.slug, reviewPending: true, error: '' };
 	} catch (err) {
 		return { slug: '', reviewPending: true, error: friendlyMessage(err) };
