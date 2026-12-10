@@ -29,6 +29,7 @@
 	import SiteHeader from '$lib/components/SiteHeader.svelte';
 	import StatusChip from '$lib/components/StatusChip.svelte';
 	import { deadlineLabel } from '$lib/deadline';
+	import { CATEGORY_IDS, categoryLabel } from '$lib/categories';
 	import { BANK_CHANNELS } from '$lib/prototype/banks';
 	import { catalogueCards } from '$lib/prototype/campaigns';
 	import { photoAlt, photoSrc, type PrototypePhotoId } from '$lib/prototype/photos';
@@ -51,9 +52,7 @@
 
 	const filterCategories = $derived.by(() => {
 		const present = new Set(cards.map((c) => c.category));
-		const ordered = ['Community', 'Education', 'Emergency', 'Medical', 'Funeral', 'Other'].filter(
-			(cat) => present.has(cat as CardCampaign['category'])
-		);
+		const ordered = CATEGORY_IDS.filter((cat) => present.has(cat as CardCampaign['category']));
 		return ['All', ...ordered];
 	});
 
@@ -537,7 +536,7 @@
 						aria-selected={activeCategory === cat}
 						onclick={() => (activeCategory = cat)}
 					>
-						{cat}
+						{cat === 'All' ? 'All' : categoryLabel(cat)}
 					</button>
 				{/each}
 			</div>
@@ -562,7 +561,7 @@
 				<article class="spotlight-card">
 					<div class="spotlight-media">
 						<img src={featured.coverImage} alt={featured.coverAlt} width="832" height="832" />
-						<StatusChip label={featured.category} tone="active" />
+						<StatusChip label={categoryLabel(featured.category)} tone="active" />
 						<span class="featured-pill">Featured</span>
 					</div>
 					<div class="spotlight-body">
@@ -768,7 +767,11 @@
 						{#each banks as bank (bank.id)}
 							<li class="bank-logo-card" title={bank.name}>
 								<div class="logo-box">
-									<img src={asset(`/banks/logos/${bank.id}.svg`)} alt={bank.name} loading="lazy" />
+									<img
+										src={asset(`/banks/logos/${bank.id}.${bank.logoExt ?? 'svg'}`)}
+										alt={bank.name}
+										loading="lazy"
+									/>
 								</div>
 								<span class="bank-name">{bank.name}</span>
 							</li>

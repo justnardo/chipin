@@ -27,6 +27,8 @@
 		type ReceivingAccount
 	} from '$lib/prototype/campaigns';
 	import { photoAlt, photoSrc, type PrototypePhotoId } from '$lib/prototype/photos';
+	import { CATEGORIES, type CategoryInfo } from '$lib/categories';
+	import CategoryIcon from '$lib/components/CategoryIcon.svelte';
 	import { prepareCoverImage, type PreparedCover } from '$lib/cover';
 	import {
 		ATTESTATION_FALLBACK,
@@ -68,101 +70,25 @@
 	 * Each kind brings its own examples, story prompts, and suggested goal.
 	 * Campaign cover photos are always uploaded by the host in Step 2.
 	 */
-	const causes: Array<{
-		id: CampaignCategory;
-		label: string;
-		examples: string;
-		titleIdea: string;
-		prompts: string[];
-		goal: string;
-		photo: PrototypePhotoId;
-		photoPos: string;
-	}> = [
-		{
-			id: 'Medical',
-			label: 'Medical & family care',
-			examples: 'Surgery, treatment abroad, hospital bills',
-			titleIdea: 'Help Andrea get her surgery in Miami',
-			prompts: [
-				'Who is it for, and what happened?',
-				'What will the money pay for: bills, flights, medicine?',
-				'When is it needed by?'
-			],
-			goal: '10000',
-			photo: 'care',
-			photoPos: 'center 35%'
-		},
-		{
-			id: 'Community',
-			label: 'Community & church',
-			examples: 'A roof, a park, a club, a church project',
-			titleIdea: 'Put a new roof on the Bain Town community centre',
-			prompts: [
-				'Who does this help, and how many people?',
-				'What exactly will you buy or fix?',
-				'How will people see that it got done?'
-			],
-			goal: '5000',
-			photo: 'table',
-			photoPos: 'center 60%'
-		},
-		{
-			id: 'Education',
-			label: 'School & youth',
-			examples: 'Fees, uniforms, a team or choir trip',
-			titleIdea: 'Send the youth choir to Kingston',
-			prompts: [
-				'Who is the student, team or school?',
-				'What does the money cover: fees, travel, supplies?',
-				'What is the deadline?'
-			],
-			goal: '4000',
-			photo: 'reading',
-			photoPos: 'center 48%'
-		},
-		{
-			id: 'Funeral',
-			label: 'Funerals & memorials',
-			examples: 'Service, burial, bringing a loved one home',
-			titleIdea: 'Lay Mr. Rolle to rest with dignity',
-			prompts: [
-				'Who are you remembering?',
-				'What does the money cover: service, burial, repast?',
-				'When is the service?'
-			],
-			goal: '6000',
-			photo: 'memorial',
-			photoPos: 'center 58%'
-		},
-		{
-			id: 'Emergency',
-			label: 'Storm & emergency',
-			examples: 'Hurricane damage, fire, a sudden loss',
-			titleIdea: 'Help the Ferguson family rebuild after the storm',
-			prompts: [
-				'What happened, and when?',
-				'What do they need first: shelter, food, repairs?',
-				'Who is the money going to?'
-			],
-			goal: '8000',
-			photo: 'food',
-			photoPos: 'center 42%'
-		},
-		{
-			id: 'Other',
-			label: 'Something else',
-			examples: 'A dream, a local project, anything good',
-			titleIdea: 'Help Marcus open his first barber shop',
-			prompts: [
-				'What are you raising money for?',
-				'Why does it matter to you and your people?',
-				'What happens once you reach the goal?'
-			],
-			goal: '3000',
-			photo: 'produce',
-			photoPos: 'center 58%'
-		}
-	];
+	/**
+	 * The six most common causes get a sunlit photo card; every other category is
+	 * a compact icon tile underneath, so the full list is one tap away without
+	 * burying the popular ones.
+	 */
+	const FEATURED_PHOTOS: Partial<
+		Record<CampaignCategory, { photo: PrototypePhotoId; photoPos: string }>
+	> = {
+		Medical: { photo: 'care', photoPos: 'center 35%' },
+		Funeral: { photo: 'memorial', photoPos: 'center 58%' },
+		Emergency: { photo: 'food', photoPos: 'center 42%' },
+		Community: { photo: 'table', photoPos: 'center 60%' },
+		Education: { photo: 'reading', photoPos: 'center 48%' },
+		Business: { photo: 'produce', photoPos: 'center 58%' }
+	};
+	type Cause = CategoryInfo & { photo?: PrototypePhotoId; photoPos?: string };
+	const causes: Cause[] = CATEGORIES.map((c) => ({ ...c, ...FEATURED_PHOTOS[c.id] }));
+	const featuredCauses = causes.filter((c) => c.photo);
+	const moreCauses = causes.filter((c) => !c.photo);
 
 	const GOAL_PRESETS = ['1500', '3000', '5000', '10000'] as const;
 
@@ -264,6 +190,54 @@
 		uploadedCover = null;
 		coverError = '';
 		if (coverInputEl) coverInputEl.value = '';
+	}
+
+	/** Optional additional photos (up to 5) shown in the swipeable campaign gallery. */
+	const MAX_EXTRA_PHOTOS = 5;
+	let extraPhotos = $state<PreparedCover[]>([]);
+	let extraProcessing = $state(false);
+	let extraError = $state('');
+	let extraInputEl = $state<HTMLInputElement | null>(null);
+
+	async function handleExtraFiles(files: FileList | null) {
+		if (!files || files.length === 0) return;
+		extraError = '';
+		const remaining = MAX_EXTRA_PHOTOS - extraPhotos.length;
+		if (remaining <= 0) {
+			extraError = `You can add up to ${MAX_EXTRA_PHOTOS} extra photos.`;
+			if (extraInputEl) extraInputEl.value = '';
+			return;
+		}
+		const batch = Array.from(files).slice(0, remaining);
+		extraProcessing = true;
+		try {
+			const prepared: PreparedCover[] = [];
+			for (const file of batch) {
+				prepared.push(await prepareCoverImage(file));
+			}
+			extraPhotos = [...extraPhotos, ...prepared].slice(0, MAX_EXTRA_PHOTOS);
+			if (files.length > remaining) {
+				extraError = `Added ${batch.length}. You can include up to ${MAX_EXTRA_PHOTOS} extra photos.`;
+			}
+		} catch (err) {
+			extraError =
+				err instanceof Error
+					? err.message
+					: 'One of those images could not be used. Try JPG, PNG, or WebP.';
+		} finally {
+			extraProcessing = false;
+			if (extraInputEl) extraInputEl.value = '';
+		}
+	}
+
+	function onExtraChange(event: Event) {
+		const input = event.currentTarget as HTMLInputElement;
+		void handleExtraFiles(input.files);
+	}
+
+	function removeExtraPhoto(index: number) {
+		extraPhotos = extraPhotos.filter((_, i) => i !== index);
+		extraError = '';
 	}
 
 	let error = $state('');
@@ -473,6 +447,8 @@
 			coverImageWide: uploadedCover.dataUrl,
 			coverBlob: uploadedCover.blob,
 			coverAlt: `${title.trim()} cover photo`,
+			galleryImages: extraPhotos.map((p) => p.dataUrl),
+			galleryBlobs: extraPhotos.map((p) => p.blob),
 			attestationVersion: attestation.version,
 			endDate: endDate || undefined,
 			accounts
@@ -549,7 +525,7 @@
 				<HostSignIn onsignedin={() => (signedIn = 'yes')} />
 			{:else}
 				<ul class="cause-grid">
-					{#each causes as item, i (item.id)}
+					{#each featuredCauses as item, i (item.id)}
 						<li style:--i={i}>
 							<button
 								type="button"
@@ -559,8 +535,8 @@
 							>
 								<span class="cause-photo">
 									<img
-										src={photoSrc(item.photo, 'square')}
-										alt={photoAlt(item.photo)}
+										src={photoSrc(item.photo ?? 'table', 'square')}
+										alt={photoAlt(item.photo ?? 'table')}
 										width="832"
 										height="832"
 										style:object-position={item.photoPos}
@@ -580,6 +556,33 @@
 						</li>
 					{/each}
 				</ul>
+
+				<div class="more-causes">
+					<div class="more-head">
+						<h2>More ways to raise</h2>
+						<p>Every category goes straight to your bank, with 0% platform fee.</p>
+					</div>
+					<ul class="more-grid">
+						{#each moreCauses as item (item.id)}
+							<li>
+								<button
+									type="button"
+									class="more-tile"
+									class:chosen={item.id === category && title.trim() !== ''}
+									onclick={() => pickCause(item.id)}
+								>
+									<span class="more-icon tone-{item.tone}">
+										<CategoryIcon category={item.id} size={22} />
+									</span>
+									<span class="more-text">
+										<strong>{item.label}</strong>
+										<span>{item.examples}</span>
+									</span>
+								</button>
+							</li>
+						{/each}
+					</ul>
+				</div>
 
 				<div class="reassurance-bar">
 					<span class="coin-dot" aria-hidden="true"></span>
@@ -601,14 +604,20 @@
 						onclick={() => (step = 'type')}
 						disabled={step === 'done'}
 					>
-						<img
-							class="mini-photo"
-							src={photoSrc(cause.photo, 'square')}
-							alt=""
-							width="36"
-							height="36"
-							style:object-position={cause.photoPos}
-						/>
+						{#if cause.photo}
+							<img
+								class="mini-photo"
+								src={photoSrc(cause.photo, 'square')}
+								alt=""
+								width="36"
+								height="36"
+								style:object-position={cause.photoPos}
+							/>
+						{:else}
+							<span class="mini-photo mini-icon tone-{cause.tone}">
+								<CategoryIcon category={cause.id} size={20} />
+							</span>
+						{/if}
 						<span>{cause.label}</span>
 						{#if step !== 'done'}<span class="change">Change</span>{/if}
 					</button>
@@ -721,7 +730,7 @@
 							</div>
 
 							<div class="prompts">
-								<p class="prompts-title">A strong {cause.label.toLowerCase()} story answers:</p>
+								<p class="prompts-title">A strong story answers:</p>
 								<ul>
 									{#each cause.prompts as prompt (prompt)}
 										<li>{prompt}</li>
@@ -897,6 +906,71 @@
 
 								{#if coverError}
 									<p class="cover-error" role="alert">{coverError}</p>
+								{/if}
+							</fieldset>
+
+							<fieldset class="cover-fieldset extra-fieldset">
+								<legend>
+									More photos <span class="optional-tag">Optional · up to {MAX_EXTRA_PHOTOS}</span>
+								</legend>
+								<p class="field-hint">
+									Add extra photos so supporters can swipe through your story. Only have one feature
+									photo? That’s completely fine — you can skip this.
+								</p>
+
+								<input
+									bind:this={extraInputEl}
+									id="extra-photos-input"
+									class="sr-input"
+									type="file"
+									multiple
+									accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
+									onchange={onExtraChange}
+								/>
+
+								<div class="extra-grid">
+									{#each extraPhotos as photo, i (photo.dataUrl)}
+										<div class="extra-thumb">
+											<img
+												src={photo.dataUrl}
+												alt={`Additional campaign photo ${i + 1}`}
+												width={photo.width}
+												height={photo.height}
+											/>
+											<button
+												type="button"
+												class="extra-remove"
+												aria-label={`Remove extra photo ${i + 1}`}
+												onclick={() => removeExtraPhoto(i)}
+											>
+												×
+											</button>
+										</div>
+									{/each}
+
+									{#if extraPhotos.length < MAX_EXTRA_PHOTOS}
+										<button
+											type="button"
+											class="extra-add"
+											disabled={extraProcessing}
+											onclick={() => extraInputEl?.click()}
+										>
+											<svg viewBox="0 0 24 24" aria-hidden="true">
+												<path d="M12 5v14M5 12h14" />
+											</svg>
+											<span>
+												{extraProcessing
+													? 'Preparing…'
+													: extraPhotos.length === 0
+														? 'Add extra photos'
+														: 'Add more'}
+											</span>
+										</button>
+									{/if}
+								</div>
+
+								{#if extraError}
+									<p class="cover-error" role="alert">{extraError}</p>
 								{/if}
 							</fieldset>
 
@@ -1276,7 +1350,7 @@
 										</span>
 									</div>
 								{/if}
-								<StatusChip label={category} tone="active" />
+								<StatusChip label={cause.label} tone="active" />
 								<span class="preview-fee">0% fee</span>
 							</div>
 							<div class="preview-body">
@@ -1568,6 +1642,106 @@
 
 	.cause-card:hover .cause-go svg {
 		transform: translateX(3px);
+	}
+
+	.more-causes {
+		margin-bottom: var(--space-6);
+	}
+
+	.more-head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 4px 16px;
+		margin-bottom: var(--space-4);
+	}
+
+	.more-head h2 {
+		margin: 0;
+		font-size: var(--text-xl);
+	}
+
+	.more-head p {
+		margin: 0;
+		color: var(--ink-60);
+		font-size: var(--text-sm);
+	}
+
+	.more-grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
+		gap: 12px;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.more-tile {
+		display: flex;
+		width: 100%;
+		height: 100%;
+		align-items: center;
+		gap: 12px;
+		padding: 12px 14px;
+		border: 1.5px solid var(--line);
+		border-radius: var(--radius-md);
+		color: var(--ink);
+		background: var(--surface);
+		font: inherit;
+		text-align: left;
+		cursor: pointer;
+		transition:
+			border-color var(--dur-fast) var(--ease),
+			transform var(--dur-fast) var(--ease),
+			box-shadow var(--dur-fast) var(--ease);
+	}
+
+	.more-tile:hover {
+		border-color: var(--aqua);
+		box-shadow: var(--shadow-sm);
+		transform: translateY(-1px);
+	}
+
+	.more-tile.chosen {
+		border-color: var(--aqua-deep);
+		background: var(--aqua-tint);
+	}
+
+	.more-icon {
+		display: grid;
+		width: 44px;
+		height: 44px;
+		flex: none;
+		place-items: center;
+		border-radius: 12px;
+	}
+
+	.more-text {
+		display: grid;
+		gap: 2px;
+		min-width: 0;
+	}
+
+	.more-text strong {
+		font-size: var(--text-base);
+	}
+
+	.more-text span {
+		color: var(--ink-60);
+		font-size: var(--text-xs);
+		line-height: 1.35;
+	}
+
+	.mini-icon {
+		display: grid;
+		place-items: center;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.more-tile:hover {
+			transform: none;
+		}
 	}
 
 	.reassurance-bar {
@@ -2235,6 +2409,95 @@
 		border-color: var(--status-disputed);
 		background: #fbeae7;
 		color: var(--status-disputed);
+	}
+
+	.optional-tag {
+		margin-left: 6px;
+		padding: 2px 8px;
+		border-radius: var(--radius-full);
+		background: var(--paper-2);
+		color: var(--ink-60);
+		font-size: var(--text-xs);
+		font-weight: 600;
+	}
+
+	.extra-grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+		gap: 10px;
+		margin-top: 10px;
+	}
+
+	.extra-thumb {
+		position: relative;
+		aspect-ratio: 4 / 3;
+		overflow: hidden;
+		border: 1px solid var(--line);
+		border-radius: var(--radius-md);
+		background: var(--paper);
+	}
+
+	.extra-thumb img {
+		display: block;
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+	}
+
+	.extra-remove {
+		position: absolute;
+		top: 5px;
+		right: 5px;
+		display: grid;
+		width: 26px;
+		height: 26px;
+		place-items: center;
+		border: none;
+		border-radius: 50%;
+		background: rgb(12 27 26 / 78%);
+		color: #fff;
+		font-size: 1rem;
+		line-height: 1;
+		cursor: pointer;
+	}
+
+	.extra-remove:hover {
+		background: var(--status-dispute);
+	}
+
+	.extra-add {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 6px;
+		min-height: 82px;
+		padding: 12px 10px;
+		border: 1.5px dashed var(--border);
+		border-radius: var(--radius-md);
+		background: var(--paper);
+		color: var(--aqua-deep);
+		font: inherit;
+		font-size: var(--text-xs);
+		font-weight: 700;
+		cursor: pointer;
+		transition:
+			border-color var(--dur-fast) var(--ease),
+			background-color var(--dur-fast) var(--ease);
+	}
+
+	.extra-add:hover:not(:disabled) {
+		border-color: var(--aqua);
+		background: var(--aqua-tint);
+	}
+
+	.extra-add svg {
+		width: 20px;
+		height: 20px;
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 2;
+		stroke-linecap: round;
 	}
 
 	.cover-error {

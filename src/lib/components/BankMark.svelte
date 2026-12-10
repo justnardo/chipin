@@ -55,7 +55,7 @@
 	// keyed-by-index each blocks, so a plain flag set by one bank's missing file
 	// would stick to the next bank rendered by the same instance.
 	let failedSrc = $state('');
-	const logoSrc = $derived(`${base}/banks/${bank.id}.svg`);
+	const logoSrc = $derived(`${base}/banks/${bank.id}.${bank.logoExt ?? 'svg'}`);
 	const hasFile = $derived(failedSrc !== logoSrc);
 
 	/**

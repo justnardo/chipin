@@ -3,8 +3,8 @@
 	import AccountabilityStrip from '$lib/components/AccountabilityStrip.svelte';
 	import Avatar from '$lib/components/Avatar.svelte';
 	import BrandMark from '$lib/components/BrandMark.svelte';
-	import ProgressCoinBar from '$lib/components/ProgressCoinBar.svelte';
-	import LatestGift from '$lib/components/LatestGift.svelte';
+	import CampaignGallery from '$lib/components/CampaignGallery.svelte';
+	import CampaignMoneyCard from '$lib/components/CampaignMoneyCard.svelte';
 	import RecentGifts from '$lib/components/RecentGifts.svelte';
 	import ReviewLabel from '$lib/components/ReviewLabel.svelte';
 	import SiteHeader from '$lib/components/SiteHeader.svelte';
@@ -15,7 +15,7 @@
 	import SupportWall from '$lib/components/SupportWall.svelte';
 	import UpdateFeed from '$lib/components/UpdateFeed.svelte';
 	import VerifiedBadge from '$lib/components/VerifiedBadge.svelte';
-	import { PHOTO_BAND, photoAlt, photoSrc } from '$lib/prototype/photos';
+	import { photoAlt, photoSrc } from '$lib/prototype/photos';
 
 	const campaign = {
 		title: 'Reopen the Rainbow Community Centre',
@@ -27,7 +27,11 @@
 		daysLeft: 18
 	};
 
-	const percent = Math.round((campaign.received / campaign.goal) * 100);
+	const galleryPhotos = [
+		{ src: photoSrc('friends', 'wide'), alt: photoAlt('friends') },
+		{ src: photoSrc('gathering', 'wide'), alt: photoAlt('gathering') },
+		{ src: photoSrc('reading', 'wide'), alt: photoAlt('reading') }
+	];
 
 	const recentChips = [
 		{ name: 'Keisha M.', amount: 100, when: '2 hours ago', confirmed: false },
@@ -92,15 +96,16 @@
 
 		<section class="campaign-grid" aria-labelledby="campaign-title">
 			<div class="main-col">
-				<figure class="cover-frame">
-					<img
-						src={photoSrc('friends', 'wide')}
-						alt={photoAlt('friends')}
-						width={PHOTO_BAND.width}
-						height={PHOTO_BAND.height}
-						fetchpriority="high"
-					/>
-				</figure>
+				<CampaignGallery
+					photos={galleryPhotos}
+					title={campaign.title}
+					storySummary="Rainbow's fund replaces storm-damaged tables, wiring, and youth supplies so the neighbourhood can gather again."
+					hostName={campaign.host}
+					supporters={campaign.supporters}
+					supporterInitials={['K', 'M', 'R']}
+					shareUrl={resolve('/c/[slug]', { slug: 'rainbow' })}
+					shareMessage={`${campaign.title}: chip in here`}
+				/>
 
 				<div class="host-strip">
 					<div class="host-identity">
@@ -133,59 +138,22 @@
 			</div>
 
 			<aside class="side-col" aria-label="Campaign progress and trust checks">
-				<div class="money-card">
-					<div class="money-accent" aria-hidden="true"></div>
-					<div class="money-inner">
-						<div class="amount-row">
-							<div>
-								<p class="amount tabular">BSD ${campaign.received.toLocaleString('en-BS')}</p>
-								<p class="amount-label">
-									raised of BSD ${campaign.goal.toLocaleString('en-BS')} goal
-								</p>
-							</div>
-							<span class="pct-pill tabular">{percent}%</span>
-						</div>
-
-						<ProgressCoinBar received={campaign.received} goal={campaign.goal} showLabel={false} />
-
-						<div class="stat-row tabular">
-							<div>
-								<strong>{campaign.supporters}</strong>
-								<span>chipped in</span>
-							</div>
-							<div>
-								<strong>{campaign.daysLeft}</strong>
-								<span>days left</span>
-							</div>
-							<div>
-								<strong>0%</strong>
-								<span>platform fee</span>
-							</div>
-						</div>
-
-						<LatestGift gifts={recentChips} />
-
-						<a class="chipin-cta" href={resolve('/c/[slug]/chip-in', { slug: 'rainbow' })}>
-							Chip in now
-						</a>
-
-						<div class="share-wrap">
-							<ShareButtons
-								url={resolve('/c/[slug]', { slug: 'rainbow' })}
-								message={`${campaign.title}: chip in here`}
-							/>
-						</div>
-
-						<p class="card-note">
-							Transfers go straight from your Bahamian bank to the host. Progress updates only once
-							the host confirms funds arrived.
-						</p>
-
+				<CampaignMoneyCard
+					received={campaign.received}
+					goal={campaign.goal}
+					supporters={campaign.supporters}
+					deadlineLabel={`${campaign.daysLeft} days left`}
+					gifts={recentChips}
+					chipInHref={resolve('/c/[slug]/chip-in', { slug: 'rainbow' })}
+					shareUrl={resolve('/c/[slug]', { slug: 'rainbow' })}
+					shareMessage={`${campaign.title}: chip in here`}
+				>
+					{#snippet extras()}
 						<a class="host-proto" href={resolve('/c/[slug]/host', { slug: 'rainbow' })}>
 							Open host tools (prototype) →
 						</a>
-					</div>
-				</div>
+					{/snippet}
+				</CampaignMoneyCard>
 
 				<section class="trust-card" id="trust" aria-labelledby="trust-heading">
 					<p class="eyebrow">Checked by ChipIn</p>
@@ -216,7 +184,7 @@
 			</aside>
 
 			<article class="story-col">
-				<section class="surface-card" aria-labelledby="story-heading">
+				<section class="surface-card" id="story" aria-labelledby="story-heading">
 					<p class="eyebrow">Their story</p>
 					<h2 id="story-heading">A room that keeps the neighbourhood moving</h2>
 					<p class="story-p">
@@ -228,6 +196,15 @@
 						Every contribution goes directly to the campaign host through a local Bahamian banking
 						channel. ChipIn never collects, pools, or holds the money.
 					</p>
+					<div class="story-cta-bar">
+						<a class="story-chipin-btn" href={resolve('/c/[slug]/chip-in', { slug: 'rainbow' })}>
+							Chip in now
+						</a>
+						<ShareButtons
+							url={resolve('/c/[slug]', { slug: 'rainbow' })}
+							message={`${campaign.title}: chip in here`}
+						/>
+					</div>
 				</section>
 
 				<section class="surface-card" aria-labelledby="funds-heading">
@@ -250,11 +227,13 @@
 
 				<UpdateFeed campaignSlug="rainbow" />
 
-				<RecentGifts
-					gifts={recentChips}
-					total={campaign.supporters}
-					note="Names shown here are examples for the interactive demo. Donors can always choose to stay anonymous."
-				/>
+				<div id="recent-gifts">
+					<RecentGifts
+						gifts={recentChips}
+						total={campaign.supporters}
+						note="Names shown here are examples for the interactive demo. Donors can always choose to stay anonymous."
+					/>
+				</div>
 
 				<SupportWall campaignSlug="rainbow" hostName={campaign.host} hostKind="organisation" />
 
@@ -488,25 +467,7 @@
 		align-content: start;
 	}
 
-	/* ---- Cover & Host Strip ---- */
-	.cover-frame {
-		margin: 0;
-		border: 1px solid var(--line);
-		border-radius: var(--radius-lg);
-		background: var(--paper-2);
-		box-shadow: var(--shadow-sm);
-		overflow: hidden;
-	}
-
-	.cover-frame img {
-		display: block;
-		width: 100%;
-		height: auto;
-		aspect-ratio: 16 / 10;
-		object-fit: cover;
-		object-position: center 55%;
-	}
-
+	/* ---- Host Strip ---- */
 	.host-strip {
 		display: flex;
 		flex-wrap: wrap;
@@ -550,109 +511,7 @@
 		font-weight: 600;
 	}
 
-	/* ---- Money Card ---- */
-	.money-card {
-		border: 1px solid var(--line);
-		border-radius: var(--radius-lg);
-		background: var(--surface);
-		box-shadow: var(--shadow-md);
-		overflow: hidden;
-	}
-
-	.money-accent {
-		height: 4px;
-		background: linear-gradient(90deg, var(--aqua) 0%, var(--gold) 100%);
-	}
-
-	.money-inner {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr);
-		gap: var(--space-4);
-		padding: clamp(20px, 2.5vw, 26px);
-	}
-
-	.amount-row {
-		display: flex;
-		align-items: flex-start;
-		justify-content: space-between;
-		gap: var(--space-3);
-	}
-
-	.amount {
-		margin: 0;
-		font-family: var(--font-display);
-		font-size: clamp(1.85rem, 3.4vw, 2.35rem);
-		font-weight: 800;
-		line-height: 1;
-		color: var(--ink);
-	}
-
-	.amount-label {
-		margin: 4px 0 0;
-		color: var(--ink-60);
-		font-size: var(--text-sm);
-		font-weight: 600;
-	}
-
-	.pct-pill {
-		padding: 4px 10px;
-		border-radius: var(--radius-full);
-		background: var(--aqua-tint);
-		color: var(--aqua-deep);
-		font-size: var(--text-xs);
-		font-weight: 800;
-		flex: none;
-	}
-
-	.stat-row {
-		display: grid;
-		grid-template-columns: repeat(3, minmax(0, 1fr));
-		gap: var(--space-2);
-		padding: var(--space-3);
-		border-radius: var(--radius-md);
-		background: var(--paper);
-		text-align: center;
-	}
-
-	.stat-row strong {
-		display: block;
-		font-family: var(--font-display);
-		font-size: var(--text-lg);
-		color: var(--ink);
-	}
-
-	.stat-row span {
-		color: var(--ink-60);
-		font-size: 11px;
-		font-weight: 600;
-	}
-
-	.chipin-cta {
-		display: inline-flex;
-		min-height: 52px;
-		width: 100%;
-		align-items: center;
-		justify-content: center;
-		border-radius: var(--radius-full);
-		background: var(--aqua-deep);
-		color: white;
-		font-size: var(--text-base);
-		font-weight: 800;
-		text-decoration: none;
-		transition: background-color var(--dur-fast) var(--ease);
-	}
-
-	.chipin-cta:hover {
-		background: var(--aqua-press);
-	}
-
-	.card-note {
-		margin: 0;
-		color: var(--ink-60);
-		font-size: var(--text-xs);
-		line-height: 1.5;
-	}
-
+	/* ---- Host Prototype Link ---- */
 	.host-proto {
 		display: inline-flex;
 		align-items: center;
@@ -738,6 +597,36 @@
 	}
 
 	/* ---- Story, Budget & Steps ---- */
+	.story-cta-bar {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 12px;
+		margin-top: 18px;
+		padding-top: 16px;
+		border-top: 1px solid var(--line);
+	}
+
+	.story-chipin-btn {
+		display: inline-flex;
+		min-height: 44px;
+		align-items: center;
+		justify-content: center;
+		padding: 10px 24px;
+		border-radius: var(--radius-full);
+		background: var(--aqua-deep);
+		color: #fff;
+		font-family: var(--font-display);
+		font-size: var(--text-base);
+		font-weight: 800;
+		text-decoration: none;
+		transition: background-color var(--dur-fast) var(--ease);
+	}
+
+	.story-chipin-btn:hover {
+		background: var(--aqua-press);
+	}
+
 	.story-p {
 		margin: 0 0 var(--space-4);
 		color: var(--ink);

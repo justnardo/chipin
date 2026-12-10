@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { categoryLabel } from '$lib/categories';
 	/**
 	 * Pilot review queue. Every campaign is checked by a person before it goes
 	 * public: the story, and above all the accounts strangers will send money to.
@@ -452,7 +453,7 @@
 						/>
 					</div>
 					<p class="meta">
-						Host: <strong>{c.hostName}</strong> · {c.category} · {CAMPAIGN_ISLANDS[
+						Host: <strong>{c.hostName}</strong> · {categoryLabel(c.category)} · {CAMPAIGN_ISLANDS[
 							c.island ?? 'other'
 						]}
 						· {c.location || 'No location'} · Goal {formatGoal(c.goalCents)}

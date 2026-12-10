@@ -48,6 +48,8 @@ export type BankChannel = {
 	 * Measured by scripts/measure_bank_emblems.mjs. Absent = monogram fallback.
 	 */
 	emblem?: { x: number; y: number; w: number; h: number };
+	/** File extension for the bank's artwork under static/banks/ and static/banks/logos/. */
+	logoExt?: 'png' | 'svg';
 	kind: 'bank' | 'wallet' | 'credit-union';
 	/** Field label this channel actually shows the sender, if any. */
 	memoFieldLabel: string | null;
@@ -62,7 +64,7 @@ export const BANK_CHANNELS: BankChannel[] = [
 		monogram: 'RBC',
 		tint: '#0051A5',
 		ink: '#FFFFFF',
-		emblem: { x: 0.0, y: 18.82, w: 37.14, h: 55.71 },
+		logoExt: 'png',
 		kind: 'bank',
 		memoFieldLabel: 'Reason / memo',
 		notes: 'Online banking transfers to other local banks clear through the local ACH.'
@@ -74,7 +76,7 @@ export const BANK_CHANNELS: BankChannel[] = [
 		monogram: 'CIBC',
 		tint: '#A11C2C',
 		ink: '#FFFFFF',
-		emblem: { x: 67.64, y: 28.19, w: 26.14, h: 39.21 },
+		logoExt: 'png',
 		kind: 'bank',
 		memoFieldLabel: 'Payment details',
 		notes: 'Formerly CIBC FirstCaribbean. Memo length varies by channel.'
@@ -86,7 +88,7 @@ export const BANK_CHANNELS: BankChannel[] = [
 		monogram: 'SB',
 		tint: '#E11B31',
 		ink: '#FFFFFF',
-		emblem: { x: 11.51, y: 36.05, w: 14.36, h: 21.55 },
+		logoExt: 'png',
 		kind: 'bank',
 		memoFieldLabel: 'Description',
 		notes: 'Description field is commonly truncated on the recipient statement.'
@@ -98,7 +100,7 @@ export const BANK_CHANNELS: BankChannel[] = [
 		monogram: 'FB',
 		tint: '#1D7A3A',
 		ink: '#FFFFFF',
-		emblem: { x: 8.28, y: 30.18, w: 21.74, h: 32.61 },
+		logoExt: 'png',
 		kind: 'bank',
 		memoFieldLabel: 'Narrative',
 		notes: 'Local institution. Confirm memo visibility during Stage 0 testing.'
@@ -110,7 +112,7 @@ export const BANK_CHANNELS: BankChannel[] = [
 		monogram: 'BOB',
 		tint: '#0A2C5E',
 		ink: '#FFFFFF',
-		emblem: { x: 13.72, y: 29.27, w: 14.5, h: 14.5 },
+		logoExt: 'png',
 		kind: 'bank',
 		memoFieldLabel: 'Reference',
 		notes: 'Majority government-owned. Widely used for local salary accounts.'
@@ -122,7 +124,7 @@ export const BANK_CHANNELS: BankChannel[] = [
 		monogram: 'CB',
 		tint: '#00565E',
 		ink: '#FFFFFF',
-		emblem: { x: 24.84, y: 2.03, w: 48.59, h: 72.88 },
+		logoExt: 'png',
 		kind: 'bank',
 		memoFieldLabel: 'Memo',
 		notes: 'Bahamian-owned retail bank.'
