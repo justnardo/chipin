@@ -1,12 +1,17 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { browser } from '$app/environment';
+	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import Button from '$lib/components/Button.svelte';
+	import Avatar from '$lib/components/Avatar.svelte';
 	import CampaignCard from '$lib/components/CampaignCard.svelte';
 	import FilterPills from '$lib/components/FilterPills.svelte';
+	import ProgressCoinBar from '$lib/components/ProgressCoinBar.svelte';
 	import SiteFooter from '$lib/components/SiteFooter.svelte';
 	import SiteHeader from '$lib/components/SiteHeader.svelte';
+	import StatusChip from '$lib/components/StatusChip.svelte';
 	import { page } from '$app/state';
+	import { deadlineLabel } from '$lib/deadline';
 	import {
 		CAMPAIGN_ISLANDS,
 		campaignIsland,
@@ -18,13 +23,17 @@
 	import { campaignAttestedCents, loadReports } from '$lib/prototype/reports';
 
 	/**
-	 * The grid is the catalogue, not a second copy of it. This page used to
-	 * declare three cards of its own, which meant the same fictional fundraiser
-	 * had one title and one total here and another set on the home page — and a
-	 * card that only this page knew about would still be advertised in the
-	 * footer's island column.
+	 * The grid is the catalogue, not a second copy of it. Both the home page and
+	 * this directory share `loadListedCampaigns()` so titles, totals, and islands
+	 * never drift apart.
 	 */
 	const live = dataMode === 'live';
+
+	const money = new Intl.NumberFormat('en-BS', {
+		style: 'currency',
+		currency: 'BSD',
+		maximumFractionDigits: 0
+	});
 
 	type Card = {
 		slug: string;
@@ -36,7 +45,7 @@
 		received: number;
 		goal: number;
 		href: string | undefined;
-		island: string;
+		island: CampaignIsland;
 		hostName: string;
 		hostAvatar: string;
 		hostKind: 'person' | 'organisation';
@@ -52,12 +61,8 @@
 			location: entry.location,
 			image: entry.coverImage,
 			imageAlt: entry.coverAlt,
-			// Already in currency units — `catalogueCards` is where cents are divided,
-			// shared with the home grid so the two cannot disagree.
 			received: entry.received,
 			goal: entry.goal,
-			// Only Rainbow resolves to a route; the rest are preview cards, so they
-			// deliberately get no link rather than a link to nowhere.
 			href: entry.hasPage ? resolve('/c/[slug]', { slug: entry.slug }) : undefined,
 			island: campaignIsland(entry),
 			hostName: entry.hostName,
@@ -82,9 +87,69 @@
 	});
 
 	const causeParam = $derived(page.url.searchParams.get('cause') ?? '');
+	const urlQuery = $derived((page.url.searchParams.get('q') ?? '').trim());
+	const islandParam = $derived(page.url.searchParams.get('island') ?? '');
+	const urlIsland = $derived<CampaignIsland | 'all'>(
+		islandParam in CAMPAIGN_ISLANDS ? (islandParam as CampaignIsland) : 'all'
+	);
+
+	// Sync filter state from URL (drawer/footer links, back/forward) while keeping typing smooth.
+	let activeCategory = $state('All');
+	let activeIsland = $state<CampaignIsland | 'all'>('all');
+	let searchInput = $state('');
+
+	$effect(() => {
+		const nextCat = causeParam || 'All';
+		const nextIsl = urlIsland;
+		const nextQ = urlQuery;
+		activeCategory = nextCat;
+		activeIsland = nextIsl;
+		if (untrack(() => searchInput).trim() !== nextQ) {
+			searchInput = nextQ;
+		}
+	});
+
+	function syncUrl(nextCat: string, nextIsl: CampaignIsland | 'all', nextQ: string) {
+		if (!browser) return;
+		const parts: string[] = [];
+		if (nextCat !== 'All') parts.push(`cause=${encodeURIComponent(nextCat)}`);
+		if (nextIsl !== 'all') parts.push(`island=${encodeURIComponent(nextIsl)}`);
+		const trimmed = nextQ.trim();
+		if (trimmed) parts.push(`q=${encodeURIComponent(trimmed)}`);
+		const base = resolve('/discover');
+		const target = parts.length > 0 ? `${base}?${parts.join('&')}` : base;
+		const current = `${page.url.pathname}${page.url.search}`;
+		if (target !== current) {
+			// eslint-disable-next-line svelte/no-navigation-without-resolve -- base path resolved above
+			void goto(target, { replaceState: true, noScroll: true, keepFocus: true });
+		}
+	}
+
+	function selectCategory(next: string) {
+		activeCategory = next;
+		syncUrl(next, activeIsland, searchInput);
+	}
+
+	function selectIsland(next: CampaignIsland | 'all') {
+		activeIsland = next;
+		syncUrl(activeCategory, next, searchInput);
+	}
+
+	function onSearchInput(nextValue: string) {
+		searchInput = nextValue;
+		syncUrl(activeCategory, activeIsland, nextValue);
+	}
+
+	function clearSearch() {
+		searchInput = '';
+		syncUrl(activeCategory, activeIsland, '');
+	}
+
+	const query = $derived(searchInput.trim());
+
 	const categoryNames = $derived([...new Set(featured.map((c) => c.category))].sort());
 	const categoryOptions = $derived([
-		{ value: 'All', label: 'All campaigns', count: featured.length },
+		{ value: 'All', label: 'All causes', count: featured.length },
 		...[
 			...categoryNames,
 			...(causeParam && !categoryNames.includes(causeParam) ? [causeParam] : [])
@@ -95,37 +160,66 @@
 		}))
 	]);
 
-	/**
-	 * ?cause=Medical opens the grid on one cause, and ?q= narrows it to a search.
-	 * The menu's cause tiles and search box link here.
-	 */
-	// Follows the link it was opened with, and the pills can still change it.
-	let activeCategory = $derived(causeParam || 'All');
+	const islandOptions = $derived.by(() => {
+		const counts: Partial<Record<CampaignIsland, number>> = {};
+		for (const item of featured) {
+			counts[item.island] = (counts[item.island] ?? 0) + 1;
+		}
+		const keys = (Object.keys(CAMPAIGN_ISLANDS) as CampaignIsland[]).filter(
+			(id) => (counts[id] ?? 0) > 0 || id === activeIsland
+		);
+		return [
+			{ value: 'all', label: 'All islands', count: featured.length },
+			...keys.map((id) => ({
+				value: id,
+				label: CAMPAIGN_ISLANDS[id],
+				count: counts[id] ?? 0
+			}))
+		];
+	});
 
-	const query = $derived((page.url.searchParams.get('q') ?? '').trim());
 	function matchesQuery(c: Card): boolean {
 		if (!query) return true;
 		const needle = query.toLowerCase();
-		return [c.title, c.hostName, c.location, c.category].some((field) =>
+		return [c.title, c.hostName, c.location, c.category, CAMPAIGN_ISLANDS[c.island]].some((field) =>
 			field.toLowerCase().includes(needle)
 		);
 	}
-
-	/**
-	 * ?island=np narrows the grid to one island. The menu's "Causes near you"
-	 * chips link here; an unknown value is ignored rather than showing nothing.
-	 */
-	const islandParam = $derived(page.url.searchParams.get('island') ?? '');
-	const island = $derived(islandParam in CAMPAIGN_ISLANDS ? (islandParam as CampaignIsland) : null);
 
 	const filtered = $derived(
 		featured.filter(
 			(c) =>
 				(activeCategory === 'All' || c.category === activeCategory) &&
-				(island === null || c.island === island) &&
+				(activeIsland === 'all' || c.island === activeIsland) &&
 				matchesQuery(c)
 		)
 	);
+
+	const hasActiveFilters = $derived(
+		activeCategory !== 'All' || activeIsland !== 'all' || query !== ''
+	);
+
+	const spotlight = $derived(
+		!hasActiveFilters ? (featured.find((c) => Boolean(c.href)) ?? featured[0] ?? null) : null
+	);
+
+	const gridItems = $derived(
+		spotlight ? filtered.filter((c) => c.slug !== spotlight.slug) : filtered
+	);
+
+	const spotlightPercent = $derived(
+		spotlight && spotlight.goal > 0
+			? Math.min(100, Math.round((spotlight.received / spotlight.goal) * 100))
+			: 0
+	);
+	const spotlightDeadline = $derived(deadlineLabel(spotlight?.endsAt));
+
+	function resetFilters() {
+		activeCategory = 'All';
+		activeIsland = 'all';
+		searchInput = '';
+		syncUrl('All', 'all', '');
+	}
 
 	let mine = $state<Array<PrototypeCampaign & { received: number; goal: number; href: string }>>(
 		[]
@@ -140,8 +234,6 @@
 				...campaign,
 				received,
 				goal: campaign.goalCents / 100,
-				// Must go through resolve(): a bare `/c/<slug>` ignores paths.base and
-				// 404s on any subpath-hosted deploy.
 				href: resolve('/c/[slug]', { slug: campaign.slug })
 			};
 		});
@@ -149,195 +241,961 @@
 </script>
 
 <svelte:head>
-	<title>Discover campaigns | ChipIn</title>
+	<title>Discover fundraisers | ChipIn</title>
 	<meta
 		name="description"
-		content="Browse ChipIn fundraisers — a familiar campaign discovery experience for Bahamian giving."
+		content="Explore Bahamian fundraisers by cause or island, and send money straight from your bank to the host with 0% platform fees."
 	/>
 </svelte:head>
 
 <SiteHeader />
 
-<main>
-	<section class="page-head">
-		<div class="shell">
-			<p class="eyebrow">Discover</p>
-			<h1>Find a reason to chip in</h1>
-			<p class="lede">
-				Browse open campaigns like you would on a familiar fundraising site — then send money
-				directly to the host.
-			</p>
-			<div class="actions">
-				<Button href={resolve('/start')}>Start a campaign</Button>
-				<Button variant="secondary" href="#featured">See featured</Button>
+<main class="discover-page">
+	<section class="discover-hero">
+		<div class="shell hero-inner">
+			<div class="hero-copy">
+				<p class="eyebrow">Discover · Across The Bahamas</p>
+				<h1>Find a neighbour to support</h1>
+				<p class="lede">
+					Browse verified fundraisers from Grand Bahama to Inagua. When you chip in, every dollar
+					goes straight from your bank to the host — 0% platform fee.
+				</p>
 			</div>
+
+			<div class="search-row">
+				<label class="search-box">
+					<svg viewBox="0 0 24 24" aria-hidden="true">
+						<circle cx="11" cy="11" r="7" />
+						<path d="m20 20-3.8-3.8" />
+					</svg>
+					<span class="sr-only">Search fundraisers by name, cause, host, or island</span>
+					<input
+						type="search"
+						value={searchInput}
+						oninput={(e) => onSearchInput(e.currentTarget.value)}
+						placeholder="Search by cause, family name, or island…"
+					/>
+					{#if searchInput}
+						<button
+							type="button"
+							class="clear-search"
+							aria-label="Clear search"
+							onclick={clearSearch}
+						>
+							×
+						</button>
+					{/if}
+				</label>
+
+				<a class="hero-start-btn" href={resolve('/start')}>Start a ChipIn</a>
+			</div>
+
 			{#if live}
-				<p class="disclosure">
-					ChipIn reviews every campaign and its bank details before it appears here, but a
-					host-marked total is the host's record, not a bank confirmation.
+				<p class="live-note">
+					ChipIn reviews every campaign and its bank details before listing it here. Host-marked
+					totals reflect the host's confirmed records.
 				</p>
 			{/if}
 		</div>
 	</section>
 
 	{#if mine.length > 0}
-		<section class="shell section section-tight" aria-labelledby="mine-heading">
-			<div class="section-head">
-				<div>
-					<p class="eyebrow">In this browser</p>
-					<h2 id="mine-heading">Your prototype campaigns</h2>
+		<section class="shell section-block" aria-labelledby="mine-heading">
+			<div class="drafts-panel">
+				<div class="section-head">
+					<div>
+						<p class="eyebrow">Saved in this browser</p>
+						<h2 id="mine-heading">Your draft fundraisers</h2>
+					</div>
+					<a class="head-link" href={resolve('/start')}>+ Start another</a>
 				</div>
-				<p>Saved only on this device session until we add real accounts.</p>
-			</div>
-			<div class="card-grid">
-				{#each mine as campaign (campaign.slug)}
-					<CampaignCard
-						title={campaign.title}
-						category={campaign.category}
-						location={campaign.location}
-						image={campaign.coverImage}
-						imageAlt={campaign.coverAlt}
-						received={campaign.received}
-						goal={campaign.goal}
-						href={campaign.href}
-						hostName={campaign.hostName}
-						hostKind={campaign.hostKind}
-					/>
-				{/each}
+				<div class="card-grid">
+					{#each mine as campaign (campaign.slug)}
+						<CampaignCard
+							title={campaign.title}
+							category={campaign.category}
+							location={campaign.location}
+							image={campaign.coverImage}
+							imageAlt={campaign.coverAlt}
+							received={campaign.received}
+							goal={campaign.goal}
+							href={campaign.href}
+							hostName={campaign.hostName}
+							hostKind={campaign.hostKind}
+						/>
+					{/each}
+				</div>
 			</div>
 		</section>
 	{/if}
 
-	<section class="shell section" id="featured" aria-labelledby="featured-heading">
-		<div class="section-head">
-			<div>
-				<p class="eyebrow">{live ? 'Open now' : 'Featured'}</p>
-				<h2 id="featured-heading">Campaigns to explore</h2>
+	<section class="shell section-block" id="featured" aria-labelledby="featured-heading">
+		<div class="filters-card">
+			<div class="filter-group">
+				<span class="filter-label">Cause</span>
+				<FilterPills
+					options={categoryOptions}
+					value={activeCategory}
+					label="Filter campaigns by category"
+					onchange={selectCategory}
+				/>
 			</div>
-			{#if !live}
-				<p>Rainbow is the full interactive demo. The rest preview the discovery layout.</p>
-			{/if}
-		</div>
 
-		<div class="filter-row">
-			<FilterPills
-				options={categoryOptions}
-				value={activeCategory}
-				label="Filter campaigns by category"
-				onchange={(next) => (activeCategory = next)}
-			/>
-			<p class="showing" role="status">
-				Showing {filtered.length} of {featured.length}
-				{#if query}
-					for “{query}” ·
-					<a href={resolve('/discover')}>Clear search</a>
+			{#if islandOptions.length > 1}
+				<div class="filter-group island-group">
+					<span class="filter-label">Island</span>
+					<div class="island-pills" role="group" aria-label="Filter campaigns by island">
+						{#each islandOptions as opt (opt.value)}
+							<button
+								type="button"
+								class="island-pill"
+								class:active={activeIsland === opt.value}
+								aria-pressed={activeIsland === opt.value}
+								onclick={() => selectIsland(opt.value as CampaignIsland | 'all')}
+							>
+								<span>{opt.label}</span>
+								<span class="pill-count tabular">{opt.count}</span>
+							</button>
+						{/each}
+					</div>
+				</div>
+			{/if}
+
+			<div class="filter-meta">
+				<p class="showing tabular" role="status">
+					{#if !loaded}
+						Loading fundraisers…
+					{:else}
+						Showing <strong>{filtered.length}</strong> of {featured.length} fundraisers
+						{#if query}
+							for “{query}”
+						{/if}
+						{#if activeIsland !== 'all'}
+							in {CAMPAIGN_ISLANDS[activeIsland]}
+						{/if}
+					{/if}
+				</p>
+				{#if hasActiveFilters}
+					<button type="button" class="reset-btn" onclick={resetFilters}>Reset filters</button>
 				{/if}
-				{#if island}
-					in {CAMPAIGN_ISLANDS[island]} ·
-					<a href={resolve('/discover')}>All islands</a>
-				{/if}
-			</p>
+			</div>
 		</div>
 
 		{#if !loaded}
-			<p class="showing" role="status">Loading campaigns…</p>
-		{:else if loadError}
-			<div class="empty">
-				<p>Could not load campaigns. Check your connection and reload.</p>
-			</div>
-		{:else if featured.length === 0}
-			<div class="empty">
-				<p>No campaigns are open yet. Be the first to start one.</p>
-			</div>
-		{:else if filtered.length === 0}
-			<div class="empty">
-				<p>
-					{query
-						? `Nothing matches “${query}” yet.`
-						: `No campaigns here yet${island ? ` in ${CAMPAIGN_ISLANDS[island]}` : ''}.`}
-					{#if query}<a href={resolve('/discover')}>See every campaign</a>{/if}
-					{#if island}<a href={resolve('/discover')}>See every island</a>{/if}
-				</p>
-			</div>
-		{:else}
-			<div class="card-grid">
-				{#each filtered as campaign (campaign.slug)}
-					<CampaignCard {...campaign} />
+			<div class="card-grid" aria-hidden="true">
+				{#each [1, 2, 3] as n (n)}
+					<div class="skeleton-card">
+						<div class="skeleton-photo"></div>
+						<div class="skeleton-body">
+							<div class="skeleton-line short"></div>
+							<div class="skeleton-line"></div>
+							<div class="skeleton-line mid"></div>
+						</div>
+					</div>
 				{/each}
 			</div>
+		{:else if loadError}
+			<div class="empty-card">
+				<h2>Could not load fundraisers</h2>
+				<p>Check your connection and reload the page to try again.</p>
+			</div>
+		{:else if featured.length === 0}
+			<div class="empty-card">
+				<h2>No fundraisers are open yet</h2>
+				<p>Be the first to start a direct community fundraiser on ChipIn.</p>
+				<a class="empty-cta" href={resolve('/start')}>Start a ChipIn</a>
+			</div>
+		{:else if filtered.length === 0}
+			<div class="empty-card">
+				<h2>
+					{query
+						? `No fundraisers match “${query}”`
+						: `No fundraisers here yet${activeIsland !== 'all' ? ` in ${CAMPAIGN_ISLANDS[activeIsland]}` : ''}`}
+				</h2>
+				<p>Try clearing your filters or start a new ChipIn for your community.</p>
+				<div class="empty-actions">
+					<button type="button" class="empty-secondary" onclick={resetFilters}>
+						Show all fundraisers
+					</button>
+					<a class="empty-cta" href={resolve('/start')}>Start a ChipIn</a>
+				</div>
+			</div>
+		{:else}
+			{#if spotlight}
+				<article class="spotlight-card" aria-label="Featured fundraiser">
+					<div class="spotlight-media">
+						<img
+							src={spotlight.image}
+							alt={spotlight.imageAlt}
+							width="832"
+							height="832"
+							loading="eager"
+						/>
+						<div class="spotlight-badges">
+							<StatusChip label={spotlight.category} tone="active" />
+							<span class="featured-pill">Featured · 0% fee</span>
+						</div>
+					</div>
+					<div class="spotlight-body">
+						<p class="spotlight-loc">{spotlight.location}</p>
+						<h2>
+							{#if spotlight.href}
+								<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved above -->
+								<a href={spotlight.href}>{spotlight.title}</a>
+							{:else}
+								{spotlight.title}
+							{/if}
+						</h2>
+						{#if spotlight.hostName}
+							<p class="spotlight-host">
+								<Avatar
+									name={spotlight.hostName}
+									src={spotlight.hostAvatar}
+									kind={spotlight.hostKind}
+									size={32}
+									verified={spotlight.hostVerified}
+									surface="var(--surface)"
+								/>
+								<span>Organised by <strong>{spotlight.hostName}</strong></span>
+							</p>
+						{/if}
+
+						<div class="spotlight-progress">
+							<ProgressCoinBar
+								received={spotlight.received}
+								goal={spotlight.goal}
+								showLabel={false}
+							/>
+							<div class="spotlight-figures tabular">
+								<span>
+									<strong>{money.format(spotlight.received)}</strong> raised of {money.format(
+										spotlight.goal
+									)}
+								</span>
+								<span class="spotlight-pct">{spotlightPercent}%</span>
+							</div>
+							{#if spotlightDeadline}
+								<p class="spotlight-deadline">{spotlightDeadline}</p>
+							{/if}
+						</div>
+
+						{#if spotlight.href}
+							<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved above -->
+							<a class="spotlight-cta" href={spotlight.href}>
+								View fundraiser
+								<svg viewBox="0 0 20 20" aria-hidden="true">
+									<path d="M4.5 10h11M11 5.5 15.5 10 11 14.5" />
+								</svg>
+							</a>
+						{/if}
+					</div>
+				</article>
+			{/if}
+
+			{#if gridItems.length > 0}
+				<div class="grid-header">
+					<h2 id="featured-heading">
+						{spotlight ? 'More fundraisers across The Bahamas' : 'Matching fundraisers'}
+					</h2>
+					{#if !live && !hasActiveFilters}
+						<p class="grid-hint">
+							Open Rainbow for the full interactive demo, or start your own draft in 5 minutes.
+						</p>
+					{/if}
+				</div>
+				<div class="card-grid">
+					{#each gridItems as campaign (campaign.slug)}
+						<CampaignCard {...campaign} />
+					{/each}
+				</div>
+			{/if}
 		{/if}
+	</section>
+
+	<section class="shell closing-wrap">
+		<div class="closing-cta">
+			<div>
+				<p class="closing-eyebrow">0% platform fee · Direct bank transfers</p>
+				<h2>Raising money for someone you love?</h2>
+				<p class="closing-copy">
+					Create your ChipIn page in five minutes. Supporters transfer straight from their Bahamian
+					bank to yours — no middleman, no waiting to withdraw.
+				</p>
+			</div>
+			<a class="closing-btn btn" href={resolve('/start')}>Start a ChipIn free</a>
+		</div>
 	</section>
 </main>
 
 <SiteFooter />
 
 <style>
-	.page-head {
+	.discover-page {
+		background: var(--paper);
+		padding-bottom: clamp(48px, 6vw, 80px);
+	}
+
+	/* ---- Hero ---- */
+	.discover-hero {
+		position: relative;
+		overflow: hidden;
 		border-bottom: 1px solid var(--line);
-		background: var(--paper-2);
-		padding-block: var(--space-8) var(--space-7);
+		background:
+			radial-gradient(ellipse 68% 95% at 50% -15%, rgb(5 163 155 / 11%), transparent 70%),
+			radial-gradient(ellipse 46% 75% at 92% 40%, rgb(242 176 30 / 10%), transparent 72%),
+			var(--paper);
+		padding-block: clamp(36px, 5vw, 60px) clamp(28px, 4vw, 44px);
+	}
+
+	.hero-inner {
+		display: grid;
+		gap: var(--space-5);
+	}
+
+	.hero-copy {
+		max-width: 64ch;
+	}
+
+	.eyebrow {
+		margin: 0 0 var(--space-2);
+		color: var(--aqua-deep);
+		font-size: var(--text-xs);
+		font-weight: 800;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
 	}
 
 	h1 {
-		max-width: 16ch;
-		margin: 0 0 var(--space-4);
-		font-size: var(--text-4xl);
+		margin: 0 0 var(--space-3);
+		font-size: clamp(2rem, 4.5vw, 3.1rem);
+		line-height: 1.06;
+		letter-spacing: -0.025em;
 	}
 
 	.lede {
-		max-width: 52ch;
 		margin: 0;
 		color: var(--ink-60);
-		font-size: var(--text-lg);
+		font-size: clamp(1rem, 1.8vw, 1.125rem);
+		line-height: 1.55;
 	}
 
-	.actions {
+	.search-row {
+		display: grid;
+		gap: var(--space-3);
+	}
+
+	@media (min-width: 680px) {
+		.search-row {
+			grid-template-columns: minmax(0, 1fr) auto;
+			align-items: center;
+		}
+	}
+
+	.search-box {
+		position: relative;
+		display: flex;
+		align-items: center;
+		min-height: 52px;
+		padding: 0 14px 0 16px;
+		border: 1.5px solid var(--border);
+		border-radius: var(--radius-full);
+		background: var(--surface);
+		box-shadow: var(--shadow-sm);
+		transition:
+			border-color var(--dur-fast) var(--ease),
+			box-shadow var(--dur-fast) var(--ease);
+	}
+
+	.search-box:focus-within {
+		border-color: var(--aqua-deep);
+		box-shadow: 0 0 0 3px var(--aqua-tint);
+	}
+
+	.search-box svg {
+		width: 20px;
+		height: 20px;
+		flex: none;
+		margin-right: 10px;
+		fill: none;
+		stroke: var(--ink-60);
+		stroke-linecap: round;
+		stroke-linejoin: round;
+		stroke-width: 2;
+	}
+
+	.search-box input {
+		width: 100%;
+		min-height: 46px;
+		border: 0;
+		padding: 0;
+		background: transparent;
+		color: var(--ink);
+		font-family: var(--font-body);
+		font-size: var(--text-base);
+	}
+
+	.search-box input:focus {
+		outline: none;
+	}
+
+	.sr-only {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		padding: 0;
+		margin: -1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		border: 0;
+		white-space: nowrap;
+	}
+
+	.clear-search {
+		display: grid;
+		width: 32px;
+		height: 32px;
+		place-items: center;
+		flex: none;
+		border: 0;
+		border-radius: 50%;
+		background: var(--paper-2);
+		color: var(--ink);
+		font-size: 18px;
+		line-height: 1;
+		cursor: pointer;
+	}
+
+	.hero-start-btn {
+		display: inline-flex;
+		min-height: 52px;
+		align-items: center;
+		justify-content: center;
+		padding: 0 24px;
+		border-radius: var(--radius-full);
+		background: var(--aqua-deep);
+		color: white;
+		font-weight: 700;
+		font-size: var(--text-base);
+		text-decoration: none;
+		white-space: nowrap;
+		transition: background-color var(--dur-fast) var(--ease);
+	}
+
+	.hero-start-btn:hover {
+		background: var(--aqua-press);
+	}
+
+	.live-note {
+		margin: 0;
+		color: var(--ink-60);
+		font-size: var(--text-xs);
+		line-height: 1.5;
+	}
+
+	/* ---- Sections ---- */
+	.section-block {
+		padding-top: clamp(24px, 3.5vw, 36px);
+	}
+
+	.drafts-panel {
+		padding: clamp(20px, 3vw, 28px);
+		border: 1px solid rgb(242 176 30 / 35%);
+		border-radius: var(--radius-lg);
+		background: linear-gradient(180deg, var(--gold-tint) 0%, var(--surface) 140px);
+	}
+
+	.section-head {
 		display: flex;
 		flex-wrap: wrap;
+		align-items: flex-end;
+		justify-content: space-between;
 		gap: var(--space-3);
-		margin-top: var(--space-6);
+		margin-bottom: var(--space-5);
 	}
 
-	.disclosure {
-		max-width: 78ch;
-		margin-top: var(--space-6);
-		padding-top: var(--space-4);
+	.section-head h2 {
+		margin: 0;
+		font-size: clamp(1.35rem, 2.6vw, 1.75rem);
+	}
+
+	.head-link {
+		color: var(--aqua-deep);
+		font-size: var(--text-sm);
+		font-weight: 700;
+		text-decoration: none;
+	}
+
+	.head-link:hover {
+		text-decoration: underline;
+	}
+
+	/* ---- Filters Card ---- */
+	.filters-card {
+		display: grid;
+		gap: var(--space-4);
+		margin-bottom: clamp(24px, 3.5vw, 36px);
+		padding: clamp(16px, 2.5vw, 22px);
+		border: 1px solid var(--line);
+		border-radius: var(--radius-lg);
+		background: var(--surface);
+		box-shadow: var(--shadow-sm);
+	}
+
+	.filter-group {
+		display: grid;
+		gap: var(--space-2);
+	}
+
+	.island-group {
+		padding-top: var(--space-3);
 		border-top: 1px solid var(--line);
 	}
 
-	.filter-row {
-		display: grid;
-		gap: var(--space-3);
-		margin-bottom: var(--space-6);
+	.filter-label {
+		color: var(--ink-60);
+		font-size: 11px;
+		font-weight: 800;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+	}
+
+	.island-pills {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+	}
+
+	.island-pill {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		min-height: 36px;
+		padding: 0 12px;
+		border: 1px solid var(--border);
+		border-radius: var(--radius-full);
+		background: var(--paper);
+		color: var(--ink);
+		font-family: var(--font-body);
+		font-size: var(--text-xs);
+		font-weight: 600;
+		cursor: pointer;
+		transition:
+			border-color var(--dur-fast) var(--ease),
+			background-color var(--dur-fast) var(--ease);
+	}
+
+	.island-pill:hover {
+		border-color: var(--aqua-deep);
+		background: var(--aqua-tint);
+	}
+
+	.island-pill.active {
+		border-color: var(--ink);
+		background: var(--ink);
+		color: var(--paper);
+	}
+
+	.pill-count {
+		padding: 1px 6px;
+		border-radius: var(--radius-full);
+		background: rgb(12 27 26 / 8%);
+		font-size: 11px;
+		font-weight: 700;
+	}
+
+	.island-pill.active .pill-count {
+		background: rgb(251 247 238 / 18%);
+		color: var(--paper);
+	}
+
+	.filter-meta {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-2);
+		padding-top: var(--space-3);
+		border-top: 1px solid var(--line);
 	}
 
 	.showing {
 		margin: 0;
 		color: var(--ink-60);
 		font-size: var(--text-sm);
-		font-variant-numeric: tabular-nums;
 	}
 
-	.empty {
-		padding: var(--space-7) var(--space-6);
-		border: 1px dashed var(--border);
-		border-radius: var(--radius-md);
+	.showing strong {
+		color: var(--ink);
+	}
+
+	.reset-btn {
+		padding: 4px 12px;
+		border: 1px solid var(--border);
+		border-radius: var(--radius-full);
+		background: var(--paper);
+		color: var(--aqua-deep);
+		font-family: var(--font-body);
+		font-size: var(--text-xs);
+		font-weight: 700;
+		cursor: pointer;
+	}
+
+	.reset-btn:hover {
+		background: var(--aqua-tint);
+		border-color: var(--aqua-deep);
+	}
+
+	/* ---- Featured Spotlight Card ---- */
+	.spotlight-card {
+		position: relative;
+		display: grid;
+		margin-bottom: clamp(28px, 4vw, 44px);
+		border: 1px solid var(--line);
+		border-radius: var(--radius-lg);
+		background: var(--surface);
+		box-shadow: var(--shadow-md);
+		overflow: hidden;
+		transition:
+			border-color var(--dur-fast) var(--ease),
+			transform var(--dur-fast) var(--ease);
+	}
+
+	.spotlight-card:hover {
+		border-color: var(--aqua);
+		transform: translateY(-2px);
+	}
+
+	@media (min-width: 860px) {
+		.spotlight-card {
+			grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+		}
+	}
+
+	.spotlight-media {
+		position: relative;
+		aspect-ratio: 16 / 10;
+		background: var(--paper-2);
+		overflow: hidden;
+	}
+
+	@media (min-width: 860px) {
+		.spotlight-media {
+			aspect-ratio: auto;
+			min-height: 340px;
+		}
+	}
+
+	.spotlight-media img {
+		display: block;
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+		object-position: center 55%;
+	}
+
+	.spotlight-badges {
+		position: absolute;
+		top: var(--space-3);
+		left: var(--space-3);
+		right: var(--space-3);
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+	}
+
+	.featured-pill {
+		padding: 4px 11px;
+		border-radius: var(--radius-full);
+		background: var(--gold);
+		color: var(--ink);
+		font-size: var(--text-xs);
+		font-weight: 800;
+		box-shadow: 0 1px 4px rgb(12 27 26 / 16%);
+	}
+
+	.spotlight-body {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-4);
+		padding: clamp(22px, 3.5vw, 34px);
+	}
+
+	.spotlight-loc {
+		margin: 0;
+		color: var(--aqua-deep);
+		font-size: var(--text-xs);
+		font-weight: 800;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+	}
+
+	.spotlight-body h2 {
+		margin: 0;
+		font-size: clamp(1.45rem, 2.8vw, 2rem);
+		line-height: 1.14;
+	}
+
+	.spotlight-body h2 a {
+		color: inherit;
+		text-decoration: none;
+	}
+
+	.spotlight-body h2 a:hover {
+		color: var(--aqua-deep);
+	}
+
+	.spotlight-host {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+		margin: 0;
+		color: var(--ink-60);
+		font-size: var(--text-sm);
+	}
+
+	.spotlight-host strong {
+		color: var(--ink);
+	}
+
+	.spotlight-progress {
+		display: grid;
+		gap: 8px;
+		margin-top: auto;
+		padding-top: var(--space-2);
+	}
+
+	.spotlight-figures {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: var(--space-3);
+		color: var(--ink-60);
+		font-size: var(--text-sm);
+	}
+
+	.spotlight-figures strong {
+		color: var(--ink);
+		font-size: var(--text-base);
+	}
+
+	.spotlight-pct {
+		color: var(--aqua-deep);
+		font-weight: 800;
+	}
+
+	.spotlight-deadline {
+		margin: 0;
+		color: var(--ink-60);
+		font-size: var(--text-xs);
+		font-weight: 600;
+	}
+
+	.spotlight-cta {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 8px;
+		min-height: 48px;
+		padding: 0 22px;
+		border-radius: var(--radius-full);
+		background: var(--aqua-deep);
+		color: white;
+		font-weight: 700;
+		font-size: var(--text-base);
+		text-decoration: none;
+		align-self: flex-start;
+		transition: background-color var(--dur-fast) var(--ease);
+	}
+
+	.spotlight-cta:hover {
+		background: var(--aqua-press);
+	}
+
+	.spotlight-cta svg {
+		width: 18px;
+		height: 18px;
+		fill: none;
+		stroke: currentColor;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+		stroke-width: 2.2;
+	}
+
+	/* ---- Grid Header ---- */
+	.grid-header {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: var(--space-2) var(--space-4);
+		margin-bottom: var(--space-5);
+	}
+
+	.grid-header h2 {
+		margin: 0;
+		font-size: clamp(1.3rem, 2.4vw, 1.65rem);
+	}
+
+	.grid-hint {
+		margin: 0;
+		color: var(--ink-60);
+		font-size: var(--text-sm);
+	}
+
+	/* ---- Empty & Skeleton States ---- */
+	.empty-card {
+		display: grid;
+		justify-items: center;
+		gap: var(--space-3);
+		padding: clamp(32px, 5vw, 56px) var(--space-5);
+		border: 1px dashed var(--border-strong);
+		border-radius: var(--radius-lg);
+		background: var(--surface);
 		text-align: center;
 	}
 
-	.empty p {
+	.empty-card h2 {
 		margin: 0;
+		font-size: var(--text-xl);
+	}
+
+	.empty-card p {
+		margin: 0;
+		max-width: 44ch;
 		color: var(--ink-60);
 	}
 
-	@media (min-width: 720px) {
-		.filter-row {
+	.empty-actions {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: var(--space-3);
+		margin-top: var(--space-2);
+	}
+
+	.empty-cta,
+	.empty-secondary {
+		display: inline-flex;
+		min-height: 48px;
+		align-items: center;
+		justify-content: center;
+		padding: 0 22px;
+		border-radius: var(--radius-full);
+		font-family: var(--font-body);
+		font-size: var(--text-sm);
+		font-weight: 700;
+		text-decoration: none;
+		cursor: pointer;
+	}
+
+	.empty-cta {
+		border: 0;
+		background: var(--aqua-deep);
+		color: white;
+	}
+
+	.empty-secondary {
+		border: 1.5px solid var(--border-strong);
+		background: var(--paper);
+		color: var(--ink);
+	}
+
+	.skeleton-card {
+		border: 1px solid var(--line);
+		border-radius: var(--radius-lg);
+		background: var(--surface);
+		overflow: hidden;
+	}
+
+	.skeleton-photo {
+		aspect-ratio: 4 / 3;
+		background: var(--paper-2);
+	}
+
+	.skeleton-body {
+		display: grid;
+		gap: 10px;
+		padding: var(--space-5);
+	}
+
+	.skeleton-line {
+		height: 14px;
+		border-radius: var(--radius-full);
+		background: var(--paper-2);
+	}
+
+	.skeleton-line.short {
+		width: 42%;
+	}
+
+	.skeleton-line.mid {
+		width: 72%;
+	}
+
+	/* ---- Closing CTA Band ---- */
+	.closing-wrap {
+		padding-top: clamp(36px, 5vw, 56px);
+	}
+
+	.closing-cta {
+		display: grid;
+		gap: var(--space-5);
+		padding: clamp(24px, 4vw, 40px);
+		border-radius: var(--radius-lg);
+		background: var(--ink);
+		color: var(--paper);
+		box-shadow: var(--shadow-md);
+	}
+
+	@media (min-width: 760px) {
+		.closing-cta {
 			grid-template-columns: minmax(0, 1fr) auto;
 			align-items: center;
 		}
+	}
 
-		.showing {
-			justify-self: end;
-		}
+	.closing-eyebrow {
+		margin: 0 0 var(--space-2);
+		color: var(--gold);
+		font-size: var(--text-xs);
+		font-weight: 800;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+	}
+
+	.closing-cta h2 {
+		margin: 0 0 var(--space-2);
+		color: var(--paper);
+		font-size: clamp(1.45rem, 2.8vw, 2rem);
+	}
+
+	.closing-copy {
+		margin: 0;
+		max-width: 56ch;
+		color: rgb(251 247 238 / 78%);
+		font-size: var(--text-sm);
+		line-height: 1.55;
+	}
+
+	.closing-btn {
+		display: inline-flex;
+		min-height: 50px;
+		align-items: center;
+		justify-content: center;
+		padding: 0 26px;
+		border-radius: var(--radius-full);
+		background: var(--gold);
+		color: var(--ink);
+		font-weight: 800;
+		font-size: var(--text-base);
+		text-decoration: none;
+		white-space: nowrap;
+		justify-self: start;
+	}
+
+	.closing-btn:hover {
+		filter: brightness(0.95);
 	}
 </style>
