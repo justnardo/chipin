@@ -47,16 +47,23 @@
 		noneLabel?: string;
 	} = $props();
 
-	/** Banks, then the credit union, then wallets, then Other — a stable order
-	    that groups like with like without spending 90px on three headers. */
-	const KIND_ORDER = { bank: 0, 'credit-union': 1, wallet: 2 } as const;
-	const ordered = $derived(
-		[...channels].sort((a, b) => {
-			if (a.id === 'other') return 1;
-			if (b.id === 'other') return -1;
-			return KIND_ORDER[a.kind] - KIND_ORDER[b.kind];
-		})
+	/**
+	 * Lead with the six major Bahamian commercial banks (plus Other), matching
+	 * the home page's Local Rails section. Digital wallets and credit unions
+	 * appear in a compact "Coming soon" strip below unless already selected on
+	 * an existing record.
+	 */
+	const primaryChannels = $derived(
+		channels
+			.filter((c) => c.kind === 'bank' || (value !== '' && c.id === value))
+			.sort((a, b) => {
+				if (a.id === 'other') return 1;
+				if (b.id === 'other') return -1;
+				return 0;
+			})
 	);
+
+	const comingSoonChannels = $derived(channels.filter((c) => c.kind !== 'bank' && c.id !== value));
 
 	const KIND_LABEL = { bank: 'Bank', 'credit-union': 'Credit union', wallet: 'Wallet' } as const;
 </script>
@@ -67,14 +74,16 @@
 	aria-labelledby={labelledBy}
 	aria-required={!allowNone}
 >
-	{#each ordered as bank (bank.id)}
+	{#each primaryChannels as bank (bank.id)}
 		<label class="option" class:checked={value === bank.id}>
 			<input type="radio" name="bank-{labelledBy ?? 'picker'}" value={bank.id} bind:group={value} />
 			<BankMark {bank} size={variant === 'list' ? 'md' : 'sm'} />
 			<span class="text">
 				<span class="name">{variant === 'list' ? bank.name : bank.shortName}</span>
 				{#if variant === 'list'}
-					<span class="kind">{KIND_LABEL[bank.kind]}</span>
+					<span class="kind"
+						>{bank.id === 'other' ? 'Other local institution' : KIND_LABEL[bank.kind]}</span
+					>
 				{/if}
 			</span>
 			<svg class="tick" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5l4 4 8-9" /></svg>
@@ -89,6 +98,23 @@
 		</label>
 	{/if}
 </div>
+
+{#if comingSoonChannels.length > 0}
+	<div class="coming-soon" aria-label="Digital wallets and credit unions coming soon">
+		<div class="coming-soon-head">
+			<span class="coming-badge">Coming soon</span>
+			<span class="coming-note">Digital wallets &amp; local credit unions</span>
+		</div>
+		<ul class="coming-chips">
+			{#each comingSoonChannels as channel (channel.id)}
+				<li>
+					<BankMark bank={channel} size="sm" />
+					<span>{channel.shortName}</span>
+				</li>
+			{/each}
+		</ul>
+	</div>
+{/if}
 
 <!--
 	The app carried no user-facing affiliation notice at all — the only "no
@@ -225,10 +251,74 @@
 		visibility: visible;
 	}
 
+	.coming-soon {
+		display: grid;
+		gap: var(--space-2);
+		margin-top: var(--space-3);
+		padding: var(--space-3) var(--space-4);
+		border: 1px dashed var(--border);
+		border-radius: var(--radius-md);
+		background: var(--paper);
+	}
+
+	.coming-soon-head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px;
+	}
+
+	.coming-badge {
+		padding: 2px 9px;
+		border-radius: var(--radius-full);
+		background: var(--gold-tint);
+		color: #7c5200;
+		font-size: 11px;
+		font-weight: 800;
+		letter-spacing: 0.04em;
+		text-transform: uppercase;
+	}
+
+	.coming-note {
+		color: var(--ink-60);
+		font-size: var(--text-xs);
+		font-weight: 600;
+	}
+
+	.coming-chips {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.coming-chips li {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		padding: 4px 10px 4px 4px;
+		border: 1px solid var(--line);
+		border-radius: var(--radius-full);
+		background: var(--surface);
+		color: var(--ink-60);
+		font-size: var(--text-xs);
+		font-weight: 600;
+		opacity: 0.88;
+	}
+
+	.coming-chips :global(.chip) {
+		width: 22px;
+		height: 22px;
+		border-radius: 50%;
+	}
+
 	.affiliation {
 		margin: var(--space-2) 0 0;
 		color: var(--ink-60);
 		font-size: var(--text-xs);
+		line-height: 1.45;
 	}
 
 	/* The opt-out has no mark, so keep its label in the same column as the rest. */
