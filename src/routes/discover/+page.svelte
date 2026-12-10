@@ -50,6 +50,7 @@
 		hostAvatar: string;
 		hostKind: 'person' | 'organisation';
 		hostVerified: boolean;
+		hostVerifiedKind: 'person' | 'organisation';
 		endsAt: string | undefined;
 	};
 
@@ -69,6 +70,7 @@
 			hostAvatar: entry.hostAvatar ?? '',
 			hostKind: entry.hostKind ?? 'person',
 			hostVerified: entry.hostVerified === true,
+			hostVerifiedKind: entry.hostVerifiedKind ?? 'person',
 			endsAt: entry.endsAt
 		};
 	}

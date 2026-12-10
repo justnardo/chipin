@@ -4,16 +4,36 @@
 -- and community organisations can earn the "Verified organisation" badge with
 -- supporting organisation proof alongside an authorised officer's ID + selfie,
 -- and lets reviewers record whether the verified legal/organisation name matches
--- the host's receiving bank account name.
+-- the host's active receiving bank account names.
 --
--- All RPC additions use default parameters so existing callers and SQL tests
--- continue to work without breaking changes.
+-- Security invariants:
+-- 1. Badge tier comes from reviewer-controlled `hosts.verified_kind` /
+--    `campaigns.host_verified_kind`, NEVER from user-editable `hosts.kind`.
+-- 2. Authorised review agents (`public.is_reviewer()`) as well as owners can
+--    write verification results via `review_verification()`, while direct host
+--    updates to `verified_kind` or `bank_name_matched` are rejected.
+-- 3. New campaigns start with `host_bank_matched = false` until their receiving
+--    accounts are reviewed, and any receiving-account change invalidates
+--    `campaigns.host_bank_matched` and `hosts.bank_name_matched`.
 
 alter table public.hosts
+	add column if not exists verified_kind text
+		check (verified_kind in ('person', 'organisation')),
 	add column if not exists bank_name_matched boolean not null default false;
 
 alter table public.campaigns
+	add column if not exists host_verified_kind text
+		check (host_verified_kind in ('person', 'organisation')),
 	add column if not exists host_bank_matched boolean not null default false;
+
+-- Backfill any hosts/campaigns already verified prior to this migration.
+update public.hosts
+set verified_kind = 'person'
+where verified_at is not null and verified_kind is null;
+
+update public.campaigns
+set host_verified_kind = 'person'
+where host_verified = true and host_verified_kind is null;
 
 alter table public.host_verifications
 	add column if not exists verification_kind text not null default 'person'
@@ -23,12 +43,16 @@ alter table public.host_verifications
 	add column if not exists org_doc_path text unique,
 	add column if not exists bank_name_matched boolean not null default false;
 
--- Prevent hosts from setting bank_name_matched directly (mirrors verified_at guard).
+-- Prevent hosts from setting verified_kind or bank_name_matched directly,
+-- while permitting authorised reviewers (owner + agent) and system triggers.
 create or replace function private.protect_host_verification_columns()
 returns trigger language plpgsql set search_path = '' as $$
 begin
-	if auth.uid() is not null and not public.is_admin() then
-		if new.bank_name_matched is distinct from old.bank_name_matched then
+	if auth.uid() is not null
+		and not public.is_reviewer()
+		and coalesce(current_setting('chipin.verification_write', true), '') <> 'on' then
+		if new.bank_name_matched is distinct from old.bank_name_matched
+			or new.verified_kind is distinct from old.verified_kind then
 			perform private.fail('not_allowed');
 		end if;
 	end if;
@@ -41,7 +65,9 @@ create trigger hosts_protect_bank_match
 	before update on public.hosts
 	for each row execute function private.protect_host_verification_columns();
 
--- Mirror host_bank_matched onto newly inserted campaigns alongside host_verified.
+-- Mirror host_verified and host_verified_kind onto newly inserted campaigns,
+-- but always start host_bank_matched as false until the campaign's accounts
+-- are actually reviewed.
 create or replace function private.on_campaign_insert()
 returns trigger language plpgsql set search_path = '' as $$
 begin
@@ -54,15 +80,38 @@ begin
 	new.published_at := null;
 	select
 		coalesce(h.verified_at is not null, false),
-		coalesce(h.bank_name_matched, false),
+		case when h.verified_at is not null then coalesce(h.verified_kind, 'person') else null end,
 		h.avatar_path,
 		coalesce(h.kind, 'person')
-	into new.host_verified, new.host_bank_matched, new.host_avatar_path, new.host_kind
+	into new.host_verified, new.host_verified_kind, new.host_avatar_path, new.host_kind
 	from public.hosts h where h.id = new.host_id;
 	new.host_verified := coalesce(new.host_verified, false);
-	new.host_bank_matched := coalesce(new.host_bank_matched, false);
+	new.host_bank_matched := false;
 	new.host_kind := coalesce(new.host_kind, 'person');
 	return new;
+end;
+$$;
+
+-- Invalidate bank-name matches whenever a campaign's receiving accounts change.
+create or replace function private.on_receiving_accounts_change() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare
+	c public.campaigns;
+begin
+	select * into c from public.campaigns where id = new.campaign_id for update;
+	update public.campaigns
+	set accounts_version = accounts_version + 1,
+		host_bank_matched = false
+	where id = c.id;
+	perform set_config('chipin.verification_write', 'on', true);
+	update public.hosts set bank_name_matched = false where id = c.host_id and bank_name_matched = true;
+	if c.status = 'active' then
+		insert into public.campaign_events (campaign_id, actor_kind, actor_id, from_status, to_status, reason)
+		values (c.id, 'system', auth.uid(), 'active', 'paused',
+			'Receiving accounts changed; paused until reviewed again.');
+		update public.campaigns set status = 'paused' where id = c.id;
+	end if;
+	return null;
 end;
 $$;
 
@@ -198,13 +247,13 @@ begin
 end;
 $$;
 
--- Host verification status: includes kind and bank_name_matched.
+-- Host verification status: exposes reviewer-controlled verified_kind and bank_name_matched.
 create or replace function public.host_verification_status()
 returns jsonb language sql stable security definer set search_path = '' as $$
 	select jsonb_build_object(
 		'verified', h.verified_at is not null,
 		'verified_at', h.verified_at,
-		'kind', coalesce(h.kind, 'person'),
+		'verified_kind', case when h.verified_at is not null then coalesce(h.verified_kind, 'person') else null end,
 		'bank_name_matched', coalesce(h.bank_name_matched, false),
 		'latest', (select jsonb_build_object(
 				'id', v.id,
@@ -221,7 +270,7 @@ returns jsonb language sql stable security definer set search_path = '' as $$
 	from public.hosts h where h.id = auth.uid();
 $$;
 
--- Reviewer queue: exposes organisation details + host receiving account names for name-match check.
+-- Reviewer queue: exposes organisation details + host active receiving account names.
 drop function if exists public.admin_list_verifications(text);
 create function public.admin_list_verifications(p_status text default 'pending')
 returns table(
@@ -259,7 +308,7 @@ $$;
 revoke all on function public.admin_list_verifications(text) from public, anon;
 grant execute on function public.admin_list_verifications(text) to authenticated;
 
--- Review verification: records bank_name_matched and promotes organisation kind when approved.
+-- Review verification: records reviewer-controlled verified_kind and bank_name_matched.
 drop function if exists public.review_verification(uuid, text, text, jsonb);
 create function public.review_verification(
 	p_verification_id uuid,
@@ -340,16 +389,23 @@ begin
 		then 'Verified organisation' else 'Verified host' end;
 
 	if p_decision = 'approve' then
+		perform set_config('chipin.verification_write', 'on', true);
 		update public.hosts set
 			verified_at = now(),
-			bank_name_matched = matched,
-			kind = case when v.verification_kind = 'organisation' then 'organisation' else kind end
+			verified_kind = v.verification_kind,
+			bank_name_matched = matched
 		where id = h.id;
-		update public.campaigns set
+		update public.campaigns c set
 			host_verified = true,
-			host_bank_matched = matched,
-			host_kind = case when v.verification_kind = 'organisation' then 'organisation' else host_kind end
-		where host_id = h.id;
+			host_verified_kind = v.verification_kind,
+			host_bank_matched = case
+				when matched and exists (
+					select 1 from public.receiving_accounts a
+					where a.campaign_id = c.id and a.retired_at is null
+				) then true
+				else false
+			end
+		where c.host_id = h.id;
 		perform private.notify_user(h.id, 'verification_approved', 'You now have the ' || badge_name || ' badge',
 			'Your check is complete and the ' || badge_name || ' badge now shows on your campaigns. '
 				|| 'Your verification documents have been scheduled for immediate deletion.',
@@ -368,7 +424,7 @@ $$;
 revoke all on function public.review_verification(uuid, text, text, jsonb, boolean) from public, anon;
 grant execute on function public.review_verification(uuid, text, text, jsonb, boolean) to authenticated;
 
--- Revocation also clears bank_name_matched / host_bank_matched.
+-- Revocation clears verified_at, verified_kind, and bank_name_matched.
 create or replace function public.admin_revoke_verification(p_host_id uuid, p_reason text)
 returns void language plpgsql security definer set search_path = '' as $$
 begin
@@ -378,14 +434,38 @@ begin
 	if p_reason is null or char_length(btrim(p_reason)) < 5 then
 		perform private.fail('reason_required');
 	end if;
-	update public.hosts set verified_at = null, bank_name_matched = false
+	perform set_config('chipin.verification_write', 'on', true);
+	update public.hosts set verified_at = null, verified_kind = null, bank_name_matched = false
 	where id = p_host_id and verified_at is not null;
 	if not found then
 		perform private.fail('not_verified');
 	end if;
-	update public.campaigns set host_verified = false, host_bank_matched = false where host_id = p_host_id;
+	update public.campaigns
+	set host_verified = false, host_verified_kind = null, host_bank_matched = false
+	where host_id = p_host_id;
 	perform private.log_admin_action('admin', 'verification_revoked', 'host', p_host_id, btrim(p_reason));
 end;
+$$;
+
+-- Expose reviewer-controlled host_verified_kind & host_bank_matched on team pages.
+create or replace function public.team_page(p_slug text) returns jsonb
+language sql stable security definer set search_path = '' as $$
+	select private.team_page_json(t) || jsonb_build_object(
+		'campaign', jsonb_build_object(
+			'slug', c.slug, 'title', c.title, 'status', c.status,
+			'cover_image', c.cover_image, 'cover_alt', c.cover_alt,
+			'host_display_name', c.host_display_name,
+			'host_verified', c.host_verified,
+			'host_verified_kind', c.host_verified_kind,
+			'host_bank_matched', c.host_bank_matched,
+			'host_avatar_path', c.host_avatar_path,
+			'host_kind', c.host_kind,
+			'goal_cents', c.goal_cents, 'attested_cents', c.attested_cents),
+		'is_mine', t.owner_id = auth.uid())
+	from public.team_pages t
+	join public.campaigns c on c.id = t.campaign_id
+	where t.slug = p_slug and public.campaign_is_public(c.status)
+		and (t.hidden_at is null or t.owner_id = auth.uid() or public.is_campaign_team(c.id));
 $$;
 
 -- Purge all uploaded verification files including optional org_doc_path.

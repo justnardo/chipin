@@ -56,6 +56,8 @@ export type CampaignView = PrototypeCampaign & {
 	allowTeamPages?: boolean;
 	/** ChipIn checked the host's ID. Live only. */
 	hostVerified?: boolean;
+	/** Reviewer-controlled verification tier (never derived from editable hostKind). */
+	hostVerifiedKind?: 'person' | 'organisation';
 	/** Reviewer confirmed the receiving bank account name matches the verified host/org. */
 	hostBankMatched?: boolean;
 };
@@ -359,6 +361,7 @@ export type CardCampaign = PrototypeCampaign & {
 	status?: string;
 	reviewNote?: string;
 	hostVerified?: boolean;
+	hostVerifiedKind?: 'person' | 'organisation';
 	role?: 'owner' | 'cohost';
 };
 

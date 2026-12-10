@@ -32,7 +32,7 @@ type Db = SupabaseClient;
 const CAMPAIGN_COLUMNS =
 	'id, slug, host_id, title, story, goal_cents, category, island, location, host_display_name, ' +
 	'cover_image, cover_image_wide, cover_alt, status, attested_cents, published_at, created_at, ' +
-	'host_verified, host_avatar_path, host_kind, expires_at, allow_team_pages';
+	'host_verified, host_verified_kind, host_bank_matched, host_avatar_path, host_kind, expires_at, allow_team_pages';
 
 /** Statuses a donor may browse. Paused/closed pages still open by link. */
 const LISTED_STATUSES = ['active', 'goal_met'];

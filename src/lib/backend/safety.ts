@@ -180,7 +180,7 @@ export type HostVerification = {
 type StatusJson = {
 	verified: boolean;
 	verified_at: string | null;
-	kind?: VerificationKind;
+	verified_kind?: VerificationKind | null;
 	bank_name_matched?: boolean;
 	latest: {
 		status: string;
@@ -200,7 +200,7 @@ export async function fetchVerification(db: Db): Promise<HostVerification> {
 	return {
 		verified: json?.verified === true,
 		verifiedAt: json?.verified_at ?? null,
-		kind: json?.kind ?? latest?.verification_kind ?? 'person',
+		kind: json?.verified_kind ?? latest?.verification_kind ?? 'person',
 		bankNameMatched: json?.bank_name_matched === true,
 		state,
 		submittedAt: latest?.submitted_at ?? null,

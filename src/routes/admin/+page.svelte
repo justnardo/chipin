@@ -418,7 +418,10 @@
 							c.island ?? 'other'
 						]}
 						· {c.location || 'No location'} · Goal {formatGoal(c.goalCents)}
-						{#if c.hostVerified}· <strong>Verified host</strong>{/if}
+						{#if c.hostVerified}·
+							<strong>
+								{c.hostVerifiedKind === 'organisation' ? 'Verified organisation' : 'Verified host'}
+							</strong>{/if}
 					</p>
 
 					<details>

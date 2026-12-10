@@ -633,6 +633,7 @@
 							hostAvatar={campaign.hostAvatar}
 							hostKind={campaign.hostKind}
 							hostVerified={campaign.hostVerified}
+							hostVerifiedKind={campaign.hostVerifiedKind}
 							endsAt={campaign.endsAt}
 						/>
 					{/each}
@@ -654,6 +655,7 @@
 						hostAvatar={campaign.hostAvatar}
 						hostKind={campaign.hostKind}
 						hostVerified={campaign.hostVerified}
+						hostVerifiedKind={campaign.hostVerifiedKind}
 						endsAt={campaign.endsAt}
 					/>
 				{/each}

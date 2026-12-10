@@ -48,6 +48,8 @@ export type CampaignRow = {
 	created_at: string;
 	/** True once ChipIn has checked the host's ID. Older rows may not carry it. */
 	host_verified?: boolean;
+	/** Reviewer-controlled verification tier (never derived from editable profile kind). */
+	host_verified_kind?: 'person' | 'organisation' | null;
 	/** True once a reviewer confirmed the receiving account name matches the verified host/org. */
 	host_bank_matched?: boolean;
 	host_avatar_path?: string | null;
@@ -160,6 +162,8 @@ export type LiveCampaign = PrototypeCampaign & {
 	attestedCents: number;
 	/** ChipIn has checked who the host is. It says nothing about how money is used. */
 	hostVerified: boolean;
+	/** Reviewer-controlled verification tier ('person' | 'organisation'). */
+	hostVerifiedKind: 'person' | 'organisation';
 	/** Reviewer confirmed the receiving bank account name matches the verified host/org. */
 	hostBankMatched: boolean;
 	/** Host view only: what the reviewer wrote when they declined or paused it. */
@@ -250,6 +254,7 @@ export function mapCampaign(row: CampaignRow, accounts: ReceivingAccount[] = [])
 		status: row.status,
 		attestedCents: row.attested_cents,
 		hostVerified: row.host_verified === true,
+		hostVerifiedKind: row.host_verified_kind === 'organisation' ? 'organisation' : 'person',
 		hostBankMatched: row.host_bank_matched === true
 	};
 }

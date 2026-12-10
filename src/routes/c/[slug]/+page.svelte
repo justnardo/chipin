@@ -238,7 +238,7 @@
 							{#if campaign.hostVerified}
 								<VerifiedBadge
 									size="sm"
-									kind={campaign.hostKind}
+									kind={campaign.hostVerifiedKind ?? 'person'}
 									bankMatched={campaign.hostBankMatched}
 								/>
 							{/if}
