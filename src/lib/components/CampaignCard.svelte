@@ -61,7 +61,7 @@
 			These two attributes are the source's nominal dimensions — the wrapper's
 			aspect-ratio is what actually reserves the space, so there is no shift.
 		-->
-		<img src={image} alt={imageAlt} loading="lazy" width="935" height="935" />
+		<img src={image} alt={imageAlt} loading="lazy" width="832" height="832" />
 		<StatusChip label={category} tone="active" />
 		{#if hostVerified}
 			<span class="verified">
@@ -152,9 +152,9 @@
 		width: 100%;
 		height: 100%;
 		object-fit: cover;
-		/* Biased above centre: people sit in the upper two-thirds of these scenes
-		   and tables and pavement fill the bottom of the frame. */
-		object-position: center 42%;
+		/* Biased slightly below centre: people, tables, and storybooks sit in the
+		   middle-to-lower two-thirds of these scenes while ceilings and sky occupy the top. */
+		object-position: center 58%;
 		transition: transform 320ms var(--ease);
 	}
 

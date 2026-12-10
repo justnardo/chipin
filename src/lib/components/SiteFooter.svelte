@@ -22,7 +22,7 @@
 	 * on the live site. Live keeps the photo attribution and drops that claim.
 	 */
 	const disclosure = liveMode
-		? 'Stock photography: Nassau preschool children via Wikimedia Commons; other scenes are illustrative and are not pictures of the campaigns they appear on.'
+		? 'Illustrative cover imagery — scenes are illustrative and are not photographs of the campaigns they appear on.'
 		: PROTOTYPE_PHOTO_DISCLOSURE;
 
 	/**

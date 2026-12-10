@@ -1,43 +1,50 @@
 <script lang="ts">
 	/**
-	 * The home page.
+	 * The home page — GoFundMe-inspired photography-first community showcase,
+	 * built entirely in ChipIn's Warm Paper, Ink, Aquamarine & Gold identity.
 	 *
-	 * Built around one idea, said six ways: your money goes straight from your
-	 * bank to the host's, and ChipIn keeps the page. No stock photographs of
-	 * strangers; the drawings and the moving sea are ChipIn's own, and the only
-	 * photos are the covers hosts chose for their campaigns.
-	 *
-	 *   1. Hero: the promise, on the night sea, beside an example campaign.
-	 *   2. A moving strip of the facts that matter.
-	 *   3. "What moves you?": causes by type, not by island.
-	 *   4. Open campaigns.
-	 *   5. Where the money goes: the path that never passes through ChipIn.
-	 *   6. Every Bahamian bank.
-	 *   7. For hosts: WhatsApp kit, co-hosts, team pages, the app.
-	 *   8. Why a ChipIn page is worth trusting, and what it cannot promise.
-	 *   9. Questions.
-	 *  10. Start.
+	 *   1. Orbit Hero: warm paper stage with 6 circular real-photo cause medallions
+	 *      framed by subtle progress rings around the headline and coin motif.
+	 *   2. Trust & proof strip: the four facts that matter, calm and direct.
+	 *   3. Discover fundraisers: category tabs + asymmetric GoFundMe-style
+	 *      spotlight grid (1 tall flagship feature + 2x2 real-photo grid).
+	 *   4. How ChipIn works: interactive 3-step walkthrough paired with real
+	 *      Bahamian photography + direct bank path + every Bahamian bank mark.
+	 *   5. Causes: 6 real-photo editorial category cards.
+	 *   6. Built for how The Bahamas gives (Ink band): real-photo mosaic,
+	 *      4 trust commitments, honest disclaimer, and 3 host tools.
+	 *   7. Straight answers: two-column FAQ.
+	 *   8. Closing photo CTA banner.
 	 */
 	import { browser } from '$app/environment';
 	import { asset, resolve } from '$app/paths';
+	import Avatar from '$lib/components/Avatar.svelte';
 	import BankMark from '$lib/components/BankMark.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import CampaignCard from '$lib/components/CampaignCard.svelte';
-	import CauseArt from '$lib/components/CauseArt.svelte';
 	import FaqAccordion from '$lib/components/FaqAccordion.svelte';
 	import MoneyPath from '$lib/components/MoneyPath.svelte';
+	import ProgressCoinBar from '$lib/components/ProgressCoinBar.svelte';
 	import SiteFooter from '$lib/components/SiteFooter.svelte';
 	import SiteHeader from '$lib/components/SiteHeader.svelte';
-	import TideScene from '$lib/components/TideScene.svelte';
+	import StatusChip from '$lib/components/StatusChip.svelte';
+	import { deadlineLabel } from '$lib/deadline';
 	import { BANK_CHANNELS } from '$lib/prototype/banks';
 	import { catalogueCards } from '$lib/prototype/campaigns';
-	import { PROTOTYPE_PHOTO_DISCLOSURE } from '$lib/prototype/photos';
+	import {
+		PROTOTYPE_PHOTO_DISCLOSURE,
+		photoAlt,
+		photoSrc,
+		type PrototypePhotoId
+	} from '$lib/prototype/photos';
 	import { dataMode, loadListedCampaigns, type CardCampaign } from '$lib/data';
 
 	const live = dataMode === 'live';
 
 	let cards = $state<CardCampaign[]>(live ? [] : catalogueCards());
 	let cardsLoaded = $state(!live);
+	let activeCategory = $state<string>('All');
+	let activeStep = $state<0 | 1 | 2>(0);
 
 	$effect(() => {
 		if (!browser || !live) return;
@@ -47,65 +54,205 @@
 			.finally(() => (cardsLoaded = true));
 	});
 
-	const shown = $derived(cards.slice(0, 6));
+	const filterCategories = $derived.by(() => {
+		const present = new Set(cards.map((c) => c.category));
+		const ordered = ['Community', 'Education', 'Emergency', 'Medical', 'Funeral', 'Other'].filter(
+			(cat) => present.has(cat as CardCampaign['category'])
+		);
+		return ['All', ...ordered];
+	});
 
-	/** Only Rainbow has a page in the prototype; the rest are preview cards. */
+	const filteredCards = $derived(
+		activeCategory === 'All' ? cards : cards.filter((c) => c.category === activeCategory)
+	);
+
+	/**
+	 * In "All" mode with 5+ campaigns, render GoFundMe's balanced asymmetric
+	 * spotlight: 1 flagship feature card on the left + 4 cards in a 2x2 grid on
+	 * the right (zero orphan slots). Filtered tabs switch to a clean 3-up grid.
+	 */
+	const useSpotlight = $derived(activeCategory === 'All' && filteredCards.length >= 5);
+	const featured = $derived(useSpotlight ? filteredCards[0] : null);
+	const gridCards = $derived(useSpotlight ? filteredCards.slice(1, 5) : filteredCards.slice(0, 6));
+
 	function hrefFor(entry: CardCampaign): string | undefined {
 		if (live) return resolve('/c/[slug]', { slug: entry.slug });
 		return entry.hasPage ? resolve('/c/rainbow') : undefined;
 	}
 
-	/* ---- Hero example: counts up once, then a gift pops in. ---------------- */
-	const EXAMPLE_GOAL = 6000;
-	const EXAMPLE_RAISED = 3840;
-	let raised = $state(0);
-	let gifted = $state(false);
-
-	$effect(() => {
-		if (!browser) return;
-		const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-		if (still) {
-			raised = EXAMPLE_RAISED;
-			gifted = true;
-			return;
-		}
-		const start = performance.now() + 500;
-		const length = 1600;
-		let frame = 0;
-		const tick = (now: number) => {
-			const t = Math.min(1, Math.max(0, (now - start) / length));
-			raised = Math.round(EXAMPLE_RAISED * (1 - Math.pow(1 - t, 3)));
-			if (t < 1) frame = requestAnimationFrame(tick);
-			else setTimeout(() => (gifted = true), 350);
-		};
-		frame = requestAnimationFrame(tick);
-		return () => cancelAnimationFrame(frame);
-	});
-
-	const shownRaised = $derived(gifted ? EXAMPLE_RAISED + 50 : raised);
-	const pct = $derived(Math.round((shownRaised / EXAMPLE_GOAL) * 100));
-
-	const ticker = [
-		'No platform fees',
-		'Straight to the host’s bank',
-		'Every campaign checked by a person',
-		'Works with every Bahamian bank',
-		'Share it on WhatsApp',
-		'From Grand Bahama to Inagua'
-	];
-
-	const causes = [
-		{ id: 'Medical', label: 'Medical', line: 'Surgery, treatment abroad' },
-		{ id: 'Community', label: 'Community & church', line: 'Roofs, parks, clubs' },
-		{ id: 'Education', label: 'School & youth', line: 'Fees, teams, trips' },
-		{ id: 'Funeral', label: 'Funerals', line: 'A dignified goodbye' },
-		{ id: 'Emergency', label: 'Storm & emergency', line: 'Rebuild after the worst' },
-		{ id: 'Other', label: 'Something else', line: 'Dreams and good ideas' }
-	] as const;
-
 	function causeHref(id: string): string {
 		return `${resolve('/discover')}?cause=${encodeURIComponent(id)}`;
 	}
+
+	const money = new Intl.NumberFormat('en-BS', {
+		style: 'currency',
+		currency: 'BSD',
+		maximumFractionDigits: 0
+	});
+
+	/* ---- Hero real-photo cause medallions (GoFundMe-inspired orbit) -------- */
+	type Medallion = {
+		id: PrototypePhotoId;
+		label: string;
+		cause: string;
+		pct: number;
+		pos: string;
+		side: 'left' | 'right';
+		size: 'sm' | 'md' | 'lg';
+		ringColor: 'aqua' | 'gold';
+	};
+
+	const heroMedallions: readonly Medallion[] = [
+		{
+			id: 'care',
+			label: 'Medical',
+			cause: 'Medical',
+			pct: 74,
+			pos: 'center 35%',
+			side: 'left',
+			size: 'md',
+			ringColor: 'aqua'
+		},
+		{
+			id: 'friends',
+			label: 'Community',
+			cause: 'Community',
+			pct: 66,
+			pos: 'center 58%',
+			side: 'left',
+			size: 'lg',
+			ringColor: 'gold'
+		},
+		{
+			id: 'reading',
+			label: 'Education',
+			cause: 'Education',
+			pct: 53,
+			pos: 'center 48%',
+			side: 'left',
+			size: 'sm',
+			ringColor: 'aqua'
+		},
+		{
+			id: 'food',
+			label: 'Emergency',
+			cause: 'Emergency',
+			pct: 73,
+			pos: 'center 38%',
+			side: 'right',
+			size: 'md',
+			ringColor: 'gold'
+		},
+		{
+			id: 'gathering',
+			label: 'Youth sports',
+			cause: 'Education',
+			pct: 42,
+			pos: 'center 42%',
+			side: 'right',
+			size: 'lg',
+			ringColor: 'aqua'
+		},
+		{
+			id: 'memorial',
+			label: 'Memorials',
+			cause: 'Funeral',
+			pct: 81,
+			pos: 'center 55%',
+			side: 'right',
+			size: 'sm',
+			ringColor: 'gold'
+		}
+	];
+
+	const leftMedallions = heroMedallions.filter((m) => m.side === 'left');
+	const rightMedallions = heroMedallions.filter((m) => m.side === 'right');
+
+	/* ---- Interactive 3-step "How it works" walkthrough --------------------- */
+	const steps = [
+		{
+			n: '01',
+			title: 'Start your page in five minutes',
+			body: 'Share your story, pick a cover photo, and list the Bahamian bank or Sand Dollar accounts you already use. A real person at ChipIn reviews every page before it goes live.',
+			photo: 'kitchen' as PrototypePhotoId,
+			photoPos: 'center 55%',
+			badge: 'Step 1 · Host setup',
+			captionTitle: 'Fit out the Fox Hill community kitchen',
+			captionMeta: 'Bank of The Bahamas + Sand Dollar linked · BSD $3,500 goal'
+		},
+		{
+			n: '02',
+			title: 'Share straight to WhatsApp',
+			body: 'Send a ready-made message and a live Status image to family chats, church groups, and neighbours. Supporters open your page, pick their own bank, and transfer directly.',
+			photo: 'gathering' as PrototypePhotoId,
+			photoPos: 'center 42%',
+			badge: 'Step 2 · One-tap WhatsApp kit',
+			captionTitle: 'Netball kits for Marsh Harbour',
+			captionMeta: '“Just sent $40 from my RBC — go team!” · Shared to 3 WhatsApp groups'
+		},
+		{
+			n: '03',
+			title: 'Confirm gifts straight from your bank',
+			body: 'Money never passes through ChipIn. When a transfer lands in your account, tap confirm and your public coin-bar moves honestly — no chasing screenshots in group chats.',
+			photo: 'friends' as PrototypePhotoId,
+			photoPos: 'center 58%',
+			badge: 'Step 3 · Host-confirmed ledger',
+			captionTitle: 'Reopen the Rainbow Community Centre',
+			captionMeta: 'BSD $5,240 marked received by the host of BSD $8,000 goal'
+		}
+	] as const;
+
+	/* ---- Real-photo cause categories --------------------------------------- */
+	const causeCards: ReadonlyArray<{
+		id: string;
+		label: string;
+		line: string;
+		photo: PrototypePhotoId;
+		pos: string;
+	}> = [
+		{
+			id: 'Medical',
+			label: 'Medical & family care',
+			line: 'Surgery, specialist care abroad, recovery at home',
+			photo: 'care',
+			pos: 'center 35%'
+		},
+		{
+			id: 'Community',
+			label: 'Community & church',
+			line: 'Parish roofs, community halls, neighbourhood tables',
+			photo: 'table',
+			pos: 'center 62%'
+		},
+		{
+			id: 'Education',
+			label: 'School & youth',
+			line: 'Reading rooms, tuition fees, uniforms and team trips',
+			photo: 'reading',
+			pos: 'center 50%'
+		},
+		{
+			id: 'Funeral',
+			label: 'Funerals & memorials',
+			line: 'A dignified goodbye without chasing pledges in chats',
+			photo: 'memorial',
+			pos: 'center 58%'
+		},
+		{
+			id: 'Emergency',
+			label: 'Storm & emergency',
+			line: 'Food cupboards, roof repairs and rebuilding after storms',
+			photo: 'food',
+			pos: 'center 42%'
+		},
+		{
+			id: 'Other',
+			label: 'Markets, cookouts & dreams',
+			line: 'Community kitchens, local growers and bright ideas',
+			photo: 'produce',
+			pos: 'center 60%'
+		}
+	];
 
 	const banks = BANK_CHANNELS.filter((b) => b.id !== 'other');
 
@@ -113,22 +260,22 @@
 		{
 			n: '01',
 			title: 'A person checks every campaign',
-			body: 'Before a page goes live, someone at ChipIn reviews the story and the bank details it asks you to send to.'
+			body: 'Before a page goes live, someone at ChipIn reviews the story and the bank details it asks supporters to send to.'
 		},
 		{
 			n: '02',
 			title: 'Hosts can verify who they are',
-			body: 'A verified badge means ChipIn checked the host’s ID. You can see it right beside their name.'
+			body: 'A verified host badge means ChipIn checked the host’s ID. You can see it right beside their name on every card.'
 		},
 		{
 			n: '03',
 			title: 'Only confirmed money counts',
-			body: 'The total moves when the host confirms a gift arrived, and the page says so. No made-up numbers.'
+			body: 'The coin-bar moves only when the host marks a gift received in their bank, and the page says so plainly.'
 		},
 		{
 			n: '04',
 			title: 'ChipIn never holds the money',
-			body: 'There is no ChipIn balance and nothing to withdraw, so there is nothing for anyone to run off with.'
+			body: 'There is no ChipIn balance and nothing to wait to withdraw. Every dollar travels straight from donor to host.'
 		}
 	];
 
@@ -165,138 +312,304 @@
 				'The host checked their account and marked your gift as arrived. It is their record, shown honestly as theirs. ChipIn cannot see inside the banks, so it never calls a transfer “verified”.'
 		}
 	];
+
+	/** SVG circle circumference for radius 58 (viewBox 0 0 124 124). */
+	const RING_C = 2 * Math.PI * 58;
 </script>
 
 <svelte:head>
 	<title>ChipIn | Everybody puts something in</title>
 	<meta
 		name="description"
-		content="Raise money with your people, straight to your own bank. Free Bahamian fundraising pages for medical bills, funerals, churches, schools and storm relief."
+		content="Raise money with your people, straight to your own Bahamian bank. Free fundraising pages for medical bills, funerals, churches, schools and storm relief."
 	/>
 </svelte:head>
 
 <SiteHeader
-	overHero
 	links={[
-		{ label: 'Causes', href: '#causes' },
+		{ label: 'Fundraisers', href: '#campaigns' },
 		{ label: 'How it works', href: '#how' },
-		{ label: 'For hosts', href: '#hosts' }
+		{ label: 'Causes', href: '#causes' },
+		{ label: 'Trust', href: '#trust' }
 	]}
 />
 
 <main>
-	<!-- 1. Hero ------------------------------------------------------------ -->
-	<section class="hero on-dark" aria-labelledby="hero-heading">
-		<div class="stars" aria-hidden="true"></div>
-		<div class="shell hero-grid">
-			<div class="hero-copy">
-				<p class="kicker"><span class="pulse" aria-hidden="true"></span>Made for The Bahamas</p>
+	<!-- 1. GoFundMe-inspired Orbit Hero with real Bahamian photography ------- -->
+	<section class="hero" aria-labelledby="hero-heading">
+		<div class="shell hero-stage">
+			<div class="orbit orbit-left" aria-label="Popular causes">
+				{#each leftMedallions as item, idx (item.id)}
+					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved in causeHref -->
+					<a class="medallion sz-{item.size} pos-l-{idx}" href={causeHref(item.cause)}>
+						<span class="ring-frame">
+							<svg class="ring-svg" viewBox="0 0 124 124" aria-hidden="true">
+								<circle class="ring-track" cx="62" cy="62" r="58" />
+								<circle
+									class="ring-fill {item.ringColor}"
+									cx="62"
+									cy="62"
+									r="58"
+									stroke-dasharray={RING_C}
+									stroke-dashoffset={RING_C * (1 - item.pct / 100)}
+								/>
+							</svg>
+							<img
+								src={photoSrc(item.id, 'square')}
+								alt={photoAlt(item.id)}
+								width="832"
+								height="832"
+								style:object-position={item.pos}
+								fetchpriority="high"
+							/>
+						</span>
+						<span class="medallion-tag">{item.label}</span>
+					</a>
+				{/each}
+			</div>
+
+			<div class="hero-center">
+				<p class="eyebrow">The Bahamas · Direct community fundraising</p>
 				<h1 id="hero-heading">
 					Everybody puts something <span class="in"
-						>ı<span class="dot" aria-hidden="true"></span>n</span
+						>ı<span class="coin" aria-hidden="true"></span>n</span
 					>.
 				</h1>
-				<p class="lead">
-					Raise money for a surgery, a church roof, a funeral or a team trip. Your people send it
-					straight from their own bank to yours. <strong>No fees. No US account.</strong> ChipIn never
-					touches the money.
+				<p class="hero-lead">
+					Start a free fundraiser for medical care, a church roof, a funeral, or a school team.
+					Supporters send straight from their bank to yours with <strong>0% platform fees</strong>.
 				</p>
 				<div class="hero-actions">
-					<a class="btn-gold" href={resolve('/discover')}>Find a cause</a>
-					<a class="btn-line" href={resolve('/start')}>Start a campaign</a>
+					<a class="cta-primary" href={resolve('/start')}>Start a ChipIn</a>
+					<a class="cta-secondary" href={resolve('/discover')}>Explore fundraisers</a>
 				</div>
-				<ul class="ticks">
-					<li>Free to start</li>
-					<li>Checked by a person</li>
-					<li>Every Bahamian bank</li>
+				<ul class="hero-checks">
+					<li>
+						<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.5 3 3 6-6.5" /></svg>
+						Free to start
+					</li>
+					<li>
+						<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.5 3 3 6-6.5" /></svg>
+						Checked by a person
+					</li>
+					<li>
+						<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.5 3 3 6-6.5" /></svg>
+						Every Bahamian bank
+					</li>
 				</ul>
 			</div>
 
-			<div class="stage" aria-hidden="true">
-				<div class="phone">
-					<div class="phone-art"><CauseArt cause="Community" /></div>
-					<div class="phone-body">
-						<span class="example">Example</span>
-						<strong class="phone-title">A new roof for the Bain Town centre</strong>
-						<span class="phone-host">
-							<span class="mini-face">BT</span> Bain Town Reading Circle
-							<span class="tick">✓</span>
+			<div class="orbit orbit-right" aria-label="More causes">
+				{#each rightMedallions as item, idx (item.id)}
+					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved in causeHref -->
+					<a class="medallion sz-{item.size} pos-r-{idx}" href={causeHref(item.cause)}>
+						<span class="ring-frame">
+							<svg class="ring-svg" viewBox="0 0 124 124" aria-hidden="true">
+								<circle class="ring-track" cx="62" cy="62" r="58" />
+								<circle
+									class="ring-fill {item.ringColor}"
+									cx="62"
+									cy="62"
+									r="58"
+									stroke-dasharray={RING_C}
+									stroke-dashoffset={RING_C * (1 - item.pct / 100)}
+								/>
+							</svg>
+							<img
+								src={photoSrc(item.id, 'square')}
+								alt={photoAlt(item.id)}
+								width="832"
+								height="832"
+								style:object-position={item.pos}
+								fetchpriority="high"
+							/>
 						</span>
-						<span class="phone-money"
-							>${shownRaised.toLocaleString('en-US')}<small>
-								of ${EXAMPLE_GOAL.toLocaleString('en-US')}</small
-							></span
-						>
-						<span class="phone-bar"><span style:width="{pct}%"></span></span>
-						<span class="phone-meta"><span>{pct}% there</span><span>9 days left</span></span>
-						<span class="phone-cta">Chip in</span>
-					</div>
-				</div>
-				<div class="toast" class:show={gifted}>
-					<span class="coin-ico"></span>
-					<span><strong>Keisha</strong> chipped in $50</span>
-				</div>
-				<div class="note-bubble">
-					<span>“Proud of y’all. Let’s finish this!”</span>
-				</div>
+						<span class="medallion-tag">{item.label}</span>
+					</a>
+				{/each}
 			</div>
 		</div>
-		<div class="hero-sea" aria-hidden="true"><TideScene sky={false} height={150} /></div>
+
+		<!-- Mobile & tablet real-photo medallion showcase -->
+		<div class="shell mobile-orbit" aria-label="Browse causes">
+			{#each heroMedallions as item (item.id)}
+				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved in causeHref -->
+				<a class="mobile-medallion" href={causeHref(item.cause)}>
+					<span class="ring-frame">
+						<svg class="ring-svg" viewBox="0 0 124 124" aria-hidden="true">
+							<circle class="ring-track" cx="62" cy="62" r="58" />
+							<circle
+								class="ring-fill {item.ringColor}"
+								cx="62"
+								cy="62"
+								r="58"
+								stroke-dasharray={RING_C}
+								stroke-dashoffset={RING_C * (1 - item.pct / 100)}
+							/>
+						</svg>
+						<img
+							src={photoSrc(item.id, 'square')}
+							alt={photoAlt(item.id)}
+							width="832"
+							height="832"
+							style:object-position={item.pos}
+						/>
+					</span>
+					<span class="medallion-tag">{item.label}</span>
+				</a>
+			{/each}
+		</div>
 	</section>
 
-	<!-- 2. Ticker ---------------------------------------------------------- -->
-	<div class="ticker" aria-label="What ChipIn promises">
-		<ul class="ticker-track">
-			{#each [...ticker, ...ticker] as item, i (i)}
-				<li aria-hidden={i >= ticker.length ? 'true' : undefined}>{item}</li>
-			{/each}
-		</ul>
+	<!-- 2. Calm Bahamian proof strip ----------------------------------------- -->
+	<div class="proof-bar">
+		<div class="shell proof-grid">
+			<div class="proof-item">
+				<strong class="tabular">0%</strong>
+				<span>Platform fees — every dollar reaches the host</span>
+			</div>
+			<div class="proof-item">
+				<strong>Direct bank transfers</strong>
+				<span>No US account, no payout holds, no middleman</span>
+			</div>
+			<div class="proof-item">
+				<strong>Human-reviewed</strong>
+				<span>Every story &amp; account checked before launch</span>
+			</div>
+			<div class="proof-item">
+				<strong>All 700 islands</strong>
+				<span>Grand Bahama to Inagua, plus family abroad</span>
+			</div>
+		</div>
 	</div>
 
-	<!-- 3. Causes ---------------------------------------------------------- -->
-	<section class="section shell" id="causes" aria-labelledby="causes-heading">
-		<div class="head">
-			<p class="eyebrow">What moves you?</p>
-			<h2 id="causes-heading">There is always somebody you can help.</h2>
-		</div>
-		<ul class="cause-row">
-			{#each causes as cause (cause.id)}
-				<li>
-					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved in causeHref -->
-					<a class="cause" href={causeHref(cause.id)}>
-						<span class="cause-art"><CauseArt cause={cause.id} /></span>
-						<strong>{cause.label}</strong>
-						<span>{cause.line}</span>
-					</a>
-				</li>
-			{/each}
-		</ul>
-	</section>
-
-	<!-- 4. Campaigns ------------------------------------------------------- -->
-	<section class="section shell campaigns" id="campaigns" aria-labelledby="campaigns-heading">
-		<div class="head row">
+	<!-- 3. Discover fundraisers — GoFundMe asymmetric spotlight grid --------- -->
+	<section class="section shell" id="campaigns" aria-labelledby="campaigns-heading">
+		<div class="discover-head">
 			<div>
-				<p class="eyebrow">{live ? 'Open right now' : 'Example campaigns'}</p>
-				<h2 id="campaigns-heading">Neighbours, already chipping in.</h2>
+				<p class="eyebrow">{live ? 'Open right now' : 'Example fundraisers'}</p>
+				<h2 id="campaigns-heading">Discover fundraisers inspired by your community</h2>
 			</div>
-			<a class="see-all" href={resolve('/discover')}>See every campaign →</a>
+			<a class="see-all" href={resolve('/discover')}>See all fundraisers →</a>
 		</div>
+
+		{#if filterCategories.length > 2}
+			<div class="filter-bar" role="tablist" aria-label="Filter fundraisers by cause">
+				{#each filterCategories as cat (cat)}
+					<button
+						type="button"
+						role="tab"
+						class="filter-pill"
+						class:active={activeCategory === cat}
+						aria-selected={activeCategory === cat}
+						onclick={() => (activeCategory = cat)}
+					>
+						{cat}
+					</button>
+				{/each}
+			</div>
+		{/if}
 
 		{#if !cardsLoaded}
-			<p class="empty" role="status">Loading campaigns…</p>
-		{:else if shown.length === 0}
-			<div class="empty-card">
-				<span class="empty-art"><CauseArt cause="Other" /></span>
-				<div>
-					<strong>The first campaigns are on their way.</strong>
-					<p>Be one of the first. It takes about five minutes to set up.</p>
-					<Button href={resolve('/start')}>Start a campaign</Button>
+			<p class="empty-note" role="status">Loading campaigns…</p>
+		{:else if filteredCards.length === 0}
+			<div class="empty-box">
+				<p><strong>The first campaigns are on their way.</strong></p>
+				<p>Be one of the first. It takes about five minutes to set up.</p>
+				<Button href={resolve('/start')}>Start a campaign</Button>
+			</div>
+		{:else if useSpotlight && featured}
+			{@const featHref = hrefFor(featured)}
+			{@const featPct =
+				featured.goal > 0
+					? Math.min(100, Math.round((featured.received / featured.goal) * 100))
+					: 0}
+			{@const featDeadline = deadlineLabel(featured.endsAt)}
+			<div class="spotlight-layout">
+				<!-- Tall Flagship Spotlight Card -->
+				<article class="spotlight-card">
+					<div class="spotlight-media">
+						<img src={featured.coverImage} alt={featured.coverAlt} width="832" height="832" />
+						<StatusChip label={featured.category} tone="active" />
+						<span class="featured-pill">Featured</span>
+					</div>
+					<div class="spotlight-body">
+						<p class="spot-location">{featured.location}</p>
+						<h3>
+							{#if featHref}
+								<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved in hrefFor -->
+								<a href={featHref}>{featured.title}</a>
+							{:else}
+								{featured.title}
+							{/if}
+						</h3>
+						{#if featured.story}
+							<p class="spot-story">{featured.story}</p>
+						{/if}
+						{#if featured.hostName}
+							<p class="spot-host">
+								<Avatar
+									name={featured.hostName}
+									src={featured.hostAvatar}
+									kind={featured.hostKind ?? 'person'}
+									size={30}
+									verified={featured.hostVerified}
+									surface="var(--surface)"
+								/>
+								<span>Hosted by <strong>{featured.hostName}</strong></span>
+							</p>
+						{/if}
+						{#if !live}
+							<p class="spot-recent">
+								<span class="spot-coin" aria-hidden="true"></span>
+								<span><strong>Keisha M.</strong> chipped in BSD $100 · 2 hours ago</span>
+							</p>
+						{/if}
+						<div class="spot-progress">
+							<ProgressCoinBar
+								received={featured.received}
+								goal={featured.goal}
+								showLabel={false}
+							/>
+							<div class="spot-figures tabular">
+								<span>
+									<strong>{money.format(featured.received)}</strong> confirmed of {money.format(
+										featured.goal
+									)}
+								</span>
+								<span class="spot-pct">{featPct}%</span>
+							</div>
+							{#if featDeadline}
+								<p class="spot-meta">{featDeadline} · Host-confirmed total</p>
+							{/if}
+						</div>
+					</div>
+				</article>
+
+				<!-- Right 2x2 Real-Photo Campaign Cards -->
+				<div class="spotlight-grid">
+					{#each gridCards as campaign (campaign.slug)}
+						<CampaignCard
+							title={campaign.title}
+							category={campaign.category}
+							location={campaign.location}
+							image={campaign.coverImage}
+							imageAlt={campaign.coverAlt}
+							received={campaign.received}
+							goal={campaign.goal}
+							href={hrefFor(campaign)}
+							hostName={campaign.hostName}
+							hostAvatar={campaign.hostAvatar}
+							hostKind={campaign.hostKind}
+							hostVerified={campaign.hostVerified}
+							endsAt={campaign.endsAt}
+						/>
+					{/each}
 				</div>
 			</div>
 		{:else}
 			<div class="card-grid">
-				{#each shown as campaign (campaign.slug)}
+				{#each gridCards as campaign (campaign.slug)}
 					<CampaignCard
 						title={campaign.title}
 						category={campaign.category}
@@ -314,155 +627,297 @@
 					/>
 				{/each}
 			</div>
-			<p class="disclosure">
-				{live
-					? 'Cover photos may be illustrative. A total is what the host has confirmed arrived, not a bank statement.'
-					: PROTOTYPE_PHOTO_DISCLOSURE}
-			</p>
 		{/if}
+
+		<p class="disclosure grid-disclosure">
+			{live
+				? 'Cover photos may be illustrative. A total is what the host has confirmed arrived, not a bank statement.'
+				: PROTOTYPE_PHOTO_DISCLOSURE}
+		</p>
 	</section>
 
-	<!-- 5. Where the money goes ------------------------------------------- -->
-	<section class="how" id="how" aria-labelledby="how-heading">
-		<div class="shell how-inner">
-			<div class="head center">
-				<p class="eyebrow">How it works</p>
-				<h2 id="how-heading">Your money never stops at ChipIn.</h2>
-				<p class="sub">
-					It goes from your bank to theirs, the way you already send money. ChipIn makes the page
-					people trust and keeps count, so nobody has to chase screenshots in a group chat.
+	<!-- 4. How ChipIn works — Interactive 3-step real-photo showcase --------- -->
+	<section class="band how-band" id="how" aria-labelledby="how-heading">
+		<div class="shell">
+			<div class="section-head">
+				<div>
+					<p class="eyebrow">How it works</p>
+					<h2 id="how-heading">Fundraising on ChipIn is direct, local, and honest.</h2>
+				</div>
+				<p>
+					Your money never stops at ChipIn. It moves straight from your supporter’s Bahamian bank or
+					wallet to yours — while ChipIn keeps the page people trust.
 				</p>
 			</div>
-			<MoneyPath />
+
+			<div class="steps-showcase">
+				<div class="steps-list" role="tablist" aria-label="Three steps to fundraise on ChipIn">
+					{#each steps as step, i (step.n)}
+						<button
+							type="button"
+							role="tab"
+							class="step-card"
+							class:active={activeStep === i}
+							aria-selected={activeStep === i}
+							onclick={() => (activeStep = i as 0 | 1 | 2)}
+						>
+							<span class="step-num tabular">{step.n}</span>
+							<span class="step-copy">
+								<strong>{step.title}</strong>
+								<span>{step.body}</span>
+							</span>
+						</button>
+					{/each}
+				</div>
+
+				<div class="step-stage" role="tabpanel">
+					{#key activeStep}
+						{@const current = steps[activeStep]}
+						<div class="stage-photo">
+							<img
+								src={photoSrc(current.photo, 'full')}
+								alt={photoAlt(current.photo)}
+								width="1248"
+								height="832"
+								style:object-position={current.photoPos}
+							/>
+							<span class="stage-badge">{current.badge}</span>
+						</div>
+						<div class="stage-caption">
+							<div class="stage-caption-text">
+								<strong>{current.captionTitle}</strong>
+								<span>{current.captionMeta}</span>
+							</div>
+							{#if activeStep === 2}
+								<StatusChip label="Marked received" tone="received" />
+							{:else if activeStep === 1}
+								<StatusChip label="WhatsApp ready" tone="active" />
+							{:else}
+								<StatusChip label="0% fee" tone="active" />
+							{/if}
+						</div>
+					{/key}
+				</div>
+			</div>
+
+			<div class="path-block">
+				<MoneyPath />
+			</div>
+
+			<div class="banks-strip" aria-labelledby="banks-heading">
+				<h3 id="banks-heading">Works with every Bahamian bank &amp; wallet you already use</h3>
+				<ul>
+					{#each banks as bank (bank.id)}
+						<li title={bank.name}>
+							<BankMark {bank} size="md" />
+							<span>{bank.shortName}</span>
+						</li>
+					{/each}
+				</ul>
+			</div>
 		</div>
 	</section>
 
-	<!-- 6. Banks ---------------------------------------------------------- -->
-	<section class="banks shell" aria-labelledby="banks-heading">
-		<h2 id="banks-heading" class="banks-title">Works with every bank and wallet you already use</h2>
-		<ul>
-			{#each banks as bank (bank.id)}
-				<li title={bank.name}>
-					<BankMark {bank} size="md" />
-					<span>{bank.shortName}</span>
+	<!-- 5. Causes — Real-photo editorial category cards ---------------------- -->
+	<section class="section shell" id="causes" aria-labelledby="causes-heading">
+		<div class="section-head">
+			<div>
+				<p class="eyebrow">What moves you?</p>
+				<h2 id="causes-heading">Fundraise for what matters most to your people.</h2>
+			</div>
+			<p>
+				From medical care abroad and parish roof repairs to reading rooms and storm cupboards — pick
+				a category to browse active causes across The Bahamas.
+			</p>
+		</div>
+
+		<ul class="cause-grid">
+			{#each causeCards as cause (cause.id)}
+				<li>
+					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved in causeHref -->
+					<a class="cause-card" href={causeHref(cause.id)}>
+						<div class="cause-media">
+							<img
+								src={photoSrc(cause.photo, 'square')}
+								alt={photoAlt(cause.photo)}
+								width="832"
+								height="832"
+								loading="lazy"
+								style:object-position={cause.pos}
+							/>
+						</div>
+						<div class="cause-body">
+							<h3>{cause.label}</h3>
+							<p>{cause.line}</p>
+							<span class="cause-link">Browse causes →</span>
+						</div>
+					</a>
 				</li>
 			{/each}
 		</ul>
 	</section>
 
-	<!-- 7. For hosts ------------------------------------------------------ -->
-	<section class="hosts on-dark" id="hosts" aria-labelledby="hosts-heading">
+	<!-- 6. Ink Editorial Band — Real-photo community story, trust & host tools -->
+	<section class="band-dark on-dark story-band" id="trust" aria-labelledby="trust-heading">
 		<div class="shell">
-			<div class="head">
-				<p class="eyebrow on-ink">For hosts</p>
-				<h2 id="hosts-heading">Everything you need to raise it. None of the fees.</h2>
+			<div class="story-split">
+				<div class="story-copy">
+					<p class="eyebrow">Built for trust</p>
+					<h2 id="trust-heading">We keep the page honest so your people feel safe giving.</h2>
+					<p class="story-lead">
+						Bahamians already chip in for each other every week — over WhatsApp, at church, and
+						around the table. ChipIn replaces scattered screenshots and guesswork with one clear,
+						human-checked page.
+					</p>
+
+					<ol class="trust-list">
+						{#each promises as p (p.n)}
+							<li>
+								<span class="trust-n tabular">{p.n}</span>
+								<div>
+									<h3>{p.title}</h3>
+									<p>{p.body}</p>
+								</div>
+							</li>
+						{/each}
+					</ol>
+
+					<p class="honest-note">
+						<strong>The honest part:</strong> review lowers risk; it cannot remove it. Always give to
+						people and causes you can check, and never send money to an account shared outside the campaign
+						page.
+					</p>
+				</div>
+
+				<div class="story-mosaic">
+					<figure class="mosaic-main">
+						<img
+							src={photoSrc('table', 'full')}
+							alt={photoAlt('table')}
+							width="1248"
+							height="832"
+							loading="lazy"
+						/>
+					</figure>
+					<div class="mosaic-row">
+						<figure>
+							<img
+								src={photoSrc('plates', 'square')}
+								alt={photoAlt('plates')}
+								width="832"
+								height="832"
+								loading="lazy"
+							/>
+						</figure>
+						<figure>
+							<img
+								src={photoSrc('produce', 'square')}
+								alt={photoAlt('produce')}
+								width="864"
+								height="864"
+								loading="lazy"
+							/>
+						</figure>
+					</div>
+				</div>
 			</div>
-			<div class="bento">
-				<article class="tile wa">
-					<div class="tile-visual">
-						<div class="chat">
-							<div class="bubble">
-								<strong>*Choir trip to Kingston*</strong>
-								We're halfway there! Thank you all!<br />
-								We've raised $3,000 of $6,000.<br /><br />
-								Chip in here: chipin242.com/c/choir
-								<span class="time">9:41 ✓✓</span>
-							</div>
-							<div class="bubble in-msg">
-								<span class="who">Auntie Pat</span>
-								Just sent $40 from my RBC. Go choir! 🎶
-								<span class="time">9:43</span>
+
+			<!-- Host tools strip -->
+			<div class="host-tools" id="hosts">
+				<div class="host-tools-head">
+					<div>
+						<p class="eyebrow">For hosts</p>
+						<h3>Everything you need to rally your people. None of the fees.</h3>
+					</div>
+					<a class="btn cta-gold" href={resolve('/start')}>Start a ChipIn, free</a>
+				</div>
+
+				<div class="tools-grid">
+					<article class="tool-card">
+						<div class="tool-visual wa-preview" aria-hidden="true">
+							<div class="wa-bubble">
+								<strong>*Rainbow Community Centre*</strong>
+								We’re 66% there — thank you all! BSD $5,240 confirmed of $8,000.<br />
+								Chip in: chipin242.com/c/rainbow
+								<span class="wa-time">9:41 ✓✓</span>
 							</div>
 						</div>
-					</div>
-					<h3>A WhatsApp kit</h3>
-					<p>
-						A ready message with your bank details for every group, and a Status picture that
-						updates with your total.
-					</p>
-				</article>
+						<h4>WhatsApp kit &amp; Status card</h4>
+						<p>
+							A ready message for every group chat and a Status graphic that updates automatically
+							with your confirmed total.
+						</p>
+					</article>
 
-				<article class="tile team">
-					<div class="tile-visual faces">
-						<span class="f a">NG</span><span class="f b">AR</span><span class="f c">SF</span>
-						<span class="plus">+</span>
-					</div>
-					<h3>Co-hosts</h3>
-					<p>
-						Invite up to five people to confirm gifts and post updates. Only you can change the bank
-						details.
-					</p>
-				</article>
+					<article class="tool-card">
+						<div class="tool-visual cohost-preview" aria-hidden="true">
+							<span class="chip-face a">NG</span>
+							<span class="chip-face b">AR</span>
+							<span class="chip-face c">SF</span>
+							<span class="chip-face plus">+</span>
+						</div>
+						<h4>Co-hosts &amp; team pages</h4>
+						<p>
+							Invite up to five trusted helpers to confirm gifts and post updates, or let supporters
+							launch team pages that pay straight to you.
+						</p>
+					</article>
 
-				<article class="tile pages">
-					<div class="tile-visual mini-list">
-						<span><b>Keisha’s 40th</b><i style:--w="64%"></i></span>
-						<span><b>St Agnes youth walk</b><i style:--w="42%"></i></span>
-						<span><b>Uncle Ray’s 5K</b><i style:--w="23%"></i></span>
-					</div>
-					<h3>Team pages</h3>
-					<p>
-						Supporters start their own page for your cause. Every dollar still goes straight to you.
-					</p>
-				</article>
-
-				<article class="tile app">
-					<div class="tile-visual app-visual">
-						<img src={asset('/icons/icon-192.png')} alt="" width="72" height="72" />
-						<span>ChipIn</span>
-					</div>
-					<h3>On your home screen</h3>
-					<p>
-						Install ChipIn like an app, free, with no app store, and check new gifts in one tap.
-					</p>
-				</article>
-			</div>
-			<div class="hosts-cta">
-				<a class="btn-gold" href={resolve('/start')}>Start a campaign, free</a>
-				<span>About five minutes. A person reviews it before it goes live.</span>
+					<article class="tool-card">
+						<div class="tool-visual app-preview" aria-hidden="true">
+							<img src={asset('/icons/icon-192.png')} alt="" width="64" height="64" />
+							<span>ChipIn</span>
+						</div>
+						<h4>On your home screen</h4>
+						<p>
+							Install ChipIn like an app straight from your browser — free, lightweight for mobile
+							data, and no app store needed.
+						</p>
+					</article>
+				</div>
 			</div>
 		</div>
 	</section>
 
-	<!-- 8. Trust ---------------------------------------------------------- -->
-	<section class="section shell trust" id="trust" aria-labelledby="trust-heading">
-		<div class="head">
-			<p class="eyebrow">Trust</p>
-			<h2 id="trust-heading">Why people feel safe giving on ChipIn.</h2>
+	<!-- 7. Straight Answers (Two-column FAQ) --------------------------------- -->
+	<section class="section shell" id="faq" aria-labelledby="faq-heading">
+		<div class="faq-layout">
+			<div class="faq-intro">
+				<p class="eyebrow">Questions</p>
+				<h2 id="faq-heading">Straight answers.</h2>
+				<p>
+					No fine print and no hidden cuts. If something is unclear, we’d rather say it plainly
+					right here.
+				</p>
+				<a class="faq-contact" href="mailto:hello@chipin242.com">Ask us directly →</a>
+			</div>
+			<FaqAccordion items={faqs} label="Frequently asked questions" />
 		</div>
-		<ol class="promises">
-			{#each promises as promise (promise.n)}
-				<li>
-					<span class="n">{promise.n}</span>
-					<h3>{promise.title}</h3>
-					<p>{promise.body}</p>
-				</li>
-			{/each}
-		</ol>
-		<p class="honest">
-			<strong>The honest part:</strong> this lowers the risk; it does not remove it. Give to people and
-			causes you can check, and only ever send money to the account shown on the campaign page.
-		</p>
 	</section>
 
-	<!-- 9. Questions ------------------------------------------------------ -->
-	<section class="section shell faq" id="faq" aria-labelledby="faq-heading">
-		<div class="head">
-			<p class="eyebrow">Questions</p>
-			<h2 id="faq-heading">Straight answers.</h2>
-		</div>
-		<FaqAccordion items={faqs} label="Frequently asked questions" />
-	</section>
-
-	<!-- 10. Start --------------------------------------------------------- -->
-	<section class="finale on-dark" aria-labelledby="finale-heading">
-		<div class="finale-scene" aria-hidden="true"><TideScene height={260} /></div>
-		<div class="shell finale-inner">
-			<h2 id="finale-heading">Somebody always knows somebody who can help.</h2>
-			<p>Put your cause where your people already are.</p>
-			<div class="hero-actions">
-				<a class="btn-gold" href={resolve('/start')}>Start a campaign</a>
-				<a class="btn-line" href={resolve('/discover')}>Find a cause</a>
+	<!-- 8. Closing Real-Photo CTA Banner ------------------------------------- -->
+	<section class="closing-wrap shell" aria-labelledby="closing-heading">
+		<div class="closing-card on-dark">
+			<div class="closing-photo">
+				<img
+					src={photoSrc('friends', 'full')}
+					alt={photoAlt('friends')}
+					width="1248"
+					height="832"
+					loading="lazy"
+				/>
+			</div>
+			<div class="closing-copy">
+				<p class="eyebrow">Ready when you are</p>
+				<h2 id="closing-heading">Somebody always knows somebody who can help.</h2>
+				<p>
+					Put your cause where your people already are — free to start, checked by a real person,
+					and straight to your own Bahamian bank.
+				</p>
+				<div class="closing-actions">
+					<a class="btn cta-gold" href={resolve('/start')}>Start a ChipIn</a>
+					<a class="btn cta-outline-dark" href={resolve('/discover')}>Find a cause</a>
+				</div>
 			</div>
 		</div>
 	</section>
@@ -471,1038 +926,1353 @@
 <SiteFooter />
 
 <style>
-	/* ---- Shared ------------------------------------------------------------ */
-	.section {
-		padding-block: clamp(56px, 9vw, 104px);
+	/* ---- 1. Orbit Hero ----------------------------------------------------- */
+	.hero {
+		position: relative;
+		padding-block: clamp(44px, 6vw, 84px) clamp(40px, 5vw, 72px);
+		background:
+			radial-gradient(62% 55% at 50% 18%, rgb(227 244 242 / 75%), transparent 72%),
+			radial-gradient(40% 45% at 85% 75%, rgb(251 238 205 / 65%), transparent 70%), var(--paper);
+		overflow: hidden;
 	}
 
-	.head {
-		max-width: 720px;
-		margin-bottom: var(--space-6);
+	.hero-stage {
+		display: grid;
+		align-items: center;
+		gap: var(--space-6);
 	}
 
-	.head.row {
-		display: flex;
-		max-width: none;
-		flex-wrap: wrap;
-		align-items: end;
-		justify-content: space-between;
-		gap: var(--space-3);
+	.orbit {
+		display: none;
 	}
 
-	.head.center {
+	.hero-center {
+		max-width: 600px;
 		margin-inline: auto;
 		text-align: center;
 	}
 
-	.head h2 {
-		margin: 0;
-		font-size: clamp(2rem, 4.6vw, 3.25rem);
-		line-height: 1.04;
-		letter-spacing: -0.025em;
+	.hero-center .eyebrow {
+		margin-bottom: var(--space-3);
 	}
 
-	.sub {
-		margin: var(--space-4) auto 0;
-		max-width: 56ch;
-		color: var(--ink-60);
-		font-size: var(--text-lg);
-	}
-
-	.eyebrow.on-ink {
-		color: var(--aqua-bright);
-	}
-
-	.btn-gold,
-	.btn-line {
-		display: inline-grid;
-		min-height: 56px;
-		place-items: center;
-		padding: 0 26px;
-		border-radius: var(--radius-full);
-		font-size: var(--text-base);
-		font-weight: 800;
-		text-decoration: none;
-		transition:
-			background-color var(--dur-fast) var(--ease),
-			border-color var(--dur-fast) var(--ease),
-			color var(--dur-fast) var(--ease),
-			transform var(--dur-fast) var(--ease);
-	}
-
-	.btn-gold {
+	.hero-center h1 {
+		margin-bottom: var(--space-4);
 		color: var(--ink);
-		background: var(--gold);
-		box-shadow: 0 10px 30px rgb(242 176 30 / 30%);
+		font-size: clamp(2.55rem, 5.2vw, 4.35rem);
+		line-height: 1.01;
+		letter-spacing: -0.036em;
 	}
 
-	.btn-gold:hover {
-		background: var(--gold-deep);
-		transform: translateY(-1px);
-	}
-
-	.btn-line {
-		border: 2px solid rgb(251 247 238 / 45%);
-		color: var(--paper);
-	}
-
-	.btn-line:hover {
-		border-color: var(--aqua);
-		color: var(--paper);
-		background: rgb(5 163 155 / 18%);
-	}
-
-	/* ---- 1. Hero ----------------------------------------------------------- */
-	.hero {
-		position: relative;
-		overflow: hidden;
-		padding: calc(72px + clamp(28px, 6vw, 72px)) 0 0;
-		color: var(--paper);
-		background:
-			radial-gradient(1200px 600px at 85% 10%, rgb(5 163 155 / 22%), transparent 60%),
-			radial-gradient(700px 400px at 10% 80%, rgb(242 176 30 / 10%), transparent 60%),
-			linear-gradient(#0c1b1a, #0f2c29 70%, #14423d);
-		isolation: isolate;
-	}
-
-	.stars {
-		position: absolute;
-		inset: 0;
-		z-index: -1;
-		background-image:
-			radial-gradient(1.5px 1.5px at 12% 18%, rgb(251 247 238 / 70%), transparent),
-			radial-gradient(1.5px 1.5px at 32% 8%, rgb(251 247 238 / 50%), transparent),
-			radial-gradient(1px 1px at 52% 22%, rgb(251 247 238 / 60%), transparent),
-			radial-gradient(1.5px 1.5px at 72% 12%, rgb(251 247 238 / 40%), transparent),
-			radial-gradient(1px 1px at 88% 30%, rgb(251 247 238 / 60%), transparent),
-			radial-gradient(1px 1px at 22% 40%, rgb(251 247 238 / 40%), transparent),
-			radial-gradient(1.5px 1.5px at 64% 44%, rgb(251 247 238 / 35%), transparent);
-		animation: twinkle 6s ease-in-out infinite alternate;
-	}
-
-	@keyframes twinkle {
-		to {
-			opacity: 0.5;
-		}
-	}
-
-	.hero-grid {
-		display: grid;
-		gap: clamp(36px, 6vw, 64px);
-		align-items: center;
-		padding-bottom: 56px;
-	}
-
-	.kicker {
-		display: inline-flex;
-		align-items: center;
-		gap: 10px;
-		margin: 0 0 var(--space-4);
-		padding: 6px 14px 6px 10px;
-		border: 1px solid rgb(251 247 238 / 18%);
-		border-radius: var(--radius-full);
-		background: rgb(251 247 238 / 6%);
-		color: var(--on-ink-soft);
-		font-size: var(--text-sm);
-		font-weight: 700;
-	}
-
-	.pulse {
-		position: relative;
-		width: 10px;
-		height: 10px;
-		border-radius: 50%;
-		background: var(--gold);
-	}
-
-	.pulse::after {
-		position: absolute;
-		inset: 0;
-		border-radius: 50%;
-		background: var(--gold);
-		animation: ping 2s ease-out infinite;
-		content: '';
-	}
-
-	@keyframes ping {
-		to {
-			opacity: 0;
-			transform: scale(2.6);
-		}
-	}
-
-	.hero h1 {
-		max-width: 11ch;
-		margin: 0;
-		color: var(--paper);
-		font-size: clamp(3rem, 9.5vw, 6.2rem);
-		line-height: 0.95;
-		letter-spacing: -0.045em;
-	}
-
-	/* "in", with the i's dot as a gold coin that drops into place. */
 	.in {
 		position: relative;
 		display: inline-block;
-		color: var(--gold);
+		color: var(--aqua);
+		white-space: nowrap;
 	}
 
-	.in .dot {
+	.coin {
 		position: absolute;
-		top: 0.02em;
-		left: 0.035em;
-		width: 0.2em;
-		height: 0.2em;
+		top: 0.08em;
+		left: 0.025em;
+		width: 0.25em;
+		height: 0.25em;
 		border-radius: 50%;
-		background: var(--paper);
-		box-shadow: inset 0 -0.03em 0 rgb(12 27 26 / 15%);
-		animation: drop 1.1s cubic-bezier(0.3, 1.6, 0.5, 1) 0.6s both;
+		background: var(--gold);
 	}
 
-	@keyframes drop {
-		from {
-			opacity: 0;
-			transform: translateY(-1.4em);
-		}
-	}
-
-	.lead {
-		max-width: 34em;
-		margin: var(--space-5) 0 0;
-		color: var(--on-ink-soft);
-		font-size: clamp(1.05rem, 1.6vw, 1.25rem);
+	.hero-lead {
+		max-width: 50ch;
+		margin: 0 auto var(--space-6);
+		color: var(--ink-60);
+		font-size: clamp(1.02rem, 1.45vw, 1.18rem);
 		line-height: 1.55;
 	}
 
-	.lead strong {
-		color: var(--paper);
+	.hero-lead strong {
+		color: var(--ink);
+		font-weight: 700;
 	}
 
 	.hero-actions {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 12px;
-		margin-top: var(--space-6);
-	}
-
-	.ticks {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 8px 20px;
-		margin: var(--space-5) 0 0;
-		padding: 0;
-		color: var(--on-ink-soft);
-		font-size: var(--text-sm);
-		list-style: none;
-	}
-
-	.ticks li {
-		display: inline-flex;
-		align-items: center;
-		gap: 8px;
-	}
-
-	.ticks li::before {
-		display: grid;
-		width: 18px;
-		height: 18px;
-		place-items: center;
-		border-radius: 50%;
-		color: var(--ink);
-		background: var(--aqua);
-		font-size: 11px;
-		font-weight: 900;
-		content: '✓';
-	}
-
-	/* The example phone. */
-	.stage {
-		position: relative;
-		width: min(100%, 360px);
-		margin-inline: auto;
-		padding: 20px 0 40px;
-	}
-
-	.phone {
-		position: relative;
-		overflow: hidden;
-		border: 8px solid #1d3532;
-		border-radius: 36px;
-		background: var(--paper);
-		box-shadow:
-			0 40px 80px rgb(0 0 0 / 45%),
-			0 0 0 1px rgb(255 255 255 / 6%);
-		transform: rotate(-3deg);
-		animation: float 7s ease-in-out infinite;
-	}
-
-	@keyframes float {
-		50% {
-			transform: rotate(-3deg) translateY(-10px);
-		}
-	}
-
-	.phone-art {
-		height: 170px;
-	}
-
-	.phone-body {
-		display: grid;
-		gap: 8px;
-		padding: 16px 18px 20px;
-		color: var(--ink);
-	}
-
-	.example {
-		justify-self: start;
-		padding: 2px 8px;
-		border-radius: var(--radius-full);
-		background: var(--paper-2);
-		color: var(--ink-60);
-		font-size: 11px;
-		font-weight: 800;
-		letter-spacing: 0.06em;
-		text-transform: uppercase;
-	}
-
-	.phone-title {
-		font-family: var(--font-display);
-		font-size: 1.2rem;
-		line-height: 1.15;
-	}
-
-	.phone-host {
-		display: flex;
-		align-items: center;
-		gap: 6px;
-		color: var(--ink-60);
-		font-size: 13px;
-	}
-
-	.mini-face {
-		display: grid;
-		width: 22px;
-		height: 22px;
-		place-items: center;
-		border-radius: 50%;
-		color: var(--aqua-deep);
-		background: var(--aqua-tint);
-		font-size: 9px;
-		font-weight: 800;
-	}
-
-	.tick {
-		display: grid;
-		width: 16px;
-		height: 16px;
-		place-items: center;
-		border-radius: 50%;
-		background: var(--gold);
-		color: var(--ink);
-		font-size: 9px;
-		font-weight: 900;
-	}
-
-	.phone-money {
-		margin-top: 4px;
-		font-family: var(--font-display);
-		font-size: 1.9rem;
-		font-weight: 700;
-		font-variant-numeric: tabular-nums;
-	}
-
-	.phone-money small {
-		color: var(--ink-60);
-		font-family: var(--font-body);
-		font-size: 0.9rem;
-		font-weight: 600;
-	}
-
-	.phone-bar {
-		height: 10px;
-		overflow: hidden;
-		border-radius: var(--radius-full);
-		background: var(--paper-2);
-	}
-
-	.phone-bar span {
-		display: block;
-		height: 100%;
-		border-radius: inherit;
-		background: linear-gradient(90deg, var(--aqua-deep), var(--aqua) 80%, var(--gold));
-		transition: width 400ms var(--ease);
-	}
-
-	.phone-meta {
-		display: flex;
-		justify-content: space-between;
-		color: var(--ink-60);
-		font-size: 12px;
-		font-weight: 700;
-	}
-
-	.phone-cta {
-		display: grid;
-		min-height: 44px;
-		margin-top: 6px;
-		place-items: center;
-		border-radius: 12px;
-		color: var(--paper);
-		background: var(--aqua-deep);
-		font-weight: 800;
-	}
-
-	.toast {
-		position: absolute;
-		top: 18%;
-		left: 6px;
-		display: flex;
-		align-items: center;
-		gap: 10px;
-		padding: 10px 16px 10px 10px;
-		border-radius: var(--radius-full);
-		background: var(--surface);
-		color: var(--ink);
-		box-shadow: 0 16px 40px rgb(0 0 0 / 35%);
-		font-size: 14px;
-		opacity: 0;
-		transform: translateY(14px) scale(0.92);
-		transition:
-			opacity 420ms var(--ease),
-			transform 520ms cubic-bezier(0.3, 1.5, 0.5, 1);
-	}
-
-	.toast.show {
-		opacity: 1;
-		transform: none;
-	}
-
-	.coin-ico {
-		width: 26px;
-		height: 26px;
-		border: 3px solid var(--gold-deep);
-		border-radius: 50%;
-		background: var(--gold);
-	}
-
-	.note-bubble {
-		position: absolute;
-		right: -4%;
-		bottom: 8px;
-		max-width: 220px;
-		padding: 12px 14px;
-		border-radius: 18px 18px 4px 18px;
-		background: #dcf8c6;
-		color: #0c1b1a;
-		box-shadow: 0 16px 40px rgb(0 0 0 / 30%);
-		font-size: 13px;
-		font-weight: 600;
-		transform: rotate(2deg);
-	}
-
-	.hero-sea {
-		position: relative;
-		margin-top: -20px;
-		line-height: 0;
-	}
-
-	@media (min-width: 960px) {
-		.hero-grid {
-			grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-			padding-bottom: 20px;
-		}
-
-		.stage {
-			width: 380px;
-		}
-
-		.toast {
-			left: -36px;
-		}
-	}
-
-	/* ---- 2. Ticker --------------------------------------------------------- */
-	.ticker {
-		overflow: hidden;
-		border-block: 1px solid rgb(12 27 26 / 10%);
-		background: var(--gold);
-	}
-
-	.ticker-track {
-		display: flex;
-		width: max-content;
-		margin: 0;
-		padding: 0;
-		list-style: none;
-		animation: marquee 38s linear infinite;
-	}
-
-	.ticker li {
-		display: inline-flex;
-		align-items: center;
-		gap: 22px;
-		padding: 16px 0 16px 22px;
-		color: var(--ink);
-		font-family: var(--font-display);
-		font-size: 1.05rem;
-		font-weight: 700;
-		white-space: nowrap;
-	}
-
-	.ticker li::after {
-		width: 12px;
-		height: 12px;
-		border: 2px solid var(--ink);
-		border-radius: 50%;
-		content: '';
-	}
-
-	@keyframes marquee {
-		to {
-			transform: translateX(-50%);
-		}
-	}
-
-	/* ---- 3. Causes --------------------------------------------------------- */
-	.cause-row {
-		display: grid;
-		grid-auto-columns: minmax(200px, 1fr);
-		grid-auto-flow: column;
+		justify-content: center;
 		gap: var(--space-3);
-		margin: 0 calc(var(--space-4) * -1);
-		padding: 4px var(--space-4) 12px;
-		overflow-x: auto;
-		list-style: none;
-		scroll-snap-type: x mandatory;
-		scrollbar-width: none;
 	}
 
-	.cause-row li {
-		scroll-snap-align: start;
-	}
-
-	.cause {
-		display: grid;
-		gap: 4px;
-		height: 100%;
-		padding: 10px 10px 16px;
-		border: 1.5px solid var(--line);
-		border-radius: 22px;
-		color: var(--ink);
-		background: var(--surface);
+	.cta-primary,
+	.cta-secondary,
+	.cta-gold,
+	.cta-outline-dark {
+		display: inline-flex;
+		min-height: 52px;
+		align-items: center;
+		justify-content: center;
+		padding: 0 28px;
+		border: 1.5px solid transparent;
+		border-radius: var(--radius-full);
+		font-family: var(--font-body);
+		font-size: var(--text-base);
+		font-weight: 700;
 		text-decoration: none;
 		transition:
+			background-color var(--dur-fast) var(--ease),
 			border-color var(--dur-fast) var(--ease),
 			transform var(--dur-fast) var(--ease),
 			box-shadow var(--dur-fast) var(--ease);
 	}
 
-	.cause:hover {
-		border-color: var(--aqua-deep);
-		box-shadow: 0 14px 30px rgb(12 27 26 / 10%);
-		transform: translateY(-3px);
+	.cta-primary {
+		color: white;
+		background: var(--aqua-deep);
 	}
 
-	.cause-art {
-		display: block;
-		aspect-ratio: 160 / 112;
-		margin-bottom: 8px;
-		overflow: hidden;
-		border-radius: 14px;
+	.cta-primary:hover {
+		background: var(--aqua-press);
+		box-shadow: var(--shadow-md);
+		transform: translateY(-1px);
 	}
 
-	.cause strong {
-		padding: 0 6px;
-		font-family: var(--font-display);
-		font-size: var(--text-lg);
+	.cta-secondary {
+		border-color: var(--border-strong);
+		color: var(--ink);
+		background: var(--surface);
 	}
 
-	.cause span:last-child {
-		padding: 0 6px;
+	.cta-secondary:hover {
+		border-color: var(--ink);
+		background: var(--paper-2);
+		transform: translateY(-1px);
+	}
+
+	.cta-gold {
+		color: var(--ink);
+		background: var(--gold);
+	}
+
+	.cta-gold:hover {
+		background: var(--gold-deep);
+		box-shadow: var(--shadow-md);
+		transform: translateY(-1px);
+	}
+
+	.cta-outline-dark {
+		border-color: rgb(251 247 238 / 38%);
+		color: var(--paper);
+		background: transparent;
+	}
+
+	.cta-outline-dark:hover {
+		border-color: var(--paper);
+		background: rgb(251 247 238 / 10%);
+		transform: translateY(-1px);
+	}
+
+	.hero-checks {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: var(--space-2) var(--space-5);
+		margin: var(--space-5) 0 0;
+		padding: 0;
+		list-style: none;
 		color: var(--ink-60);
 		font-size: var(--text-sm);
+		font-weight: 600;
 	}
 
-	@media (min-width: 1100px) {
-		.cause-row {
-			grid-auto-flow: row;
+	.hero-checks li {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+	}
+
+	.hero-checks svg {
+		width: 16px;
+		height: 16px;
+		fill: none;
+		stroke: var(--aqua-deep);
+		stroke-linecap: round;
+		stroke-linejoin: round;
+		stroke-width: 2.2;
+	}
+
+	/* Circular real-photo medallions with SVG progress rings */
+	.medallion,
+	.mobile-medallion {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 8px;
+		color: var(--ink);
+		text-decoration: none;
+		transition: transform var(--dur-base) var(--ease);
+	}
+
+	.medallion:hover,
+	.mobile-medallion:hover {
+		transform: translateY(-4px);
+	}
+
+	.ring-frame {
+		position: relative;
+		display: block;
+		width: var(--sz, 118px);
+		height: var(--sz, 118px);
+		padding: 6px;
+		border-radius: 50%;
+		background: var(--surface);
+		box-shadow: var(--shadow-md);
+	}
+
+	.ring-svg {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		transform: rotate(-90deg);
+	}
+
+	.ring-track {
+		fill: none;
+		stroke: var(--line);
+		stroke-width: 4;
+	}
+
+	.ring-fill {
+		fill: none;
+		stroke-linecap: round;
+		stroke-width: 4.5;
+	}
+
+	.ring-fill.aqua {
+		stroke: var(--aqua);
+	}
+
+	.ring-fill.gold {
+		stroke: var(--gold);
+	}
+
+	.ring-frame img {
+		display: block;
+		width: 100%;
+		height: 100%;
+		border-radius: 50%;
+		object-fit: cover;
+	}
+
+	.medallion-tag {
+		padding: 3px 11px;
+		border: 1px solid var(--line);
+		border-radius: var(--radius-full);
+		background: var(--surface);
+		color: var(--ink);
+		font-size: var(--text-xs);
+		font-weight: 700;
+		white-space: nowrap;
+		box-shadow: var(--shadow-sm);
+	}
+
+	.medallion:hover .medallion-tag,
+	.mobile-medallion:hover .medallion-tag {
+		border-color: var(--aqua-deep);
+		color: var(--aqua-deep);
+	}
+
+	/* Mobile & tablet real-photo medallion strip */
+	.mobile-orbit {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: var(--space-4) var(--space-3);
+		margin-top: var(--space-7);
+	}
+
+	.mobile-medallion {
+		--sz: clamp(84px, 24vw, 116px);
+	}
+
+	@media (min-width: 680px) {
+		.mobile-orbit {
 			grid-template-columns: repeat(6, minmax(0, 1fr));
-			margin: 0;
-			padding: 4px 0 12px;
-			overflow: visible;
+		}
+
+		.mobile-medallion {
+			--sz: 96px;
 		}
 	}
 
-	/* ---- 4. Campaigns ------------------------------------------------------ */
-	.campaigns {
-		padding-top: 0;
+	/* Desktop GoFundMe-style floating photo orbit around hero center */
+	@media (min-width: 1060px) {
+		.hero {
+			padding-block: clamp(56px, 7vw, 96px);
+		}
+
+		.hero-stage {
+			grid-template-columns: minmax(210px, 1fr) minmax(0, 560px) minmax(210px, 1fr);
+			gap: var(--space-5);
+		}
+
+		.mobile-orbit {
+			display: none;
+		}
+
+		.orbit {
+			display: flex;
+			flex-direction: column;
+			justify-content: space-between;
+			gap: var(--space-5);
+			min-height: 440px;
+		}
+
+		.sz-sm {
+			--sz: 112px;
+		}
+
+		.sz-md {
+			--sz: 132px;
+		}
+
+		.sz-lg {
+			--sz: 146px;
+		}
+
+		.pos-l-0 {
+			align-self: flex-end;
+			margin-right: 12px;
+		}
+
+		.pos-l-1 {
+			align-self: flex-start;
+		}
+
+		.pos-l-2 {
+			align-self: flex-end;
+			margin-right: 20px;
+		}
+
+		.pos-r-0 {
+			align-self: flex-start;
+			margin-left: 12px;
+		}
+
+		.pos-r-1 {
+			align-self: flex-end;
+		}
+
+		.pos-r-2 {
+			align-self: flex-start;
+			margin-left: 20px;
+		}
+	}
+
+	/* ---- 2. Proof Strip ---------------------------------------------------- */
+	.proof-bar {
+		border-block: 1px solid var(--line);
+		background: var(--surface);
+	}
+
+	.proof-grid {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: var(--space-4) var(--space-5);
+		padding-block: var(--space-5);
+	}
+
+	.proof-item {
+		display: grid;
+		gap: 2px;
+	}
+
+	.proof-item strong {
+		color: var(--ink);
+		font-family: var(--font-display);
+		font-size: var(--text-md);
+		font-weight: 700;
+	}
+
+	.proof-item span {
+		color: var(--ink-60);
+		font-size: var(--text-xs);
+		line-height: 1.4;
+	}
+
+	@media (min-width: 900px) {
+		.proof-grid {
+			grid-template-columns: repeat(4, minmax(0, 1fr));
+		}
+
+		.proof-item:not(:first-child) {
+			padding-left: var(--space-5);
+			border-left: 1px solid var(--line);
+		}
+	}
+
+	/* ---- 3. Discover Fundraisers & Asymmetric Spotlight -------------------- */
+	.discover-head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-end;
+		justify-content: space-between;
+		gap: var(--space-4);
+		margin-bottom: var(--space-5);
+	}
+
+	.discover-head h2 {
+		max-width: 24ch;
+		margin-bottom: 0;
+		font-size: var(--text-2xl);
 	}
 
 	.see-all {
+		display: inline-flex;
+		min-height: var(--control-md);
+		align-items: center;
 		color: var(--aqua-deep);
+		font-size: var(--text-sm);
 		font-weight: 700;
 		text-decoration: none;
 	}
 
 	.see-all:hover {
-		color: var(--ink);
 		text-decoration: underline;
-		text-decoration-color: var(--gold);
-		text-decoration-thickness: 2px;
 	}
 
-	.empty-card {
-		display: grid;
-		gap: var(--space-5);
-		align-items: center;
-		padding: var(--space-4);
-		border: 1.5px dashed var(--line);
-		border-radius: 24px;
-		background: var(--surface);
-	}
-
-	.empty-art {
-		display: block;
-		height: 160px;
-		overflow: hidden;
-		border-radius: 16px;
-	}
-
-	.empty-card strong {
-		font-family: var(--font-display);
-		font-size: var(--text-xl);
-	}
-
-	.empty-card p {
-		margin: 6px 0 var(--space-4);
-		color: var(--ink-60);
-	}
-
-	@media (min-width: 720px) {
-		.empty-card {
-			grid-template-columns: 260px minmax(0, 1fr);
-		}
-	}
-
-	@media (max-width: 719px) {
-		.campaigns .card-grid {
-			display: grid;
-			grid-auto-columns: 82%;
-			grid-auto-flow: column;
-			grid-template-columns: none;
-			gap: var(--space-3);
-			margin: 0 calc(var(--space-4) * -1);
-			padding: 0 var(--space-4) 8px;
-			overflow-x: auto;
-			scroll-snap-type: x mandatory;
-			scrollbar-width: none;
-		}
-
-		.campaigns .card-grid > :global(*) {
-			scroll-snap-align: start;
-		}
-	}
-
-	.campaigns .disclosure {
-		margin-top: var(--space-4);
-	}
-
-	/* ---- 5. How ------------------------------------------------------------ */
-	.how {
-		padding-block: clamp(56px, 9vw, 104px);
-		background:
-			radial-gradient(800px 300px at 50% 0%, rgb(5 163 155 / 10%), transparent 70%), var(--paper-2);
-	}
-
-	.how-inner {
-		display: grid;
-		gap: var(--space-6);
-	}
-
-	/* ---- 6. Banks ---------------------------------------------------------- */
-	.banks {
-		padding-block: var(--space-7);
-		text-align: center;
-	}
-
-	.banks-title {
-		margin: 0 0 var(--space-5);
-		color: var(--ink-60);
-		font-family: var(--font-body);
-		font-size: var(--text-base);
-		font-weight: 700;
-	}
-
-	.banks ul {
+	.filter-bar {
 		display: flex;
 		flex-wrap: wrap;
-		justify-content: center;
-		gap: 10px;
-		margin: 0;
-		padding: 0;
-		list-style: none;
+		gap: var(--space-2);
+		margin-bottom: var(--space-5);
 	}
 
-	.banks li {
+	.filter-pill {
 		display: inline-flex;
+		min-height: 40px;
 		align-items: center;
-		gap: 10px;
-		padding: 6px 14px 6px 6px;
-		border: 1px solid var(--line);
+		padding: 0 18px;
+		border: 1px solid var(--border);
 		border-radius: var(--radius-full);
 		background: var(--surface);
+		color: var(--ink);
 		font-size: var(--text-sm);
-		font-weight: 700;
-	}
-
-	/* ---- 7. Hosts ---------------------------------------------------------- */
-	.hosts {
-		padding-block: clamp(56px, 9vw, 104px);
-		color: var(--paper);
-		background:
-			radial-gradient(900px 500px at 0% 0%, rgb(5 163 155 / 20%), transparent 60%), var(--ink);
-	}
-
-	.hosts h2 {
-		color: var(--paper);
-	}
-
-	.bento {
-		display: grid;
-		gap: var(--space-3);
-	}
-
-	.tile {
-		display: grid;
-		align-content: start;
-		gap: 8px;
-		padding: var(--space-4);
-		border: 1px solid rgb(251 247 238 / 10%);
-		border-radius: 24px;
-		background: rgb(251 247 238 / 5%);
+		font-weight: 600;
+		cursor: pointer;
 		transition:
+			background-color var(--dur-fast) var(--ease),
 			border-color var(--dur-fast) var(--ease),
-			background-color var(--dur-fast) var(--ease);
+			color var(--dur-fast) var(--ease);
 	}
 
-	.tile:hover {
-		border-color: rgb(5 163 155 / 60%);
-		background: rgb(5 163 155 / 8%);
+	.filter-pill:hover {
+		border-color: var(--ink-60);
+		background: var(--paper-2);
 	}
 
-	.tile h3 {
-		margin: 8px 0 0;
+	.filter-pill.active {
+		border-color: var(--ink);
+		background: var(--ink);
 		color: var(--paper);
-		font-size: var(--text-xl);
 	}
 
-	.tile p {
-		margin: 0;
-		color: var(--on-ink-soft);
-		font-size: var(--text-sm);
-		line-height: 1.5;
-	}
-
-	.tile-visual {
+	.spotlight-layout {
 		display: grid;
-		min-height: 150px;
-		place-items: center;
-		padding: var(--space-4);
-		border-radius: 18px;
-		background: rgb(0 0 0 / 22%);
+		gap: var(--space-4);
 	}
 
-	.wa .tile-visual {
-		background:
-			radial-gradient(circle at 20% 20%, rgb(255 255 255 / 4%) 2px, transparent 3px) 0 0 / 18px 18px,
-			#0b2420;
-	}
-
-	.chat {
+	.spotlight-grid {
 		display: grid;
-		width: 100%;
-		max-width: 340px;
-		gap: 10px;
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-4);
 	}
 
-	.bubble {
+	.spotlight-card {
 		position: relative;
-		max-width: 300px;
-		padding: 10px 12px 18px;
-		border-radius: 12px 12px 12px 2px;
-		background: #005c4b;
-		color: #e9edef;
-		font-size: 13px;
-		line-height: 1.45;
-		justify-self: start;
-	}
-
-	.bubble strong {
-		display: block;
-	}
-
-	.bubble.in-msg {
-		justify-self: end;
-		border-radius: 12px 12px 2px 12px;
-		background: #202c33;
-	}
-
-	.who {
-		display: block;
-		color: #f2b01e;
-		font-size: 12px;
-		font-weight: 700;
-	}
-
-	.bubble .time {
-		position: absolute;
-		right: 8px;
-		bottom: 4px;
-		color: #8fd3c4;
-		font-size: 10px;
-	}
-
-	.faces {
 		display: flex;
-		justify-content: center;
+		flex-direction: column;
+		overflow: hidden;
+		border: 1px solid var(--line);
+		border-radius: var(--radius-lg);
+		background: var(--surface);
+		transition:
+			transform var(--dur-fast) var(--ease),
+			box-shadow var(--dur-fast) var(--ease),
+			border-color var(--dur-fast) var(--ease);
 	}
 
-	.f,
-	.plus {
-		display: grid;
-		width: 60px;
-		height: 60px;
-		margin-left: -14px;
-		place-items: center;
-		border: 3px solid var(--ink);
-		border-radius: 50%;
-		font-weight: 800;
+	.spotlight-card:hover {
+		border-color: var(--aqua);
+		box-shadow: var(--shadow-md);
+		transform: translateY(-3px);
 	}
 
-	.f.a {
-		margin-left: 0;
-		color: var(--ink);
-		background: var(--gold);
-	}
-
-	.f.b {
-		color: var(--paper);
-		background: var(--aqua-deep);
-	}
-
-	.f.c {
-		color: var(--ink);
-		background: var(--aqua-tint);
-	}
-
-	.plus {
-		border-style: dashed;
-		border-color: rgb(251 247 238 / 40%);
-		color: var(--paper);
-		background: transparent;
-		font-size: 24px;
-	}
-
-	.mini-list {
-		align-content: center;
-		gap: 12px;
-		place-items: stretch;
-	}
-
-	.mini-list span {
-		display: grid;
-		gap: 6px;
-		font-size: 13px;
-	}
-
-	.mini-list b {
-		color: var(--paper);
-	}
-
-	.mini-list i {
+	.spotlight-media {
 		position: relative;
-		display: block;
-		height: 8px;
-		border-radius: var(--radius-full);
-		background: rgb(251 247 238 / 12%);
+		aspect-ratio: 4 / 3;
+		background: var(--paper-2);
+		overflow: hidden;
 	}
 
-	.mini-list i::after {
+	.spotlight-media img {
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+		object-position: center 58%;
+		transition: transform var(--dur-slow) var(--ease);
+	}
+
+	.spotlight-card:hover .spotlight-media img {
+		transform: scale(1.025);
+	}
+
+	.spotlight-media :global(.chip) {
 		position: absolute;
-		inset: 0 auto 0 0;
-		width: var(--w);
-		border-radius: inherit;
-		background: linear-gradient(90deg, var(--aqua), var(--gold));
+		top: var(--space-3);
+		left: var(--space-3);
+		border: 1px solid rgb(255 255 255 / 65%);
+		box-shadow: 0 1px 4px rgb(12 27 26 / 14%);
+	}
+
+	.featured-pill {
+		position: absolute;
+		top: var(--space-3);
+		right: var(--space-3);
+		padding: 4px 12px;
+		border-radius: var(--radius-full);
+		background: var(--gold);
+		color: var(--ink);
+		font-size: var(--text-xs);
+		font-weight: 700;
+		box-shadow: 0 1px 4px rgb(12 27 26 / 14%);
+	}
+
+	.spotlight-body {
+		display: flex;
+		flex: 1;
+		flex-direction: column;
+		padding: var(--space-6);
+	}
+
+	.spot-location {
+		margin: 0 0 var(--space-2);
+		color: var(--aqua-deep);
+		font-size: var(--text-xs);
+		font-weight: 700;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+	}
+
+	.spotlight-body h3 {
+		margin: 0 0 var(--space-3);
+		font-size: clamp(1.35rem, 2.2vw, 1.7rem);
+		line-height: 1.18;
+	}
+
+	.spotlight-body h3 a {
+		color: inherit;
+		text-decoration: none;
+	}
+
+	.spotlight-body h3 a::after {
+		position: absolute;
 		content: '';
+		inset: 0;
 	}
 
-	.app-visual {
-		align-content: center;
-		gap: 8px;
-		background: linear-gradient(160deg, #1c3a36, #0c1b1a);
+	.spotlight-card:hover h3 a {
+		color: var(--aqua-deep);
 	}
 
-	.app-visual img {
-		border-radius: 18px;
-		box-shadow: 0 12px 30px rgb(0 0 0 / 40%);
+	.spot-story {
+		margin: 0 0 var(--space-5);
+		color: var(--ink-60);
+		font-size: var(--text-sm);
+		line-height: 1.6;
+		display: -webkit-box;
+		-webkit-line-clamp: 4;
+		line-clamp: 4;
+		-webkit-box-orient: vertical;
+		overflow: hidden;
 	}
 
-	.app-visual span {
-		color: var(--paper);
-		font-size: 13px;
+	.spot-host {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+		margin: 0 0 var(--space-5);
+		color: var(--ink-60);
+		font-size: var(--text-sm);
+	}
+
+	.spot-host strong {
+		color: var(--ink);
 		font-weight: 600;
 	}
 
-	.hosts-cta {
-		display: flex;
-		flex-wrap: wrap;
+	.spot-recent {
+		display: inline-flex;
 		align-items: center;
-		gap: var(--space-4);
-		margin-top: var(--space-6);
-		color: var(--on-ink-soft);
+		gap: var(--space-2);
+		margin: 0 0 var(--space-5);
+		padding: 8px 12px;
+		border-radius: var(--radius-md);
+		background: var(--gold-tint);
+		color: var(--ink);
+		font-size: var(--text-xs);
+		line-height: 1.4;
+	}
+
+	.spot-coin {
+		flex-shrink: 0;
+		width: 10px;
+		height: 10px;
+		border-radius: 50%;
+		background: var(--gold);
+		box-shadow: 0 0 0 2px rgb(12 27 26 / 14%);
+	}
+
+	.spot-progress {
+		margin-top: auto;
+	}
+
+	.spot-figures {
+		display: flex;
+		justify-content: space-between;
+		gap: var(--space-3);
+		margin-top: var(--space-2);
+		color: var(--ink-60);
 		font-size: var(--text-sm);
 	}
 
+	.spot-figures strong {
+		color: var(--ink);
+		font-size: var(--text-base);
+	}
+
+	.spot-pct {
+		color: var(--aqua-deep);
+		font-weight: 700;
+	}
+
+	.spot-meta {
+		margin: var(--space-2) 0 0;
+		color: var(--ink-60);
+		font-size: var(--text-xs);
+		font-weight: 600;
+	}
+
 	@media (min-width: 720px) {
-		.bento {
+		.spotlight-grid {
 			grid-template-columns: repeat(2, minmax(0, 1fr));
 		}
 	}
 
-	@media (min-width: 1100px) {
-		.bento {
-			grid-template-columns: 1.4fr 1fr 1fr;
+	@media (min-width: 1060px) {
+		.spotlight-layout {
+			grid-template-columns: minmax(0, 0.94fr) minmax(0, 1.3fr);
+			align-items: stretch;
 		}
 
-		.wa {
-			grid-row: span 2;
+		.spotlight-media {
+			flex: 1 1 auto;
+			min-height: 360px;
+			aspect-ratio: auto;
 		}
 
-		.wa .tile-visual {
-			min-height: 340px;
-		}
-
-		.app {
-			grid-column: 2 / span 2;
+		.spotlight-body {
+			flex: 0 0 auto;
 		}
 	}
 
-	/* ---- 8. Trust ---------------------------------------------------------- */
-	.promises {
-		display: grid;
-		gap: var(--space-3);
-		margin: 0;
-		padding: 0;
-		list-style: none;
+	.grid-disclosure {
+		margin-top: var(--space-5);
+		max-width: 90ch;
 	}
 
-	.promises li {
-		padding: var(--space-5);
+	.empty-note {
+		color: var(--ink-60);
+	}
+
+	.empty-box {
+		padding: var(--space-6);
 		border: 1px solid var(--line);
-		border-radius: 22px;
+		border-radius: var(--radius-lg);
 		background: var(--surface);
 	}
 
-	.promises .n {
-		color: var(--aqua-deep);
+	/* ---- 4. How It Works — Interactive 3-step real-photo showcase ---------- */
+	.how-band {
+		padding-block: var(--space-8);
+	}
+
+	.steps-showcase {
+		display: grid;
+		gap: var(--space-5);
+		margin-top: var(--space-6);
+	}
+
+	.steps-list {
+		display: grid;
+		gap: var(--space-3);
+		align-content: start;
+	}
+
+	.step-card {
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr);
+		gap: var(--space-4);
+		align-items: start;
+		padding: var(--space-5);
+		border: 1.5px solid var(--line);
+		border-radius: var(--radius-lg);
+		background: var(--surface);
+		color: var(--ink);
+		text-align: left;
+		cursor: pointer;
+		transition:
+			border-color var(--dur-fast) var(--ease),
+			background-color var(--dur-fast) var(--ease),
+			box-shadow var(--dur-fast) var(--ease);
+	}
+
+	.step-card:hover {
+		border-color: var(--border-strong);
+	}
+
+	.step-card.active {
+		border-color: var(--aqua-deep);
+		background: var(--surface);
+		box-shadow: var(--shadow-md);
+	}
+
+	.step-num {
+		display: grid;
+		width: 36px;
+		height: 36px;
+		place-items: center;
+		border-radius: 50%;
+		background: var(--paper-2);
+		color: var(--ink);
 		font-family: var(--font-display);
-		font-size: 2.2rem;
+		font-size: var(--text-sm);
 		font-weight: 700;
-		line-height: 1;
 	}
 
-	.promises h3 {
-		margin: var(--space-3) 0 6px;
+	.step-card.active .step-num {
+		background: var(--aqua-deep);
+		color: white;
+	}
+
+	.step-copy {
+		display: grid;
+		gap: 6px;
+	}
+
+	.step-copy strong {
+		font-family: var(--font-display);
 		font-size: var(--text-lg);
+		line-height: 1.2;
 	}
 
-	.promises p {
-		margin: 0;
+	.step-copy span {
 		color: var(--ink-60);
 		font-size: var(--text-sm);
 		line-height: 1.55;
 	}
 
-	.honest {
-		max-width: 70ch;
-		margin: var(--space-5) 0 0;
-		padding: var(--space-4) var(--space-5);
-		border-left: 4px solid var(--gold);
-		border-radius: 0 14px 14px 0;
-		background: var(--gold-tint);
-		font-size: var(--text-sm);
+	.step-stage {
+		display: flex;
+		flex-direction: column;
+		overflow: hidden;
+		border: 1px solid var(--line);
+		border-radius: var(--radius-lg);
+		background: var(--surface);
+		box-shadow: var(--shadow-md);
 	}
 
-	@media (min-width: 720px) {
-		.promises {
+	.stage-photo {
+		position: relative;
+		flex: 1;
+		min-height: 260px;
+		aspect-ratio: 3 / 2;
+		background: var(--paper-2);
+		overflow: hidden;
+	}
+
+	.stage-photo img {
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+	}
+
+	.stage-badge {
+		position: absolute;
+		top: var(--space-4);
+		left: var(--space-4);
+		padding: 6px 14px;
+		border-radius: var(--radius-full);
+		background: rgb(12 27 26 / 84%);
+		color: var(--paper);
+		font-size: var(--text-xs);
+		font-weight: 700;
+	}
+
+	.stage-caption {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-3);
+		padding: var(--space-4) var(--space-5);
+		border-top: 1px solid var(--line);
+		background: var(--surface);
+	}
+
+	.stage-caption-text {
+		display: grid;
+		gap: 2px;
+	}
+
+	.stage-caption-text strong {
+		color: var(--ink);
+		font-family: var(--font-display);
+		font-size: var(--text-base);
+	}
+
+	.stage-caption-text span {
+		color: var(--ink-60);
+		font-size: var(--text-xs);
+	}
+
+	@media (min-width: 960px) {
+		.steps-showcase {
+			grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.15fr);
+			align-items: stretch;
+		}
+	}
+
+	.path-block {
+		margin-top: var(--space-7);
+	}
+
+	.banks-strip {
+		margin-top: var(--space-7);
+		padding-top: var(--space-6);
+		border-top: 1px solid var(--line);
+		text-align: center;
+	}
+
+	.banks-strip h3 {
+		margin: 0 0 var(--space-5);
+		color: var(--ink-60);
+		font-family: var(--font-body);
+		font-size: var(--text-xs);
+		font-weight: 700;
+		letter-spacing: 0.09em;
+		text-transform: uppercase;
+	}
+
+	.banks-strip ul {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: var(--space-3);
+		max-width: 920px;
+		margin: 0 auto;
+		padding: 0;
+		list-style: none;
+	}
+
+	.banks-strip li {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+		padding: 8px 12px 8px 8px;
+		border: 1px solid var(--line);
+		border-radius: var(--radius-full);
+		background: var(--surface);
+		color: var(--ink);
+		font-size: var(--text-xs);
+		font-weight: 600;
+	}
+
+	@media (min-width: 600px) {
+		.banks-strip ul {
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+		}
+	}
+
+	@media (min-width: 860px) {
+		.banks-strip ul {
+			grid-template-columns: repeat(5, minmax(0, 1fr));
+		}
+	}
+
+	/* ---- 5. Real-photo Cause Category Cards -------------------------------- */
+	.cause-grid {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-4);
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	@media (min-width: 640px) {
+		.cause-grid {
 			grid-template-columns: repeat(2, minmax(0, 1fr));
 		}
 	}
 
-	@media (min-width: 1100px) {
-		.promises {
-			grid-template-columns: repeat(4, minmax(0, 1fr));
+	@media (min-width: 1000px) {
+		.cause-grid {
+			grid-template-columns: repeat(3, minmax(0, 1fr));
 		}
 	}
 
-	/* ---- 9. FAQ ------------------------------------------------------------ */
-	.faq {
-		padding-top: 0;
-		max-width: 880px;
-	}
-
-	/* ---- 10. Finale -------------------------------------------------------- */
-	.finale {
-		position: relative;
+	.cause-card {
+		display: flex;
+		height: 100%;
+		flex-direction: column;
 		overflow: hidden;
-		padding-top: clamp(64px, 10vw, 120px);
-		color: var(--paper);
-		background: var(--ink);
-		text-align: center;
-		isolation: isolate;
+		border: 1px solid var(--line);
+		border-radius: var(--radius-lg);
+		background: var(--surface);
+		color: var(--ink);
+		text-decoration: none;
+		transition:
+			transform var(--dur-fast) var(--ease),
+			border-color var(--dur-fast) var(--ease),
+			box-shadow var(--dur-fast) var(--ease);
 	}
 
-	.finale-scene {
-		position: absolute;
-		inset: auto 0 0;
-		z-index: -1;
-		line-height: 0;
+	.cause-card:hover {
+		border-color: var(--aqua);
+		box-shadow: var(--shadow-md);
+		transform: translateY(-3px);
 	}
 
-	.finale-inner {
-		padding-bottom: 290px;
+	.cause-media {
+		aspect-ratio: 16 / 10;
+		background: var(--paper-2);
+		overflow: hidden;
 	}
 
-	.finale h2 {
-		max-width: 16ch;
-		margin: 0 auto;
-		color: var(--paper);
-		font-size: clamp(2.2rem, 5.5vw, 4rem);
-		line-height: 1.02;
-		letter-spacing: -0.03em;
+	.cause-media img {
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+		transition: transform var(--dur-slow) var(--ease);
 	}
 
-	.finale p {
-		margin: var(--space-4) 0 0;
-		color: var(--on-ink-soft);
+	.cause-card:hover .cause-media img {
+		transform: scale(1.03);
+	}
+
+	.cause-body {
+		display: flex;
+		flex: 1;
+		flex-direction: column;
+		gap: var(--space-2);
+		padding: var(--space-5);
+	}
+
+	.cause-body h3 {
+		margin: 0;
 		font-size: var(--text-lg);
 	}
 
-	.finale .hero-actions {
-		justify-content: center;
+	.cause-body p {
+		margin: 0;
+		color: var(--ink-60);
+		font-size: var(--text-sm);
+		line-height: 1.5;
 	}
 
-	@media (prefers-reduced-motion: reduce) {
-		.stars,
-		.pulse::after,
-		.in .dot,
-		.phone,
-		.ticker-track {
-			animation: none;
+	.cause-link {
+		margin-top: auto;
+		padding-top: var(--space-2);
+		color: var(--aqua-deep);
+		font-size: var(--text-sm);
+		font-weight: 700;
+	}
+
+	/* ---- 6. Dark Ink Editorial Band (Trust + Mosaic + Host Tools) ---------- */
+	.story-band {
+		padding-block: var(--space-9);
+	}
+
+	.story-split {
+		display: grid;
+		gap: var(--space-7);
+		align-items: start;
+	}
+
+	.story-copy h2 {
+		max-width: 18ch;
+		margin-bottom: var(--space-4);
+		color: var(--paper);
+		font-size: var(--text-2xl);
+	}
+
+	.story-lead {
+		max-width: 54ch;
+		margin-bottom: var(--space-6);
+		font-size: var(--text-base);
+		line-height: 1.6;
+	}
+
+	.trust-list {
+		display: grid;
+		gap: var(--space-4);
+		margin: 0 0 var(--space-6);
+		padding: 0;
+		list-style: none;
+	}
+
+	.trust-list li {
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr);
+		gap: var(--space-4);
+		align-items: start;
+		padding-top: var(--space-4);
+		border-top: 1px solid rgb(251 247 238 / 12%);
+	}
+
+	.trust-n {
+		color: var(--gold);
+		font-family: var(--font-display);
+		font-size: var(--text-base);
+		font-weight: 700;
+	}
+
+	.trust-list h3 {
+		margin: 0 0 4px;
+		color: var(--paper);
+		font-size: var(--text-base);
+	}
+
+	.trust-list p {
+		margin: 0;
+		font-size: var(--text-sm);
+		line-height: 1.5;
+	}
+
+	.honest-note {
+		margin: 0;
+		padding: var(--space-4);
+		border-left: 3px solid var(--gold);
+		border-radius: 0 var(--radius-md) var(--radius-md) 0;
+		background: rgb(251 247 238 / 6%);
+		font-size: var(--text-sm);
+		line-height: 1.55;
+	}
+
+	.honest-note strong {
+		color: var(--paper);
+	}
+
+	.story-mosaic {
+		display: grid;
+		gap: var(--space-3);
+	}
+
+	.story-mosaic figure {
+		margin: 0;
+		overflow: hidden;
+		border: 1px solid rgb(251 247 238 / 14%);
+		border-radius: var(--radius-lg);
+		background: rgb(251 247 238 / 6%);
+	}
+
+	.mosaic-main {
+		aspect-ratio: 16 / 10;
+	}
+
+	.mosaic-main img {
+		display: block;
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+		object-position: center 62%;
+	}
+
+	.mosaic-row {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: var(--space-3);
+	}
+
+	.mosaic-row figure {
+		aspect-ratio: 4 / 3;
+	}
+
+	.mosaic-row img {
+		display: block;
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+	}
+
+	@media (min-width: 960px) {
+		.story-split {
+			grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+			align-items: center;
+		}
+	}
+
+	/* Host tools strip inside Ink band */
+	.host-tools {
+		margin-top: var(--space-8);
+		padding-top: var(--space-8);
+		border-top: 1px solid rgb(251 247 238 / 14%);
+	}
+
+	.host-tools-head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-end;
+		justify-content: space-between;
+		gap: var(--space-4);
+		margin-bottom: var(--space-6);
+	}
+
+	.host-tools-head h3 {
+		max-width: 24ch;
+		margin: 0;
+		color: var(--paper);
+		font-size: var(--text-xl);
+	}
+
+	.tools-grid {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-4);
+	}
+
+	@media (min-width: 820px) {
+		.tools-grid {
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+		}
+	}
+
+	.tool-card {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-3);
+		padding: var(--space-5);
+		border: 1px solid rgb(251 247 238 / 12%);
+		border-radius: var(--radius-lg);
+		background: rgb(251 247 238 / 5%);
+	}
+
+	.tool-visual {
+		display: flex;
+		min-height: 112px;
+		align-items: center;
+		justify-content: center;
+		padding: var(--space-4);
+		border-radius: var(--radius-md);
+		background: rgb(251 247 238 / 6%);
+	}
+
+	.wa-bubble {
+		width: 100%;
+		padding: 10px 12px;
+		border-radius: 12px 12px 12px 4px;
+		background: #dcf8c6;
+		color: #0c1b1a;
+		font-size: 12px;
+		line-height: 1.4;
+	}
+
+	.wa-bubble strong {
+		display: block;
+		margin-bottom: 2px;
+	}
+
+	.wa-time {
+		display: block;
+		margin-top: 4px;
+		color: #4b6a58;
+		font-size: 10px;
+		text-align: right;
+	}
+
+	.cohost-preview {
+		gap: 0;
+	}
+
+	.chip-face {
+		display: grid;
+		width: 46px;
+		height: 46px;
+		margin-left: -10px;
+		place-items: center;
+		border: 2px solid var(--ink);
+		border-radius: 50%;
+		font-family: var(--font-display);
+		font-size: var(--text-sm);
+		font-weight: 700;
+	}
+
+	.chip-face:first-child {
+		margin-left: 0;
+	}
+
+	.chip-face.a {
+		background: var(--aqua);
+		color: white;
+	}
+
+	.chip-face.b {
+		background: var(--gold);
+		color: var(--ink);
+	}
+
+	.chip-face.c {
+		background: var(--paper-2);
+		color: var(--ink);
+	}
+
+	.chip-face.plus {
+		background: rgb(251 247 238 / 15%);
+		color: var(--paper);
+	}
+
+	.app-preview {
+		flex-direction: column;
+		gap: 8px;
+	}
+
+	.app-preview img {
+		border-radius: 16px;
+		box-shadow: var(--shadow-md);
+	}
+
+	.app-preview span {
+		color: var(--paper);
+		font-size: var(--text-xs);
+		font-weight: 700;
+	}
+
+	.tool-card h4 {
+		margin: var(--space-1) 0 0;
+		color: var(--paper);
+		font-family: var(--font-display);
+		font-size: var(--text-lg);
+	}
+
+	.tool-card p {
+		margin: 0;
+		font-size: var(--text-sm);
+		line-height: 1.55;
+	}
+
+	/* ---- 7. Two-Column FAQ ------------------------------------------------- */
+	.faq-layout {
+		display: grid;
+		gap: var(--space-6);
+		align-items: start;
+	}
+
+	.faq-intro h2 {
+		margin-bottom: var(--space-3);
+		font-size: var(--text-2xl);
+	}
+
+	.faq-intro p {
+		max-width: 36ch;
+		margin-bottom: var(--space-4);
+		color: var(--ink-60);
+	}
+
+	.faq-contact {
+		display: inline-flex;
+		min-height: var(--control-md);
+		align-items: center;
+		font-size: var(--text-sm);
+		font-weight: 700;
+		text-decoration: none;
+	}
+
+	.faq-contact:hover {
+		text-decoration: underline;
+	}
+
+	@media (min-width: 920px) {
+		.faq-layout {
+			grid-template-columns: minmax(0, 0.72fr) minmax(0, 1.28fr);
+			gap: var(--space-8);
+		}
+	}
+
+	/* ---- 8. Closing Real-Photo CTA Banner ---------------------------------- */
+	.closing-wrap {
+		padding-bottom: var(--space-9);
+	}
+
+	.closing-card {
+		display: grid;
+		overflow: hidden;
+		border-radius: var(--radius-lg);
+		background: var(--ink);
+		color: var(--paper);
+		box-shadow: var(--shadow-lg);
+	}
+
+	.closing-photo {
+		aspect-ratio: 16 / 10;
+		background: var(--paper-2);
+		overflow: hidden;
+	}
+
+	.closing-photo img {
+		display: block;
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+		object-position: center 58%;
+	}
+
+	.closing-copy {
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
+		padding: clamp(28px, 5vw, 56px);
+	}
+
+	.closing-copy .eyebrow {
+		color: var(--aqua-bright);
+	}
+
+	.closing-copy h2 {
+		max-width: 18ch;
+		margin-bottom: var(--space-3);
+		color: var(--paper);
+		font-size: var(--text-2xl);
+	}
+
+	.closing-copy p {
+		max-width: 44ch;
+		margin-bottom: var(--space-6);
+		color: var(--on-ink-soft);
+		font-size: var(--text-base);
+		line-height: 1.55;
+	}
+
+	.closing-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-3);
+	}
+
+	@media (min-width: 860px) {
+		.closing-card {
+			grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
 		}
 
-		.toast {
-			transition: none;
+		.closing-photo {
+			aspect-ratio: auto;
+			min-height: 360px;
 		}
 	}
 </style>

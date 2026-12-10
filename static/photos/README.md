@@ -31,22 +31,25 @@ the root README rather than a nicety.
 
 Attribution, as it appears in the footer:
 
-> Prototype photography: Nassau preschool children via Wikimedia Commons; other
-> scenes are illustrative. Final imagery will be commissioned locally, with
-> consent, and served from ChipIn's origin. Artwork © Traceline Bahamas Ltd.
+> Illustrative prototype imagery — not photographs of real people or active
+> fundraisers. Final photography will be commissioned locally, with consent,
+> and served from ChipIn's origin. Prototype campaigns, hosts, and totals are
+> fictional.
 
 ## The scenes
 
-| id          | Source file | Scene                                                     |
-| ----------- | ----------- | --------------------------------------------------------- |
-| `friends`   | `img0`      | Friends raising glasses over a shared meal                 |
-| `reading`   | `img1`      | Teachers and young children together outside a preschool   |
-| `gathering` | `img2`      | A crowd gathered under string lights in the evening        |
-| `food`      | `img3`      | Bread and tinned goods beside a donation box on a table    |
-| `table`     | `img4`      | Neighbours sharing a long meal at an outdoor table         |
-| `kitchen`   | `img6`      | A family cooking together in a home kitchen                |
-| `plates`    | `img9`      | Plates of food shared across a table, seen from above      |
-| `produce`   | `img12`     | Crates of fresh vegetables stacked at a market stall       |
+| id          | Native size | Scene                                                                                         |
+| ----------- | ----------- | --------------------------------------------------------------------------------------------- |
+| `friends`   | `1248x832`  | Neighbours and volunteers sorting books and supplies around tables in a sunlit community hall |
+| `reading`   | `1248x832`  | A teacher reading storybooks with young children on a woven rug in a sunlit reading room      |
+| `gathering` | `1248x832`  | Youth netball players and their coach smiling together on an outdoor neighbourhood court      |
+| `food`      | `1248x832`  | Community volunteers packing rice, flour, tinned goods, bread, and plantains on a wooden table |
+| `table`     | `1248x832`  | Neighbours and elders sharing a community lunch along a shaded outdoor table beside a parish hall |
+| `kitchen`   | `1248x832`  | Neighbours cooking peas and rice and preparing meals together in a sunlit community kitchen   |
+| `plates`    | `1248x832`  | Plates of Bahamian peas and rice, baked macaroni, fried plantains, chicken, and limeade       |
+| `produce`   | `1152x864`  | Wooden crates and woven baskets of mangoes, plantains, tomatoes, okra, peppers, and limes     |
+| `care`      | `1248x832`  | A Bahamian grandmother sitting on a sunlit porch holding hands with her daughter and grandson |
+| `memorial`  | `1248x832`  | White tropical lilies and orchids resting on a mahogany church pew beside sunlit louvered windows |
 
 A ninth id, `children`, was retired. Its only real use was the home hero
 collage, which the full-bleed hero replaced.
@@ -58,17 +61,15 @@ so each scene ships three files:
 
 | Role              | Size                          | Used for                                |
 | ----------------- | ----------------------------- | --------------------------------------- |
-| `<id>.jpg`        | the original, 1400 wide       | full-bleed hero, band fallback          |
-| `<id>-square.jpg` | 935x935 (1050 for `produce`)  | 4:3 cards, 4:5 film frames, small rows  |
-| `<id>-wide.jpg`   | 1400x665                      | campaign cover bands                    |
+| `<id>.jpg`        | native (`1248x832` / `1152x864`) | full-bleed hero, band fallback       |
+| `<id>-square.jpg` | `832x832` (`864x864` for `produce`) | 4:3 cards, 4:5 film frames, small rows |
+| `<id>-wide.jpg`   | `1248x593` (`1152x547` for `produce`) | campaign cover bands            |
 
 Ask for them with `photoSrc(id, 'full' | 'square' | 'wide')`; the default is
 `'square'`. `photoSize(id, aspect)` returns the intrinsic size for `width` and
 `height` attributes, so a slot reserves the right box before the bytes land.
 
-Nothing is upscaled anywhere. The sources are 1400px wide, which is why the
-hero caps its height instead of running the full viewport: at 1440px a
-full-height hero is already a 1.4x upscale and reads soft.
+Nothing is upscaled anywhere.
 
 ## How to swap or add a scene
 
