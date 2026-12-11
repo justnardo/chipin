@@ -226,6 +226,32 @@
 		spotlight ? filtered.filter((c) => c.slug !== spotlight.slug) : filtered
 	);
 
+	/** GoFundMe-style per-category shelves shown when browsing "All" with no active filters. */
+	const categoryShelves = $derived.by(() => {
+		if (hasActiveFilters) return [];
+		const byCategory: Record<string, Card[]> = {};
+		for (const item of featured) {
+			(byCategory[item.category] ??= []).push(item);
+		}
+		return CATEGORIES.filter((cat) => (byCategory[cat.id]?.length ?? 0) > 0).map((cat) => {
+			const items = byCategory[cat.id] ?? [];
+			return {
+				id: cat.id,
+				label: cat.label,
+				tone: cat.tone,
+				total: items.length,
+				items: items.slice(0, 3)
+			};
+		});
+	});
+
+	function openShelfCategory(catId: string) {
+		selectCategory(catId);
+		if (browser) {
+			document.getElementById('featured')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+		}
+	}
+
 	const spotlightPercent = $derived(
 		spotlight && spotlight.goal > 0
 			? Math.min(100, Math.round((spotlight.received / spotlight.goal) * 100))
@@ -558,7 +584,35 @@
 				</article>
 			{/if}
 
-			{#if gridItems.length > 0}
+			{#if !hasActiveFilters && categoryShelves.length >= 2}
+				<div class="shelves" id="featured-heading">
+					{#each categoryShelves as shelf (shelf.id)}
+						<div class="shelf">
+							<div class="shelf-head">
+								<div class="shelf-title">
+									<span class="shelf-icon tone-{shelf.tone}" aria-hidden="true">
+										<CategoryIcon category={shelf.id} size={20} />
+									</span>
+									<h2>{shelf.label} fundraisers</h2>
+									<span class="shelf-count tabular">{shelf.total}</span>
+								</div>
+								<button
+									type="button"
+									class="shelf-more"
+									onclick={() => openShelfCategory(shelf.id)}
+								>
+									See all →
+								</button>
+							</div>
+							<div class="shelf-row">
+								{#each shelf.items as campaign (campaign.slug)}
+									<CampaignCard {...campaign} />
+								{/each}
+							</div>
+						</div>
+					{/each}
+				</div>
+			{:else if gridItems.length > 0}
 				<div class="grid-header">
 					<h2 id="featured-heading">
 						{spotlight ? 'More fundraisers across The Bahamas' : 'Matching fundraisers'}
@@ -1273,6 +1327,93 @@
 	}
 
 	/* ---- Grid Header ---- */
+	/* ---- Per-category shelves (GoFundMe Discover rhythm) ---- */
+	.shelves {
+		display: grid;
+		gap: clamp(32px, 4.5vw, 48px);
+		margin-top: var(--space-7);
+	}
+
+	.shelf {
+		display: grid;
+		gap: var(--space-4);
+	}
+
+	.shelf-head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 10px 16px;
+	}
+
+	.shelf-title {
+		display: inline-flex;
+		align-items: center;
+		gap: 10px;
+	}
+
+	.shelf-icon {
+		display: grid;
+		width: 36px;
+		height: 36px;
+		place-items: center;
+		border-radius: 10px;
+	}
+
+	.shelf-title h2 {
+		margin: 0;
+		font-size: clamp(1.25rem, 2.1vw, 1.5rem);
+		letter-spacing: -0.02em;
+	}
+
+	.shelf-count {
+		padding: 2px 9px;
+		border-radius: var(--radius-full);
+		background: var(--paper-2);
+		color: var(--ink-60);
+		font-size: var(--text-xs);
+		font-weight: 700;
+	}
+
+	.shelf-more {
+		padding: 6px 14px;
+		border: 1px solid var(--line);
+		border-radius: var(--radius-full);
+		background: var(--surface);
+		color: var(--aqua-deep);
+		font: inherit;
+		font-size: var(--text-sm);
+		font-weight: 700;
+		cursor: pointer;
+		transition:
+			border-color var(--dur-fast) var(--ease),
+			background-color var(--dur-fast) var(--ease);
+	}
+
+	.shelf-more:hover {
+		border-color: var(--aqua);
+		background: var(--aqua-tint);
+	}
+
+	.shelf-row {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: var(--space-5);
+	}
+
+	@media (max-width: 960px) {
+		.shelf-row {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+	}
+
+	@media (max-width: 600px) {
+		.shelf-row {
+			grid-template-columns: minmax(0, 1fr);
+		}
+	}
+
 	.grid-header {
 		display: flex;
 		flex-wrap: wrap;

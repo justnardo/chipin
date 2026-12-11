@@ -29,6 +29,8 @@
 		note = ''
 	}: { gifts: Gift[]; total?: number; note?: string } = $props();
 
+	let sortBy = $state<'recent' | 'largest'>('recent');
+
 	const money = new Intl.NumberFormat('en-BS', {
 		style: 'currency',
 		currency: 'BSD',
@@ -36,8 +38,17 @@
 	});
 
 	const shown = $derived(
-		gifts.map((g) => ({ ...g, label: isAnonymous(g.name) ? 'A neighbour' : g.name }))
+		gifts.map((g, idx) => ({
+			...g,
+			idx,
+			label: isAnonymous(g.name) ? 'A neighbour' : g.name
+		}))
 	);
+
+	const ordered = $derived(
+		sortBy === 'largest' ? [...shown].sort((a, b) => b.amount - a.amount) : shown
+	);
+
 	const named = $derived(
 		shown.filter((g) => !isAnonymous(g.name)).map((g) => g.label.split(' ')[0])
 	);
@@ -53,60 +64,139 @@
 </script>
 
 <section class="gifts" aria-labelledby="gifts-heading">
-	<p class="eyebrow">Recent chips</p>
-	<h2 id="gifts-heading">People are already helping</h2>
-
-	<div class="card">
-		<div class="crowd">
-			<div class="faces" aria-hidden="true">
-				{#each shown.slice(0, 5) as g, i (i)}
-					<span class="face"><Avatar name={g.name} size={36} surface="var(--surface)" /></span>
-				{/each}
-			</div>
-			<p>{summary}</p>
+	<div class="head">
+		<div class="head-copy">
+			<p class="eyebrow">Recent chips</p>
+			<h2 id="gifts-heading">People are already helping</h2>
 		</div>
 
-		<ul>
-			{#each shown as g, i (i)}
-				<li>
-					<Avatar name={g.name} size={44} />
-					<div class="who">
-						<strong>{g.label}</strong>
-						<span class="meta">
-							<time>{g.when}</time>
-							{#if g.confirmed}
-								<span class="state ok">
-									<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.2 3 3 6-6.2" /></svg>
-									Confirmed by host
-								</span>
-							{:else}
-								<span class="state waiting">Waiting for host</span>
-							{/if}
-						</span>
-					</div>
-					<span class="amount tabular">{money.format(g.amount)}</span>
-				</li>
-			{/each}
-		</ul>
+		{#if shown.length > 1}
+			<div class="sort-tabs" role="group" aria-label="Sort recent gifts">
+				<button
+					type="button"
+					class="sort-pill"
+					class:active={sortBy === 'recent'}
+					aria-pressed={sortBy === 'recent'}
+					onclick={() => (sortBy = 'recent')}
+				>
+					Recent
+				</button>
+				<button
+					type="button"
+					class="sort-pill"
+					class:active={sortBy === 'largest'}
+					aria-pressed={sortBy === 'largest'}
+					onclick={() => (sortBy = 'largest')}
+				>
+					Largest
+				</button>
+			</div>
+		{/if}
 	</div>
+
+	<div class="crowd">
+		<div class="faces" aria-hidden="true">
+			{#each shown.slice(0, 5) as g (g.idx)}
+				<span class="face"><Avatar name={g.name} size={34} surface="var(--paper)" /></span>
+			{/each}
+		</div>
+		<p>{summary}</p>
+	</div>
+
+	<ul class="gift-list">
+		{#each ordered as g (g.idx)}
+			<li>
+				<Avatar name={g.name} size={42} />
+				<div class="who">
+					<strong>{g.label}</strong>
+					<span class="meta">
+						<time>{g.when}</time>
+						{#if g.confirmed}
+							<span class="state ok">
+								<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.2 3 3 6-6.2" /></svg>
+								Confirmed by host
+							</span>
+						{:else}
+							<span class="state waiting">Waiting for host</span>
+						{/if}
+					</span>
+				</div>
+				<span class="amount tabular">{money.format(g.amount)}</span>
+			</li>
+		{/each}
+	</ul>
 
 	{#if note}<p class="note">{note}</p>{/if}
 </section>
 
 <style>
 	.gifts {
-		padding-block: var(--space-7);
-		border-top: 1px solid var(--line);
+		display: grid;
+		gap: var(--space-4);
+		padding: clamp(22px, 3vw, 30px);
+		border: 1px solid var(--line);
+		border-radius: var(--radius-lg);
+		background: var(--surface);
+		box-shadow: var(--shadow-sm);
+	}
+
+	.head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 10px 16px;
+	}
+
+	.head-copy {
+		display: grid;
+		gap: 4px;
+	}
+
+	.eyebrow {
+		margin: 0;
+		color: var(--aqua-deep);
+		font-size: var(--text-xs);
+		font-weight: 800;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
 	}
 
 	h2 {
-		margin-bottom: var(--space-5);
+		margin: 0;
+		font-size: clamp(1.3rem, 2.2vw, 1.55rem);
+		letter-spacing: -0.02em;
 	}
 
-	.card {
-		padding: 0;
-		overflow: hidden;
-		border-radius: var(--radius-lg);
+	.sort-tabs {
+		display: inline-flex;
+		padding: 3px;
+		border: 1px solid var(--line);
+		border-radius: var(--radius-full);
+		background: var(--paper);
+		gap: 2px;
+	}
+
+	.sort-pill {
+		min-height: 32px;
+		padding: 0 12px;
+		border: none;
+		border-radius: var(--radius-full);
+		background: transparent;
+		color: var(--ink-60);
+		font: inherit;
+		font-size: var(--text-xs);
+		font-weight: 700;
+		cursor: pointer;
+		transition:
+			background-color var(--dur-fast) var(--ease),
+			color var(--dur-fast) var(--ease);
+	}
+
+	.sort-pill.active {
+		background: var(--surface);
+		color: var(--ink);
+		box-shadow: 0 1px 2px rgb(12 27 26 / 8%);
 	}
 
 	.crowd {
@@ -114,8 +204,10 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-3);
-		padding: var(--space-4) var(--space-5);
-		background: var(--gold-tint);
+		padding: 12px 16px;
+		border: 1px solid var(--line);
+		border-radius: var(--radius-md);
+		background: linear-gradient(135deg, #fbf9f3 0%, #f1f9f8 100%);
 	}
 
 	.faces {
@@ -127,40 +219,45 @@
 		display: inline-flex;
 		margin-left: -8px;
 		border-radius: 50%;
-		box-shadow: 0 0 0 2px var(--gold-tint);
+		box-shadow: 0 0 0 2px #fbf9f3;
 	}
 
 	.crowd p {
 		margin: 0;
 		font-size: var(--text-sm);
 		font-weight: 700;
+		color: var(--ink);
 	}
 
-	ul {
+	.gift-list {
 		margin: 0;
-		padding: var(--space-1) var(--space-5);
+		padding: 0;
 		list-style: none;
 	}
 
-	li {
-		display: flex;
+	.gift-list li {
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr) auto;
 		align-items: center;
 		gap: 14px;
-		padding-block: 14px;
+		padding: 14px 4px;
+		border-bottom: 1px solid var(--line);
 	}
 
-	li + li {
-		border-top: 1px solid var(--paper-2);
+	.gift-list li:last-child {
+		padding-bottom: 4px;
+		border-bottom: 0;
 	}
 
 	.who {
 		display: grid;
+		gap: 3px;
 		min-width: 0;
-		flex: 1;
-		gap: 2px;
 	}
 
 	.who strong {
+		font-size: var(--text-base);
+		line-height: 1.25;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
@@ -170,7 +267,7 @@
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 2px var(--space-3);
+		gap: 4px 10px;
 		color: var(--ink-60);
 		font-size: var(--text-xs);
 	}
@@ -178,42 +275,46 @@
 	.state {
 		display: inline-flex;
 		align-items: center;
-		gap: 3px;
-		font-weight: 600;
+		gap: 4px;
+		padding: 2px 8px;
+		border-radius: var(--radius-full);
+		font-weight: 700;
 	}
 
 	.state.ok {
+		background: var(--received-tint);
 		color: var(--status-received);
 	}
 
 	.state.ok svg {
-		width: 13px;
-		height: 13px;
+		width: 12px;
+		height: 12px;
 		fill: none;
 		stroke: currentColor;
+		stroke-width: 2.4;
 		stroke-linecap: round;
 		stroke-linejoin: round;
-		stroke-width: 2.4;
 	}
 
 	.state.waiting {
-		color: var(--status-pending);
+		background: var(--gold-tint);
+		color: #8a5a00;
 	}
 
 	.amount {
-		flex: none;
-		padding: 5px 12px;
-		border-radius: var(--radius-full);
-		color: var(--ink);
-		background: var(--gold-tint);
 		font-family: var(--font-display);
-		font-size: var(--text-md);
-		font-weight: 700;
+		font-size: var(--text-lg);
+		font-weight: 800;
+		color: var(--ink);
+		white-space: nowrap;
 	}
 
 	.note {
-		margin: var(--space-3) 0 0;
+		margin: 0;
+		padding-top: 12px;
+		border-top: 1px solid var(--line);
 		color: var(--ink-60);
 		font-size: var(--text-xs);
+		line-height: 1.5;
 	}
 </style>

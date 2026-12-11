@@ -12,6 +12,7 @@
 	import Avatar from '#lib/components/Avatar.svelte';
 	import CampaignGallery from '#lib/components/CampaignGallery.svelte';
 	import CampaignMoneyCard from '#lib/components/CampaignMoneyCard.svelte';
+	import OrganizerTrustCard from '#lib/components/OrganizerTrustCard.svelte';
 	import ReportCampaign from '#lib/components/ReportCampaign.svelte';
 	import ShareButtons from '#lib/components/ShareButtons.svelte';
 	import SiteFooter from '#lib/components/SiteFooter.svelte';
@@ -137,8 +138,27 @@
 	<title>{campaign?.title ?? 'Campaign'} | ChipIn</title>
 	<meta
 		name="description"
-		content="Direct Bahamian community fundraising on ChipIn — supporters send straight from their bank to the host with 0% platform fees."
+		content={campaign
+			? `${campaign.title} — ${formatGoal(receivedCents)} raised of ${formatGoal(campaign.goalCents)} goal. Send directly from your Bahamian bank with 0% platform fees.`
+			: 'Direct Bahamian community fundraising on ChipIn — supporters send straight from their bank to the host with 0% platform fees.'}
 	/>
+	{#if campaign}
+		<meta property="og:type" content="website" />
+		<meta property="og:site_name" content="ChipIn" />
+		<meta property="og:title" content={`${campaign.title} | ChipIn`} />
+		<meta
+			property="og:description"
+			content={`${formatGoal(receivedCents)} raised of ${formatGoal(campaign.goalCents)} goal · Organised by ${campaign.hostName} in ${campaign.location}. 0% platform fee.`}
+		/>
+		<meta property="og:image" content={coverBand(campaign)} />
+		<meta name="twitter:card" content="summary_large_image" />
+		<meta name="twitter:title" content={`${campaign.title} | ChipIn`} />
+		<meta
+			name="twitter:description"
+			content={`${formatGoal(receivedCents)} raised of ${formatGoal(campaign.goalCents)} goal · 0% platform fee on ChipIn.`}
+		/>
+		<meta name="twitter:image" content={coverBand(campaign)} />
+	{/if}
 </svelte:head>
 
 {#if !live}
@@ -433,6 +453,18 @@
 							</p>
 						</div>
 					</article>
+
+					<OrganizerTrustCard
+						hostName={campaign.hostName}
+						hostAvatar={campaign.hostAvatar ?? ''}
+						hostKind={campaign.hostKind ?? 'person'}
+						hostVerified={campaign.hostVerified === true}
+						hostVerifiedKind={campaign.hostVerifiedKind ?? 'person'}
+						bankMatched={campaign.hostBankMatched === true}
+						location={campaign.location}
+						profileHref={profileId ? resolve('/h/[id]', { id: profileId }) : ''}
+						cohostNames={cohosts.map((c) => c.displayName)}
+					/>
 
 					<UpdateFeed campaignSlug={campaign.slug} campaignId={live ? campaign.id : undefined} />
 

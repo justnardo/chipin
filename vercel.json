@@ -1,9 +1,21 @@
 {
 	"outputDirectory": "build",
-	"rewrites": [{ "source": "/((?!_app/|ocr/|banks/).*)", "destination": "/index.html" }],
+	"rewrites": [
+		{
+			"source": "/((?!_app/|ocr/|banks/|photos/|icons/|og-card\\.png).*)",
+			"destination": "/index.html"
+		}
+	],
 	"headers": [
 		{
-			"source": "/((?!_app/immutable/|ocr/).*)",
+			"source": "/(og-card\\.png|photos/.*|icons/.*)",
+			"headers": [
+				{ "key": "Cache-Control", "value": "public, max-age=86400" },
+				{ "key": "X-Content-Type-Options", "value": "nosniff" }
+			]
+		},
+		{
+			"source": "/((?!_app/immutable/|ocr/|og-card\\.png|photos/|icons/).*)",
 			"headers": [
 				{ "key": "Cache-Control", "value": "private, no-store" },
 				{ "key": "Referrer-Policy", "value": "no-referrer" },

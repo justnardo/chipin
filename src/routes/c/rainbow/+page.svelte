@@ -5,6 +5,7 @@
 	import BrandMark from '#lib/components/BrandMark.svelte';
 	import CampaignGallery from '#lib/components/CampaignGallery.svelte';
 	import CampaignMoneyCard from '#lib/components/CampaignMoneyCard.svelte';
+	import OrganizerTrustCard from '#lib/components/OrganizerTrustCard.svelte';
 	import RecentGifts from '#lib/components/RecentGifts.svelte';
 	import ReviewLabel from '#lib/components/ReviewLabel.svelte';
 	import SiteHeader from '#lib/components/SiteHeader.svelte';
@@ -54,6 +55,21 @@
 		name="description"
 		content="Help the Rainbow Community Centre in Nassau reopen — direct Bahamian bank transfers with 0% platform fees."
 	/>
+	<meta property="og:type" content="website" />
+	<meta property="og:site_name" content="ChipIn" />
+	<meta property="og:title" content={`${campaign.title} | ChipIn`} />
+	<meta
+		property="og:description"
+		content="BSD $5,240 raised of $8,000 goal · Direct Bahamian bank transfers with 0% platform fees."
+	/>
+	<meta property="og:image" content={photoSrc('friends', 'wide')} />
+	<meta name="twitter:card" content="summary_large_image" />
+	<meta name="twitter:title" content={`${campaign.title} | ChipIn`} />
+	<meta
+		name="twitter:description"
+		content="BSD $5,240 raised of $8,000 goal · Direct Bahamian bank transfers with 0% platform fees."
+	/>
+	<meta name="twitter:image" content={photoSrc('friends', 'wide')} />
 </svelte:head>
 
 <div class="prototype-banner">
@@ -231,6 +247,16 @@
 						{/each}
 					</ul>
 				</section>
+
+				<OrganizerTrustCard
+					hostName={campaign.host}
+					hostKind="organisation"
+					hostVerified
+					hostVerifiedKind="organisation"
+					bankMatched
+					location={campaign.location}
+					profileHref={resolve('/h/[id]', { id: 'rainbow-community-centre' })}
+				/>
 
 				<UpdateFeed campaignSlug="rainbow" />
 
