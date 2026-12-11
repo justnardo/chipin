@@ -4,6 +4,7 @@
 	import { resolve } from '$app/paths';
 	import BankTransferPortal from '#lib/components/BankTransferPortal.svelte';
 	import CelebrationBurst from '#lib/components/CelebrationBurst.svelte';
+	import DonorBadgeButton from '#lib/components/DonorBadgeButton.svelte';
 	import DateSentField from '#lib/components/DateSentField.svelte';
 	import Field from '#lib/components/Field.svelte';
 	import ReceiptScanner from '#lib/components/ReceiptScanner.svelte';
@@ -817,6 +818,20 @@
 								? `I just chipped in to ${campaign.title} through ${teamName}'s page. Join me`
 								: `I just chipped in to ${campaign.title}. Join me`}
 							emphasis
+						/>
+						<DonorBadgeButton
+							fileName={`chipin-${campaign.slug}-badge.png`}
+							input={() => ({
+								title: campaign!.title,
+								hostName: campaign!.hostName,
+								coverImage: campaign!.coverImage,
+								link: browser
+									? new URL(
+											teamName ? resolve('/t/[slug]', { slug: teamSlug }) : campaignHref,
+											window.location.origin
+										).toString()
+									: campaignHref
+							})}
 						/>
 						<div class="done-links">
 							<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- campaignHref comes from resolve() -->
@@ -1854,5 +1869,31 @@
 		clip-path: inset(50%);
 		border: 0;
 		white-space: nowrap;
+	}
+
+	/* ---- Thumb-friendly mobile polish for amount pills & cards ---- */
+	@media (max-width: 560px) {
+		.step-card {
+			padding: 20px 18px;
+		}
+
+		.amount-grid {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			gap: 10px;
+		}
+
+		.amount-chip {
+			min-height: 54px;
+			font-size: var(--text-lg);
+		}
+
+		.amount-box input {
+			font-size: 2.1rem;
+		}
+
+		.action-bar .primary {
+			min-height: 52px;
+			font-size: var(--text-md);
+		}
 	}
 </style>

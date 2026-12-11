@@ -8,6 +8,7 @@
 	import HostSignIn from '#lib/components/HostSignIn.svelte';
 	import BankMark from '#lib/components/BankMark.svelte';
 	import BankPicker from '#lib/components/BankPicker.svelte';
+	import CampaignFlyerButton from '#lib/components/CampaignFlyerButton.svelte';
 	import CelebrationBurst from '#lib/components/CelebrationBurst.svelte';
 	import DatePicker from '#lib/components/DatePicker.svelte';
 	import Field from '#lib/components/Field.svelte';
@@ -1313,6 +1314,22 @@
 								message={`${published.title}: chip in here`}
 								emphasis
 							/>
+
+							<div class="flyer-done-wrap">
+								<CampaignFlyerButton
+									fileName={`chipin-${published.slug}-flyer.png`}
+									input={() => ({
+										title: published!.title,
+										hostName: hostName.trim() || 'Organiser',
+										location: location.trim() || 'The Bahamas',
+										coverImage: uploadedCover?.dataUrl ?? '',
+										goalCents: published!.goalCents,
+										link: browser
+											? new URL(publishedHref, window.location.origin).toString()
+											: publishedHref
+									})}
+								/>
+							</div>
 
 							<div class="momentum-box">
 								<p class="momentum-title">Your first-hour launch boost</p>
