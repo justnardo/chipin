@@ -17,23 +17,23 @@ import type { AssetPath } from '$app/types';
  */
 export const PROTOTYPE_PHOTOS = {
 	friends:
-		'Neighbours and volunteers sorting books and supplies around tables in a sunlit community hall',
+		'Young Bahamian volunteers collaborating with laptops and youth supplies inside a bright modern community centre',
 	reading:
-		'A teacher reading storybooks with young children on a woven rug in a sunlit reading room',
+		'A Bahamian teacher reading colourful books and exploring a tablet with students in a sunlit modern school library',
 	gathering:
-		'Youth netball players and their coach smiling together on an outdoor neighbourhood court',
-	food: 'Community volunteers packing rice, flour, tinned goods, bread, and plantains on a wooden table',
+		'Youth athletes and their coach huddling and smiling together on a newly resurfaced outdoor court at golden hour',
+	food: 'Community volunteers packing relief boxes with fresh groceries and bottled water in a bright modern distribution centre',
 	table:
-		'Neighbours and elders sharing a community lunch along a shaded outdoor table beside a parish hall',
+		'Bahamian friends and neighbours sharing lunch together around a sunlit modern courtyard table framed by palms',
 	kitchen:
-		'Neighbours cooking peas and rice and preparing meals together in a sunlit community kitchen',
+		'Community chefs and volunteers preparing fresh warm meals together in a gleaming modern stainless-steel kitchen',
 	plates:
-		'Plates of Bahamian peas and rice, baked macaroni, fried plantains, chicken, and limeade shared across a table',
+		'Freshly plated Bahamian grilled snapper, seasoned rice, sweet plantains, mango salad, and limeade on a bright cafe table',
 	produce:
-		'Wooden crates and woven baskets of mangoes, plantains, tomatoes, okra, peppers, and limes at a market stall',
-	care: 'A Bahamian grandmother sitting on a sunlit porch holding hands with her daughter and grandson',
+		'A proud young Bahamian entrepreneur smiling behind the counter of a bright modern cafe and neighbourhood boutique',
+	care: 'A Bahamian grandmother laughing and holding hands with her daughter and grandson on a sunlit modern living room sofa',
 	memorial:
-		'White tropical lilies and orchids resting on a mahogany church pew beside sunlit louvered windows'
+		'An arrangement of white orchids, lilies, and fresh palm fronds in a minimal ceramic vase in a calm sunlit sanctuary'
 } as const;
 
 export type PrototypePhotoId = keyof typeof PROTOTYPE_PHOTOS;
@@ -53,7 +53,7 @@ export const PROTOTYPE_PHOTO_DISCLOSURE =
  * Three roles per scene, because `object-fit: cover` crops rather than fits and
  * the slots disagree about shape.
  *
- * - `full`   the generated original (1248x832 for 3:2 scenes, 1152x864 for 4:3).
+ * - `full`   the generated original (1248x832 3:2 scenes).
  * - `square` centre crop to the short edge — the 4:3 cards, the 4:5 film frames,
  *            and the small rows.
  * - `wide`   horizontal band crop (~40:19 aspect ratio) framed around the people
@@ -75,7 +75,7 @@ const SOURCE_SIZE: Record<PrototypePhotoId, { width: number; height: number }> =
 	table: { width: 1248, height: 832 },
 	kitchen: { width: 1248, height: 832 },
 	plates: { width: 1248, height: 832 },
-	produce: { width: 1152, height: 864 },
+	produce: { width: 1248, height: 832 },
 	care: { width: 1248, height: 832 },
 	memorial: { width: 1248, height: 832 }
 };
