@@ -387,30 +387,50 @@
 
 				<div class="story-col">
 					<article class="story-card" id="story">
-						<p class="eyebrow">Their story</p>
-						<h2>About this fundraiser</h2>
-						<p class="story-text">{displayedStory}</p>
-						{#if isLongStory}
-							<button
-								type="button"
-								class="read-more-btn"
-								aria-expanded={storyExpanded}
-								onclick={() => (storyExpanded = !storyExpanded)}
-							>
-								{storyExpanded ? 'Show less' : 'Read more'}
-							</button>
-						{/if}
-						<div class="story-cta-bar">
-							<a
-								class="story-chipin-btn"
-								href={resolve('/c/[slug]/chip-in', { slug: campaign.slug })}
-							>
-								Chip in now
-							</a>
-							<ShareButtons
-								url={resolve('/c/[slug]', { slug: campaign.slug })}
-								message={`${campaign.title}: chip in here`}
-							/>
+						<header class="story-head">
+							<div>
+								<p class="eyebrow">Their story</p>
+								<h2>About this fundraiser</h2>
+							</div>
+							<span class="story-meta">
+								{categoryLabel(campaign.category)} · {campaign.location}
+							</span>
+						</header>
+
+						<div class="story-body" class:brief={campaign.story.trim().length < 180}>
+							<p class="story-text">{displayedStory}</p>
+							{#if isLongStory}
+								<button
+									type="button"
+									class="read-more-btn"
+									aria-expanded={storyExpanded}
+									onclick={() => (storyExpanded = !storyExpanded)}
+								>
+									{storyExpanded ? 'Show less' : 'Read full story'}
+								</button>
+							{/if}
+						</div>
+
+						<div class="story-footer">
+							<div class="story-cta-bar">
+								<a
+									class="story-chipin-btn"
+									href={resolve('/c/[slug]/chip-in', { slug: campaign.slug })}
+								>
+									Chip in now
+								</a>
+								<div class="story-share-inline">
+									<ShareButtons
+										layout="inline"
+										url={resolve('/c/[slug]', { slug: campaign.slug })}
+										message={`${campaign.title}: chip in here`}
+									/>
+								</div>
+							</div>
+							<p class="story-share-hint">
+								Every share counts — passing this link to a family WhatsApp group is one of the
+								fastest ways to help reach the goal.
+							</p>
 						</div>
 					</article>
 
@@ -778,36 +798,72 @@
 		font-size: clamp(1.3rem, 2.4vw, 1.65rem);
 	}
 
+	.story-head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-start;
+		justify-content: space-between;
+		gap: 8px 14px;
+		margin-bottom: var(--space-4);
+	}
+
+	.story-meta {
+		padding: 5px 11px;
+		border: 1px solid var(--line);
+		border-radius: var(--radius-full);
+		background: var(--paper);
+		color: var(--ink-60);
+		font-size: var(--text-xs);
+		font-weight: 600;
+	}
+
+	.story-body.brief {
+		padding: 16px 20px;
+		border-left: 3px solid var(--aqua);
+		border-radius: 0 var(--radius-md) var(--radius-md) 0;
+		background: var(--paper);
+	}
+
 	.read-more-btn {
-		margin-top: 10px;
-		padding: 0;
-		border: none;
-		background: transparent;
+		margin-top: 12px;
+		padding: 6px 14px;
+		border: 1px solid var(--line);
+		border-radius: var(--radius-full);
+		background: var(--paper);
 		color: var(--aqua-deep);
 		font: inherit;
-		font-size: var(--text-sm);
+		font-size: var(--text-xs);
 		font-weight: 700;
-		text-decoration: underline;
-		text-underline-offset: 3px;
 		cursor: pointer;
+	}
+
+	.read-more-btn:hover {
+		border-color: var(--aqua);
+		background: var(--aqua-tint);
+	}
+
+	.story-footer {
+		display: grid;
+		gap: 12px;
+		margin-top: var(--space-5);
+		padding-top: var(--space-5);
+		border-top: 1px solid var(--line);
 	}
 
 	.story-cta-bar {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 12px;
-		margin-top: 18px;
-		padding-top: 16px;
-		border-top: 1px solid var(--line);
+		gap: 10px;
 	}
 
 	.story-chipin-btn {
 		display: inline-flex;
 		min-height: 44px;
+		flex: 0 0 auto;
 		align-items: center;
 		justify-content: center;
-		padding: 10px 24px;
+		padding: 0 26px;
 		border-radius: var(--radius-full);
 		background: var(--aqua-deep);
 		color: #fff;
@@ -815,11 +871,39 @@
 		font-size: var(--text-base);
 		font-weight: 800;
 		text-decoration: none;
-		transition: background-color var(--dur-fast) var(--ease);
+		box-shadow: 0 4px 12px rgb(3 109 103 / 20%);
+		transition:
+			background-color var(--dur-fast) var(--ease),
+			transform var(--dur-fast) var(--ease);
 	}
 
 	.story-chipin-btn:hover {
 		background: var(--aqua-press);
+		transform: translateY(-1px);
+	}
+
+	.story-share-inline {
+		flex: 1 1 260px;
+		min-width: 0;
+	}
+
+	.story-share-hint {
+		margin: 0;
+		color: var(--ink-60);
+		font-size: var(--text-xs);
+		line-height: 1.5;
+	}
+
+	@media (max-width: 560px) {
+		.story-chipin-btn {
+			width: 100%;
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.story-chipin-btn:hover {
+			transform: none;
+		}
 	}
 
 	.story-text {
