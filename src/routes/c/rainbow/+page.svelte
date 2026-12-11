@@ -194,14 +194,23 @@
 						Every contribution goes directly to the campaign host through a local Bahamian banking
 						channel. ChipIn never collects, pools, or holds the money.
 					</p>
-					<div class="story-cta-bar">
-						<a class="story-chipin-btn" href={resolve('/c/[slug]/chip-in', { slug: 'rainbow' })}>
-							Chip in now
-						</a>
-						<ShareButtons
-							url={resolve('/c/[slug]', { slug: 'rainbow' })}
-							message={`${campaign.title}: chip in here`}
-						/>
+					<div class="story-footer">
+						<div class="story-cta-bar">
+							<a class="story-chipin-btn" href={resolve('/c/[slug]/chip-in', { slug: 'rainbow' })}>
+								Chip in now
+							</a>
+							<div class="story-share-inline">
+								<ShareButtons
+									layout="inline"
+									url={resolve('/c/[slug]', { slug: 'rainbow' })}
+									message={`${campaign.title}: chip in here`}
+								/>
+							</div>
+						</div>
+						<p class="story-share-hint">
+							Every share counts — passing this link to a family WhatsApp group is one of the
+							fastest ways to help reach the goal.
+						</p>
 					</div>
 				</section>
 
@@ -596,22 +605,28 @@
 	}
 
 	/* ---- Story, Budget & Steps ---- */
+	.story-footer {
+		display: grid;
+		gap: 12px;
+		margin-top: var(--space-5);
+		padding-top: var(--space-5);
+		border-top: 1px solid var(--line);
+	}
+
 	.story-cta-bar {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 12px;
-		margin-top: 18px;
-		padding-top: 16px;
-		border-top: 1px solid var(--line);
+		gap: 10px;
 	}
 
 	.story-chipin-btn {
 		display: inline-flex;
 		min-height: 44px;
+		flex: 0 0 auto;
 		align-items: center;
 		justify-content: center;
-		padding: 10px 24px;
+		padding: 0 26px;
 		border-radius: var(--radius-full);
 		background: var(--aqua-deep);
 		color: #fff;
@@ -619,11 +634,39 @@
 		font-size: var(--text-base);
 		font-weight: 800;
 		text-decoration: none;
-		transition: background-color var(--dur-fast) var(--ease);
+		box-shadow: 0 4px 12px rgb(3 109 103 / 20%);
+		transition:
+			background-color var(--dur-fast) var(--ease),
+			transform var(--dur-fast) var(--ease);
 	}
 
 	.story-chipin-btn:hover {
 		background: var(--aqua-press);
+		transform: translateY(-1px);
+	}
+
+	.story-share-inline {
+		flex: 1 1 260px;
+		min-width: 0;
+	}
+
+	.story-share-hint {
+		margin: 0;
+		color: var(--ink-60);
+		font-size: var(--text-xs);
+		line-height: 1.5;
+	}
+
+	@media (max-width: 560px) {
+		.story-chipin-btn {
+			width: 100%;
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.story-chipin-btn:hover {
+			transform: none;
+		}
 	}
 
 	.story-p {

@@ -132,27 +132,40 @@
 
 <section class="wall" aria-labelledby="support-heading">
 	<div class="head">
-		<div>
-			<p class="eyebrow">Words of support</p>
-			<h2 id="support-heading">Encourage the host</h2>
+		<div class="head-copy">
+			<p class="eyebrow">Words of encouragement</p>
+			<h2 id="support-heading">Community support</h2>
+			<p class="lede">
+				A few kind words carry a fundraiser further than you think. Notes are free and public.
+			</p>
 		</div>
 		{#if visibleCount > 0}
-			<span class="count">{visibleCount} {visibleCount === 1 ? 'note' : 'notes'}</span>
+			<span class="count tabular">{visibleCount} {visibleCount === 1 ? 'note' : 'notes'}</span>
 		{/if}
 	</div>
-	<p class="lede">A kind word keeps a fundraiser going. Notes are public and free.</p>
 
 	{#if !isHost}
 		{#if composing}
-			<form class="composer card" onsubmit={submit}>
+			<form class="composer" onsubmit={submit}>
+				<div class="composer-top">
+					<strong>Write a note for {hostName || 'the organiser'}</strong>
+					<button
+						type="button"
+						class="close-btn"
+						aria-label="Close note composer"
+						onclick={() => (composing = false)}
+					>
+						×
+					</button>
+				</div>
 				<label class="field">
-					<span>Your note</span>
+					<span>Your message</span>
 					<textarea
 						bind:this={textarea}
 						bind:value={message}
 						rows="3"
 						maxlength="600"
-						placeholder="We’re with you."
+						placeholder="Share a word of encouragement…"
 						required></textarea>
 				</label>
 				<div class="quick" role="group" aria-label="Quick notes">
@@ -161,7 +174,7 @@
 					{/each}
 				</div>
 				<label class="field">
-					<span>Your name <em>(optional, leave blank to stay anonymous)</em></span>
+					<span>Your name <em>(optional — leave blank to appear as “A neighbour”)</em></span>
 					<input
 						type="text"
 						bind:value={name}
@@ -174,31 +187,37 @@
 					<p class="error" role="alert">{error}</p>
 				{/if}
 				<div class="composer-actions">
-					<button type="submit" class="primary" disabled={posting}
-						>{posting ? 'Posting…' : 'Post your note'}</button
-					>
-
+					<button type="submit" class="primary" disabled={posting}>
+						{posting ? 'Posting…' : 'Post note'}
+					</button>
 					<button type="button" class="ghost" onclick={() => (composing = false)}>Cancel</button>
 				</div>
 			</form>
 		{:else}
-			<div class="invite card">
-				<span class="invite-icon" aria-hidden="true">
-					<svg viewBox="0 0 24 24">
-						<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z"></path>
-					</svg>
-				</span>
-				<div class="invite-text">
-					<strong>Send {hostName || 'the host'} some love</strong>
-					<div class="quick" role="group" aria-label="Quick notes">
-						{#each QUICK_NOTES.slice(0, 3) as q (q)}
-							<button type="button" class="chip" onclick={() => openComposer(q)}>{q}</button>
-						{/each}
+			<div class="invite">
+				<div class="invite-main">
+					<span class="invite-icon" aria-hidden="true">
+						<svg viewBox="0 0 24 24">
+							<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z"></path>
+						</svg>
+					</span>
+					<div class="invite-copy">
+						<strong>Send {hostName || 'the host'} some encouragement</strong>
+						<p>Tap a quick cheer or write your own message.</p>
 					</div>
+					<button type="button" class="primary write" onclick={() => openComposer()}>
+						Write a note
+					</button>
 				</div>
-				<button type="button" class="primary write" onclick={() => openComposer()}
-					>Leave a note</button
-				>
+
+				<div class="quick" role="group" aria-label="Quick notes">
+					{#each QUICK_NOTES as q (q)}
+						<button type="button" class="chip" onclick={() => openComposer(q)}>
+							<span class="chip-spark" aria-hidden="true">+</span>
+							{q}
+						</button>
+					{/each}
+				</div>
 			</div>
 		{/if}
 		{#if notice}
@@ -207,19 +226,35 @@
 	{/if}
 
 	{#if messages.length === 0}
-		<p class="empty">No notes yet. Be the first to cheer them on.</p>
+		<div class="empty-card">
+			<span class="empty-heart" aria-hidden="true">
+				<svg viewBox="0 0 24 24">
+					<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z"></path>
+				</svg>
+			</span>
+			<div>
+				<strong>Be the first to cheer them on</strong>
+				<p>Every word of support lets the organiser know their community is behind them.</p>
+			</div>
+		</div>
 	{:else}
-		<ul class="list">
+		<ul class="list" class:single={messages.length === 1}>
 			{#each messages as entry (entry.id)}
-				<li class="note card" class:hidden-note={entry.hidden}>
-					<p class="quote">“{entry.message}”</p>
+				<li class="note" class:hidden-note={entry.hidden}>
+					<div class="note-body">
+						<span class="quote-mark" aria-hidden="true">“</span>
+						<p class="quote">{entry.message}</p>
+					</div>
+
 					<div class="byline">
-						<Avatar name={entry.name} size={32} surface="var(--surface)" />
-						<strong>{isAnonymous(entry.name) ? 'A neighbour' : entry.name}</strong>
-						{#if stamp(entry.createdAt)}<time datetime={entry.createdAt}
-								>{stamp(entry.createdAt)}</time
-							>{/if}
-						{#if entry.hidden}<span class="hidden-label">Hidden from the public</span>{/if}
+						<Avatar name={entry.name} size={34} surface="var(--surface)" />
+						<div class="byline-meta">
+							<strong>{isAnonymous(entry.name) ? 'A neighbour' : entry.name}</strong>
+							{#if stamp(entry.createdAt)}
+								<time datetime={entry.createdAt}>{stamp(entry.createdAt)}</time>
+							{/if}
+						</div>
+						{#if entry.hidden}<span class="hidden-label">Hidden</span>{/if}
 					</div>
 
 					{#each entry.replies as reply (reply.id)}
@@ -230,13 +265,16 @@
 									src={hostAvatar}
 									kind={hostKind}
 									size={28}
-									surface="var(--gold-tint)"
+									surface="var(--aqua-tint)"
 								/>
 							{/if}
-							<p>
-								<strong>{hostName ? `${hostName} replied` : 'Host reply'}</strong>
-								{reply.message}
-							</p>
+							<div class="reply-body">
+								<span class="reply-author">
+									<strong>{hostName || 'Organiser'}</strong>
+									<span class="reply-badge">Organiser</span>
+								</span>
+								<p>{reply.message}</p>
+							</div>
 						</div>
 					{/each}
 
@@ -247,25 +285,24 @@
 									<textarea bind:value={replyDrafts[entry.id]} rows="2" required></textarea>
 								</Field>
 								<div class="composer-actions">
-									<button type="button" class="primary" onclick={() => submitReply(entry.id)}
-										>Post reply</button
-									>
-
-									<button type="button" class="ghost" onclick={() => (openReply = null)}
-										>Cancel</button
-									>
+									<button type="button" class="primary" onclick={() => submitReply(entry.id)}>
+										Post reply
+									</button>
+									<button type="button" class="ghost" onclick={() => (openReply = null)}>
+										Cancel
+									</button>
 								</div>
 							</div>
 						{:else}
 							<div class="host-actions">
-								{#if !live || entry.replies.length === 0}
-									<button type="button" class="link" onclick={() => (openReply = entry.id)}
-										>Say thank you</button
-									>
+								{#if entry.replies.length === 0}
+									<button type="button" class="link" onclick={() => (openReply = entry.id)}>
+										Reply with thanks
+									</button>
 								{/if}
 								{#if live}
 									<button type="button" class="link quiet" onclick={() => toggleHidden(entry)}>
-										{entry.hidden ? 'Show on page' : 'Hide from page'}
+										{entry.hidden ? 'Show on campaign' : 'Hide from campaign'}
 									</button>
 								{/if}
 							</div>
@@ -282,52 +319,76 @@
 
 <style>
 	.wall {
-		margin-top: var(--space-8);
-		padding-top: var(--space-7);
-		border-top: 1px solid var(--line);
+		display: grid;
+		gap: var(--space-5);
+		padding: clamp(22px, 3vw, 30px);
+		border: 1px solid var(--line);
+		border-radius: var(--radius-lg);
+		background: var(--surface);
+		box-shadow: var(--shadow-sm);
 	}
 
 	.head {
 		display: flex;
-		align-items: end;
+		flex-wrap: wrap;
+		align-items: flex-start;
 		justify-content: space-between;
-		gap: var(--space-3);
+		gap: 10px 16px;
+	}
+
+	.head-copy {
+		display: grid;
+		gap: 4px;
+	}
+
+	.eyebrow {
+		margin: 0;
+		color: var(--aqua-deep);
+		font-size: var(--text-xs);
+		font-weight: 800;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
 	}
 
 	h2 {
 		margin: 0;
-		font-size: var(--text-2xl);
-	}
-
-	.count {
-		flex: none;
-		padding: 4px 12px;
-		border-radius: var(--radius-full);
-		color: var(--aqua-deep);
-		background: var(--aqua-tint);
-		font-size: var(--text-sm);
-		font-weight: 700;
+		font-size: clamp(1.3rem, 2.2vw, 1.55rem);
+		letter-spacing: -0.02em;
 	}
 
 	.lede {
-		margin: var(--space-2) 0 var(--space-5);
+		margin: 2px 0 0;
 		color: var(--ink-60);
+		font-size: var(--text-sm);
+		line-height: 1.5;
 	}
 
-	.card {
-		padding: var(--space-5);
-		border-radius: var(--radius-lg);
+	.count {
+		padding: 5px 12px;
+		border: 1px solid var(--line);
+		border-radius: var(--radius-full);
+		background: var(--paper);
+		color: var(--ink);
+		font-size: var(--text-xs);
+		font-weight: 700;
+		white-space: nowrap;
 	}
 
-	/* The invitation: warm, one tap away from a note. */
+	/* ---- Invite panel ---- */
 	.invite {
 		display: grid;
+		gap: 14px;
+		padding: 18px 20px;
+		border: 1px solid var(--line);
+		border-radius: var(--radius-md);
+		background: linear-gradient(135deg, #fbf9f3 0%, #f1f9f8 100%);
+	}
+
+	.invite-main {
+		display: grid;
 		grid-template-columns: auto minmax(0, 1fr);
-		gap: var(--space-3) 14px;
-		align-items: start;
-		border-color: #f0dca6;
-		background: var(--gold-tint);
-		box-shadow: none;
+		align-items: center;
+		gap: 12px 14px;
 	}
 
 	.invite-icon {
@@ -335,61 +396,168 @@
 		width: 44px;
 		height: 44px;
 		place-items: center;
-		border-radius: 50%;
-		background: var(--gold);
+		border-radius: 14px;
+		background: #fbe7e1;
+		color: #b44332;
 	}
 
 	.invite-icon svg {
 		width: 22px;
 		height: 22px;
-		fill: var(--ink);
+		fill: currentColor;
 	}
 
-	.invite-text strong {
-		display: block;
-		margin: 10px 0 var(--space-3);
+	.invite-copy {
+		display: grid;
+		gap: 2px;
+		min-width: 0;
+	}
+
+	.invite-copy strong {
 		font-family: var(--font-display);
-		font-size: var(--text-lg);
+		font-size: var(--text-md);
+		line-height: 1.25;
+	}
+
+	.invite-copy p {
+		margin: 0;
+		color: var(--ink-60);
+		font-size: var(--text-xs);
 	}
 
 	.write {
 		grid-column: 1 / -1;
+		width: 100%;
 	}
 
 	.quick {
 		display: flex;
 		flex-wrap: wrap;
-		gap: var(--space-2);
+		gap: 8px;
 	}
 
 	.chip {
-		min-height: var(--control-sm);
+		display: inline-flex;
+		min-height: 36px;
+		align-items: center;
+		gap: 6px;
 		padding: 0 14px;
-		border: 1.5px solid var(--line);
+		border: 1px solid var(--line);
 		border-radius: var(--radius-full);
-		color: var(--ink);
 		background: var(--surface);
-		font-size: var(--text-sm);
+		color: var(--ink);
+		font: inherit;
+		font-size: var(--text-xs);
 		font-weight: 600;
 		cursor: pointer;
 		transition:
 			border-color var(--dur-fast) var(--ease),
-			background-color var(--dur-fast) var(--ease);
+			background-color var(--dur-fast) var(--ease),
+			color var(--dur-fast) var(--ease);
 	}
 
 	.chip:hover {
-		border-color: var(--aqua-deep);
+		border-color: var(--aqua);
 		background: var(--aqua-tint);
+		color: var(--aqua-deep);
 	}
 
+	.chip-spark {
+		color: var(--aqua-deep);
+		font-weight: 800;
+	}
+
+	/* ---- Buttons ---- */
+	.primary {
+		display: inline-flex;
+		min-height: var(--control-md);
+		align-items: center;
+		justify-content: center;
+		padding: 0 20px;
+		border: none;
+		border-radius: var(--radius-full);
+		background: var(--aqua-deep);
+		color: #fff;
+		font: inherit;
+		font-size: var(--text-sm);
+		font-weight: 700;
+		cursor: pointer;
+		transition: background-color var(--dur-fast) var(--ease);
+	}
+
+	.primary:hover:not(:disabled) {
+		background: var(--aqua-press);
+	}
+
+	.primary:disabled {
+		opacity: 0.6;
+		cursor: default;
+	}
+
+	.ghost {
+		display: inline-flex;
+		min-height: var(--control-md);
+		align-items: center;
+		justify-content: center;
+		padding: 0 18px;
+		border: 1px solid var(--border);
+		border-radius: var(--radius-full);
+		background: var(--surface);
+		color: var(--ink);
+		font: inherit;
+		font-size: var(--text-sm);
+		font-weight: 600;
+		cursor: pointer;
+	}
+
+	.ghost:hover {
+		background: var(--paper-2);
+	}
+
+	/* ---- Composer ---- */
 	.composer {
 		display: grid;
 		gap: var(--space-4);
+		padding: 18px 20px;
+		border: 1.5px solid var(--aqua);
+		border-radius: var(--radius-md);
+		background: var(--paper);
+	}
+
+	.composer-top {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 10px;
+	}
+
+	.composer-top strong {
+		font-family: var(--font-display);
+		font-size: var(--text-md);
+	}
+
+	.close-btn {
+		display: grid;
+		width: 32px;
+		height: 32px;
+		place-items: center;
+		border: 1px solid var(--line);
+		border-radius: 50%;
+		background: var(--surface);
+		color: var(--ink-60);
+		font-size: 1.15rem;
+		line-height: 1;
+		cursor: pointer;
+	}
+
+	.close-btn:hover {
+		color: var(--ink);
+		background: var(--paper-2);
 	}
 
 	.field {
 		display: grid;
-		gap: var(--space-2);
+		gap: 6px;
 		font-size: var(--text-sm);
 		font-weight: 600;
 	}
@@ -400,24 +568,22 @@
 		font-weight: 400;
 	}
 
-	.field textarea,
-	.field input {
-		font-weight: 400;
-	}
-
 	textarea {
-		min-height: 96px;
+		min-height: 92px;
 		resize: vertical;
 	}
 
 	.composer-actions {
-		display: grid;
-		grid-template-columns: 1fr auto;
-		gap: var(--space-3);
+		display: flex;
+		flex-wrap: wrap;
+		gap: 10px;
 	}
 
 	.notice {
-		margin: var(--space-3) 0 0;
+		margin: 0;
+		padding: 10px 14px;
+		border-radius: var(--radius-md);
+		background: var(--received-tint);
 		color: var(--status-received);
 		font-size: var(--text-sm);
 		font-weight: 600;
@@ -430,49 +596,121 @@
 		font-weight: 600;
 	}
 
-	.empty {
-		margin: var(--space-5) 0 0;
-		color: var(--ink-60);
+	/* ---- Empty state ---- */
+	.empty-card {
+		display: flex;
+		align-items: center;
+		gap: 14px;
+		padding: 18px 20px;
+		border: 1px dashed var(--border);
+		border-radius: var(--radius-md);
+		background: var(--paper);
 	}
 
+	.empty-heart {
+		display: grid;
+		width: 40px;
+		height: 40px;
+		flex: none;
+		place-items: center;
+		border-radius: 50%;
+		background: var(--surface);
+		border: 1px solid var(--line);
+		color: var(--aqua-deep);
+	}
+
+	.empty-heart svg {
+		width: 18px;
+		height: 18px;
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 1.8;
+	}
+
+	.empty-card strong {
+		display: block;
+		font-size: var(--text-sm);
+	}
+
+	.empty-card p {
+		margin: 2px 0 0;
+		color: var(--ink-60);
+		font-size: var(--text-xs);
+		line-height: 1.45;
+	}
+
+	/* ---- Note grid ---- */
 	.list {
 		display: grid;
-		gap: var(--space-3);
-		margin: var(--space-5) 0 0;
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr));
+		align-items: start;
+		gap: 14px;
+		margin: 0;
 		padding: 0;
 		list-style: none;
 	}
 
+	.list.single {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
 	.note {
+		display: flex;
+		flex-direction: column;
+		justify-content: space-between;
+		gap: 14px;
+		padding: 18px 20px;
+		border: 1px solid var(--line);
+		border-radius: var(--radius-md);
+		background: var(--paper);
+	}
+
+	.note-body {
 		display: grid;
-		gap: var(--space-3);
-		padding: 18px var(--space-5);
-		box-shadow: none;
+		gap: 2px;
+	}
+
+	.quote-mark {
+		font-family: Georgia, serif;
+		font-size: 2rem;
+		line-height: 0.75;
+		color: rgb(5 163 155 / 38%);
+		user-select: none;
 	}
 
 	.quote {
 		margin: 0;
-		font-size: var(--text-md);
+		font-size: var(--text-base);
 		line-height: 1.55;
+		color: var(--ink);
 		overflow-wrap: anywhere;
 	}
 
 	.byline {
 		display: flex;
-		flex-wrap: wrap;
 		align-items: center;
-		gap: var(--space-2);
+		gap: 10px;
+		padding-top: 12px;
+		border-top: 1px solid var(--line);
+	}
+
+	.byline-meta {
+		display: grid;
+		gap: 1px;
+		min-width: 0;
+	}
+
+	.byline-meta strong {
 		font-size: var(--text-sm);
+		line-height: 1.2;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 
-	.byline time {
+	.byline-meta time {
 		color: var(--ink-60);
-	}
-
-	.byline time::before {
-		margin-right: var(--space-2);
-		color: var(--line);
-		content: '·';
+		font-size: var(--text-xs);
 	}
 
 	.hidden-note {
@@ -480,6 +718,7 @@
 	}
 
 	.hidden-label {
+		margin-left: auto;
 		padding: 2px 8px;
 		border-radius: var(--radius-full);
 		color: var(--status-dispute);
@@ -492,19 +731,38 @@
 		display: flex;
 		align-items: flex-start;
 		gap: 10px;
-		padding: var(--space-3) 14px;
+		padding: 12px 14px;
 		border-radius: var(--radius-md);
-		background: var(--gold-tint);
+		background: var(--aqua-tint);
 	}
 
-	.reply p {
+	.reply-body {
+		display: grid;
+		gap: 3px;
+		min-width: 0;
+	}
+
+	.reply-author {
+		display: inline-flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 6px;
+		font-size: var(--text-xs);
+	}
+
+	.reply-badge {
+		padding: 1px 7px;
+		border-radius: var(--radius-full);
+		background: var(--surface);
+		color: var(--aqua-deep);
+		font-size: 0.68rem;
+		font-weight: 700;
+	}
+
+	.reply-body p {
 		margin: 0;
 		font-size: var(--text-sm);
-		line-height: 1.5;
-	}
-
-	.reply strong {
-		display: block;
+		line-height: 1.45;
 		color: var(--ink);
 	}
 
@@ -515,12 +773,13 @@
 	}
 
 	.link {
-		min-height: var(--control-md);
+		min-height: 36px;
 		padding: 0;
 		border: 0;
 		color: var(--aqua-deep);
 		background: transparent;
-		font-size: var(--text-sm);
+		font: inherit;
+		font-size: var(--text-xs);
 		font-weight: 700;
 		cursor: pointer;
 	}
@@ -545,13 +804,13 @@
 	}
 
 	@media (min-width: 560px) {
-		.invite {
+		.invite-main {
 			grid-template-columns: auto minmax(0, 1fr) auto;
-			align-items: center;
 		}
 
 		.write {
 			grid-column: auto;
+			width: auto;
 		}
 	}
 </style>
