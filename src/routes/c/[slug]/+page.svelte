@@ -12,6 +12,7 @@
 	import Avatar from '#lib/components/Avatar.svelte';
 	import CampaignGallery from '#lib/components/CampaignGallery.svelte';
 	import CampaignMoneyCard from '#lib/components/CampaignMoneyCard.svelte';
+	import MilestoneBanner from '#lib/components/MilestoneBanner.svelte';
 	import OrganizerTrustCard from '#lib/components/OrganizerTrustCard.svelte';
 	import ReportCampaign from '#lib/components/ReportCampaign.svelte';
 	import ShareButtons from '#lib/components/ShareButtons.svelte';
@@ -406,6 +407,8 @@
 				</aside>
 
 				<div class="story-col">
+					<MilestoneBanner received={receivedCents / 100} goal={campaign.goalCents / 100} />
+
 					<article class="story-card" id="story">
 						<header class="story-head">
 							<div>

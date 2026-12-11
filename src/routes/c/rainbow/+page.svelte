@@ -5,6 +5,7 @@
 	import BrandMark from '#lib/components/BrandMark.svelte';
 	import CampaignGallery from '#lib/components/CampaignGallery.svelte';
 	import CampaignMoneyCard from '#lib/components/CampaignMoneyCard.svelte';
+	import MilestoneBanner from '#lib/components/MilestoneBanner.svelte';
 	import OrganizerTrustCard from '#lib/components/OrganizerTrustCard.svelte';
 	import RecentGifts from '#lib/components/RecentGifts.svelte';
 	import ReviewLabel from '#lib/components/ReviewLabel.svelte';
@@ -198,6 +199,8 @@
 			</aside>
 
 			<article class="story-col">
+				<MilestoneBanner received={campaign.received} goal={campaign.goal} />
+
 				<section class="surface-card" id="story" aria-labelledby="story-heading">
 					<p class="eyebrow">Their story</p>
 					<h2 id="story-heading">A room that keeps the neighbourhood moving</h2>

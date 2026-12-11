@@ -6,6 +6,7 @@
 	 */
 	import { browser } from '$app/env';
 	import { resolve } from '$app/paths';
+	import CampaignFlyerButton from '#lib/components/CampaignFlyerButton.svelte';
 	import StatusImageButton from '#lib/components/StatusImageButton.svelte';
 	import { deadlineLabel } from '#lib/deadline.ts';
 	import { getBank } from '#lib/prototype/banks.ts';
@@ -19,6 +20,7 @@
 			slug: string;
 			title: string;
 			hostName: string;
+			location?: string;
 			coverImage: string;
 			goalCents: number;
 			attestedCents: number;
@@ -65,7 +67,7 @@
 </script>
 
 <section class="card kit" aria-labelledby="kit-heading">
-	<p class="eyebrow">WhatsApp kit</p>
+	<p class="eyebrow">WhatsApp &amp; community kit</p>
 	<h2 id="kit-heading">Share it where your people are</h2>
 
 	<div class="block">
@@ -97,6 +99,25 @@
 				raisedCents: campaign.attestedCents,
 				goalCents: campaign.goalCents,
 				deadline: deadlineLabel(campaign.endsAt),
+				link: url
+			})}
+		/>
+	</div>
+
+	<div class="block">
+		<h3>A printable QR code flyer</h3>
+		<p class="hint">
+			Download an A4 poster with a scannable QR code for church bulletins, shops, offices, or
+			community boards.
+		</p>
+		<CampaignFlyerButton
+			fileName={`chipin-${campaign.slug}-flyer.png`}
+			input={() => ({
+				title: campaign.title,
+				hostName: campaign.hostName,
+				location: campaign.location,
+				coverImage: campaign.coverImage,
+				goalCents: campaign.goalCents,
 				link: url
 			})}
 		/>
