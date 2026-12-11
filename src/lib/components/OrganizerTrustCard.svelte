@@ -75,8 +75,9 @@
 	</div>
 
 	<p class="trust-note">
-		Transfers go straight from your Bahamian bank to the organiser’s reviewed account. ChipIn never
-		holds or pools funds, and charges 0% platform fees.
+		Transfers go straight from your Bahamian bank to the organiser’s {bankMatched
+			? 'reviewed'
+			: 'listed'} account. ChipIn never holds or pools funds, and charges 0% platform fees.
 	</p>
 
 	<div class="actions">
