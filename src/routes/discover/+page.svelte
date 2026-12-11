@@ -150,7 +150,7 @@
 
 	const query = $derived(searchInput.trim());
 
-	const BROWSE_INITIAL = 9;
+	const BROWSE_INITIAL = 12;
 	let showAllCategories = $state(false);
 
 	const categoryCounts = $derived.by(() => {
@@ -353,13 +353,17 @@
 		<div class="filters-card">
 			<div class="cat-section">
 				<div class="cat-head">
-					<span class="filter-label">Browse by category</span>
+					<span class="filter-label">Browse fundraisers by category</span>
 					<div class="cat-head-actions">
-						{#if activeCategory !== 'All'}
-							<button type="button" class="cat-all-btn" onclick={() => selectCategory('All')}>
-								All causes ({featured.length})
-							</button>
-						{/if}
+						<button
+							type="button"
+							class="cat-all-btn"
+							class:active={activeCategory === 'All'}
+							aria-pressed={activeCategory === 'All'}
+							onclick={() => selectCategory('All')}
+						>
+							All causes ({featured.length})
+						</button>
 						{#if hiddenCategoryCount > 0}
 							<button
 								type="button"
@@ -369,49 +373,29 @@
 							>
 								{showAllCategories || activeIndex >= BROWSE_INITIAL
 									? 'Show fewer'
-									: `All ${browseCategories.length} categories`}
+									: `Show all ${browseCategories.length}`}
 							</button>
 						{/if}
 					</div>
 				</div>
 
 				<div class="cat-grid" role="group" aria-label="Filter campaigns by category">
-					<button
-						type="button"
-						class="cat-tile"
-						class:active={activeCategory === 'All'}
-						aria-pressed={activeCategory === 'All'}
-						onclick={() => selectCategory('All')}
-					>
-						<span class="cat-icon tone-aqua" aria-hidden="true">
-							<svg viewBox="0 0 24 24" width="20" height="20">
-								<rect x="3" y="3" width="7" height="7" rx="1.5" />
-								<rect x="14" y="3" width="7" height="7" rx="1.5" />
-								<rect x="3" y="14" width="7" height="7" rx="1.5" />
-								<rect x="14" y="14" width="7" height="7" rx="1.5" />
-							</svg>
-						</span>
-						<span class="cat-name">All causes</span>
-						<span class="cat-count tabular">{featured.length}</span>
-					</button>
-
 					{#each visibleCategories as cat (cat.id)}
 						{@const count = categoryCounts[cat.id] ?? 0}
 						<button
 							type="button"
 							class="cat-tile"
 							class:active={activeCategory === cat.id}
-							class:empty={count === 0 && activeCategory !== cat.id}
 							aria-pressed={activeCategory === cat.id}
-							onclick={() => selectCategory(cat.id)}
+							onclick={() => selectCategory(activeCategory === cat.id ? 'All' : cat.id)}
 						>
-							<span class="cat-icon tone-{cat.tone}" aria-hidden="true">
-								<CategoryIcon category={cat.id} size={20} />
+							<span class="cat-box" aria-hidden="true">
+								<CategoryIcon category={cat.id} size={36} />
+								{#if count > 0}
+									<span class="cat-count tabular">{count}</span>
+								{/if}
 							</span>
 							<span class="cat-name">{cat.label}</span>
-							{#if count > 0}
-								<span class="cat-count tabular">{count}</span>
-							{/if}
 						</button>
 					{/each}
 				</div>
@@ -857,7 +841,7 @@
 
 	.cat-section {
 		display: grid;
-		gap: 12px;
+		gap: 18px;
 	}
 
 	.cat-head {
@@ -865,130 +849,161 @@
 		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
-		gap: 8px 14px;
+		gap: 10px 14px;
 	}
 
 	.cat-head-actions {
 		display: inline-flex;
+		flex-wrap: wrap;
 		align-items: center;
-		gap: 12px;
+		gap: 8px;
 	}
 
 	.cat-toggle-btn,
 	.cat-all-btn {
-		padding: 4px 10px;
+		padding: 6px 13px;
 		border: 1px solid var(--line);
 		border-radius: var(--radius-full);
 		background: var(--paper);
-		color: var(--aqua-deep);
+		color: var(--ink);
 		font: inherit;
 		font-size: var(--text-xs);
 		font-weight: 700;
 		cursor: pointer;
 		transition:
 			background-color var(--dur-fast) var(--ease),
-			border-color var(--dur-fast) var(--ease);
+			border-color var(--dur-fast) var(--ease),
+			color var(--dur-fast) var(--ease);
+	}
+
+	.cat-all-btn.active {
+		border-color: var(--ink);
+		background: var(--ink);
+		color: #fff;
+	}
+
+	.cat-toggle-btn {
+		color: var(--aqua-deep);
 	}
 
 	.cat-toggle-btn:hover,
-	.cat-all-btn:hover {
+	.cat-all-btn:hover:not(.active) {
 		border-color: var(--aqua);
 		background: var(--aqua-tint);
+		color: var(--aqua-deep);
 	}
 
 	.cat-grid {
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
-		gap: 8px;
+		grid-template-columns: repeat(6, minmax(0, 1fr));
+		gap: 20px 16px;
 	}
 
 	.cat-tile {
-		position: relative;
 		display: flex;
 		flex-direction: column;
 		align-items: center;
-		justify-content: center;
-		gap: 7px;
-		min-height: 82px;
-		padding: 12px 8px 10px;
-		border: 1.5px solid var(--line);
-		border-radius: var(--radius-md);
-		background: var(--surface);
+		gap: 9px;
+		padding: 0;
+		border: none;
+		background: transparent;
 		color: var(--ink);
 		font: inherit;
 		text-align: center;
 		cursor: pointer;
+	}
+
+	.cat-box {
+		position: relative;
+		display: grid;
+		width: 100%;
+		max-width: 148px;
+		aspect-ratio: 1 / 1;
+		place-items: center;
+		border: 1.5px solid transparent;
+		border-radius: 16px;
+		background: #f6f4ef;
+		color: var(--ink);
 		transition:
-			border-color var(--dur-fast) var(--ease),
 			background-color var(--dur-fast) var(--ease),
+			border-color var(--dur-fast) var(--ease),
+			color var(--dur-fast) var(--ease),
 			transform var(--dur-fast) var(--ease),
 			box-shadow var(--dur-fast) var(--ease);
 	}
 
-	.cat-tile:hover {
+	.cat-tile:hover .cat-box {
 		border-color: var(--aqua);
+		background: var(--surface);
 		box-shadow: var(--shadow-sm);
-		transform: translateY(-1px);
+		transform: translateY(-2px);
 	}
 
-	.cat-tile.active {
+	.cat-tile.active .cat-box {
 		border-color: var(--aqua-deep);
 		background: var(--aqua-tint);
 		color: var(--aqua-deep);
-	}
-
-	.cat-tile.empty {
-		opacity: 0.78;
-	}
-
-	.cat-tile.empty:hover {
-		opacity: 1;
-	}
-
-	.cat-icon {
-		display: grid;
-		width: 38px;
-		height: 38px;
-		place-items: center;
-		border-radius: 12px;
-	}
-
-	.cat-icon svg {
-		fill: none;
-		stroke: currentColor;
-		stroke-width: 1.7;
-		stroke-linecap: round;
-		stroke-linejoin: round;
+		box-shadow: var(--shadow-sm);
 	}
 
 	.cat-name {
-		font-size: var(--text-xs);
+		font-size: var(--text-sm);
+		font-weight: 600;
+		line-height: 1.25;
+		color: var(--ink);
+	}
+
+	.cat-tile.active .cat-name {
+		color: var(--aqua-deep);
 		font-weight: 700;
-		line-height: 1.2;
 	}
 
 	.cat-count {
 		position: absolute;
-		top: 6px;
-		right: 6px;
-		min-width: 18px;
-		height: 18px;
-		padding: 0 5px;
+		top: 8px;
+		right: 8px;
+		min-width: 20px;
+		height: 20px;
+		padding: 0 6px;
 		border-radius: var(--radius-full);
-		background: var(--paper-2);
+		background: var(--surface);
+		border: 1px solid var(--line);
 		color: var(--ink-60);
-		font-size: 0.68rem;
+		font-size: 0.7rem;
 		font-weight: 700;
 		line-height: 18px;
 	}
 
 	.cat-tile.active .cat-count {
+		border-color: var(--aqua-deep);
 		background: var(--aqua-deep);
 		color: #fff;
 	}
 
+	@media (max-width: 960px) {
+		.cat-grid {
+			grid-template-columns: repeat(4, minmax(0, 1fr));
+			gap: 16px 14px;
+		}
+	}
+
+	@media (max-width: 580px) {
+		.cat-grid {
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+			gap: 14px 10px;
+		}
+
+		.cat-box {
+			border-radius: 14px;
+		}
+
+		.cat-name {
+			font-size: var(--text-xs);
+		}
+	}
+
 	@media (prefers-reduced-motion: reduce) {
-		.cat-tile:hover {
+		.cat-tile:hover .cat-box {
 			transform: none;
 		}
 	}

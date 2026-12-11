@@ -108,7 +108,6 @@
 		<ul class="coming-chips">
 			{#each comingSoonChannels as channel (channel.id)}
 				<li>
-					<BankMark bank={channel} size="sm" />
 					<span>{channel.shortName}</span>
 				</li>
 			{/each}
@@ -297,8 +296,7 @@
 	.coming-chips li {
 		display: inline-flex;
 		align-items: center;
-		gap: 6px;
-		padding: 4px 10px 4px 4px;
+		padding: 6px 12px;
 		border: 1px solid var(--line);
 		border-radius: var(--radius-full);
 		background: var(--surface);
