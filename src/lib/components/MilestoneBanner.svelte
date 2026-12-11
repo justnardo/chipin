@@ -19,12 +19,15 @@
 		maximumFractionDigits: 0
 	});
 
-	const percent = $derived(goal > 0 ? Math.round((received / goal) * 100) : 0);
-	const remaining = $derived(Math.max(0, Math.round(goal - received)));
+	const ratio = $derived(goal > 0 ? received / goal : 0);
+	const displayPercent = $derived(
+		ratio >= 1 ? 100 : Math.min(99, Math.max(0, Math.floor(ratio * 100)))
+	);
+	const remaining = $derived(Math.max(1, Math.ceil(goal - received)));
 
 	const milestone = $derived.by(() => {
-		if (goal <= 0 || percent < 50) return null;
-		if (percent >= 100) {
+		if (goal <= 0 || ratio < 0.5) return null;
+		if (ratio >= 1) {
 			return {
 				tone: 'goal' as const,
 				badge: 'Goal reached!',
@@ -32,10 +35,10 @@
 				body: 'Every extra dollar still goes straight to the organiser with 0% platform fees.'
 			};
 		}
-		if (percent >= 80) {
+		if (ratio >= 0.8) {
 			return {
 				tone: 'almost' as const,
-				badge: `${percent}% funded`,
+				badge: `${displayPercent}% funded`,
 				headline: `Almost there — just ${money.format(remaining)} left to go.`,
 				body: 'A few more shares or gifts can push this fundraiser across the finish line.'
 			};
@@ -43,7 +46,7 @@
 		return {
 			tone: 'halfway' as const,
 			badge: 'Halfway there',
-			headline: `${percent}% of the goal already confirmed by the host.`,
+			headline: `${displayPercent}% of the goal already confirmed by the host.`,
 			body: 'Thank you to everyone who has chipped in and shared so far.'
 		};
 	});
