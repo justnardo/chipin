@@ -72,7 +72,7 @@ export default async function handler(req, res) {
 					select:
 						'title,goal_cents,attested_cents,host_display_name,location,cover_image,cover_image_wide',
 					slug: `eq.${slug}`,
-					status: 'in.(active,goal_met,expired,closed)',
+					status: 'in.(active,paused,goal_met,expired,closed)',
 					limit: '1'
 				});
 				const headers = {
