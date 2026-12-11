@@ -54,8 +54,18 @@ export default async function handler(req, res) {
 		description = RAINBOW_META.description;
 		image = `${origin}${RAINBOW_META.imagePath}`;
 	} else if (slug && /^[a-z0-9-]+$/.test(slug)) {
-		const supabaseUrl = process.env.PUBLIC_SUPABASE_URL || process.env.VITE_SUPABASE_URL;
-		const supabaseKey = process.env.PUBLIC_SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY;
+		const supabaseUrl = (
+			process.env.PUBLIC_SUPABASE_URL ||
+			process.env.VITE_SUPABASE_URL ||
+			''
+		).trim();
+		const supabaseKey = (
+			process.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+			process.env.PUBLIC_SUPABASE_ANON_KEY ||
+			process.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
+			process.env.VITE_SUPABASE_ANON_KEY ||
+			''
+		).trim();
 		if (supabaseUrl && supabaseKey) {
 			try {
 				const params = new URLSearchParams({
@@ -65,12 +75,15 @@ export default async function handler(req, res) {
 					status: 'in.(active,goal_met,expired,closed)',
 					limit: '1'
 				});
+				const headers = {
+					apikey: supabaseKey,
+					Accept: 'application/json'
+				};
+				if (supabaseKey.split('.').length === 3) {
+					headers.Authorization = `Bearer ${supabaseKey}`;
+				}
 				const resp = await fetch(`${supabaseUrl.replace(/\/$/, '')}/rest/v1/campaigns?${params}`, {
-					headers: {
-						apikey: supabaseKey,
-						Authorization: `Bearer ${supabaseKey}`,
-						Accept: 'application/json'
-					}
+					headers
 				});
 				if (resp.ok) {
 					const rows = await resp.json();
