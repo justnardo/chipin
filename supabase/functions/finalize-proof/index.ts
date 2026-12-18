@@ -60,11 +60,11 @@ function json(req: Request, status: number, body: unknown): Response {
 
 /** Decode and rewrite pixels so leftover payloads in the original file do not survive. */
 async function reencodePixels(bytes: Uint8Array, mime: ImageMime): Promise<Uint8Array> {
+	// ImageScript 1.3 cannot decode WebP. Keep the metadata-stripped bytes.
+	if (mime === 'image/webp') return bytes;
 	const image = await Image.decode(bytes);
 	if (mime === 'image/jpeg') return await image.encodeJPEG(90);
-	if (mime === 'image/png') return await image.encode();
-	// Keep WebP as WebP so the stored content type still matches the bytes.
-	return bytes;
+	return await image.encode();
 }
 
 Deno.serve(async (req) => {

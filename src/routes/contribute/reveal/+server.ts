@@ -1,14 +1,12 @@
 import { json } from '@sveltejs/kit';
+import { PUBLIC_SUPABASE_URL } from '$app/env/public';
+import { REVEAL_IP_SALT, SUPABASE_SERVICE_ROLE_KEY } from '$app/env/private';
 import { createClient } from '@supabase/supabase-js';
 import { createHash } from 'node:crypto';
 import { revealAllowed } from '#lib/server/rate-limit.ts';
 import type { RequestHandler } from './$types';
 
 const SLUG = /^[a-z0-9](?:[a-z0-9-]{1,58}[a-z0-9])$/;
-
-function env(name: string): string {
-	return (process.env[name] ?? '').trim();
-}
 
 function hashIp(ip: string, salt: string): string {
 	return createHash('sha256').update(`${salt}:${ip}`).digest('hex');
@@ -22,9 +20,9 @@ function hashIp(ip: string, salt: string): string {
  * Cache-Control: private, no-store so a shared cache cannot keep account numbers.
  */
 export const POST: RequestHandler = async ({ request, getClientAddress }) => {
-	const url = env('PUBLIC_SUPABASE_URL');
-	const service = env('SUPABASE_SERVICE_ROLE_KEY');
-	const salt = env('REVEAL_IP_SALT') || env('SUPABASE_SERVICE_ROLE_KEY');
+	const url = PUBLIC_SUPABASE_URL;
+	const service = SUPABASE_SERVICE_ROLE_KEY;
+	const salt = REVEAL_IP_SALT || SUPABASE_SERVICE_ROLE_KEY;
 	if (!url || !service) {
 		return json({ error: 'reveal_unavailable' }, { status: 503 });
 	}
