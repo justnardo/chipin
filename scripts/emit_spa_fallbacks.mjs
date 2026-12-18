@@ -35,6 +35,11 @@ async function exists(path) {
 }
 
 async function main() {
+	if (!(await exists(buildDir))) {
+		console.log('[spa] skip: no static build/ directory');
+		return;
+	}
+
 	const source = (
 		await Promise.all(
 			FALLBACKS.map(async (name) => ((await exists(join(buildDir, name))) ? name : null))

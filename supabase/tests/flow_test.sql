@@ -19,7 +19,21 @@ create function t.get(p_k text) returns text language sql stable as $$
 	select v from t.state where k = p_k;
 $$;
 create function t.login(p_uid uuid) returns void language sql as $$
-	select set_config('request.jwt.claim.sub', coalesce(p_uid::text, ''), false);
+	select set_config('request.jwt.claim.sub', coalesce(p_uid::text, ''), false),
+		set_config(
+			'request.jwt.claims',
+			case when p_uid is null then ''
+			else json_build_object(
+				'sub', p_uid,
+				'aal', 'aal2',
+				'amr', json_build_array(json_build_object(
+					'method', 'otp',
+					'timestamp', extract(epoch from now())::bigint
+				))
+			)::text
+			end,
+			false
+		);
 $$;
 create function t.ok(p_cond boolean, p_msg text) returns void language plpgsql as $$
 begin
@@ -122,6 +136,10 @@ reset role;
 set role anon;
 select t.login(null);
 select t.ok((select count(*) from public.campaigns) = 0, 'public cannot see a campaign under review');
+select t.throws($$select public.reveal_receiving_accounts('rainbow-centre')$$, 'permission denied',
+	'the public cannot call the reveal function directly');
+reset role;
+set role service_role;
 select t.throws($$select public.reveal_receiving_accounts('rainbow-centre')$$, 'campaign_not_open',
 	'bank details are not revealed before approval');
 
@@ -145,8 +163,14 @@ select t.ok((select status from public.campaigns where slug = 'rainbow-centre') 
 select t.ok((select attested_cents from public.campaigns where slug = 'rainbow-centre') = 0, 'total starts at zero');
 select t.throws($$select * from public.receiving_accounts$$, 'permission denied',
 	'public cannot read the accounts table directly');
+select t.throws($$select public.reveal_receiving_accounts('rainbow-centre')$$, 'permission denied',
+	'contribute flow must go through the reveal route, not the public RPC');
+reset role;
+set role service_role;
 select t.ok(jsonb_array_length(public.reveal_receiving_accounts('rainbow-centre') -> 'accounts') = 1,
 	'contribute flow reveals the one active account');
+reset role;
+set role anon;
 
 select t.put('submission', public.submit_report(
 	p_slug => 'rainbow-centre',
@@ -267,6 +291,13 @@ select t.put('match2', (select m ->> 'id' from jsonb_array_elements(public.host_
 	where (m ->> 'amount_cents')::int = 500));
 select t.throws($$select public.host_void_match(t.get('match2')::uuid, '', 'idem-void-0001')$$, 'reason_required',
 	'voiding needs a reason');
+select set_config('request.jwt.claims', json_build_object(
+	'sub', '11111111-1111-1111-1111-111111111111', 'aal', 'aal2',
+	'amr', json_build_array(json_build_object('method', 'otp', 'timestamp', 1))
+)::text, false);
+select t.throws($$select public.host_void_match(t.get('match2')::uuid, 'That $5 was a different donor.', 'idem-void-stale')$$,
+	'reauth_required', 'voiding needs a fresh email code');
+select t.login('11111111-1111-1111-1111-111111111111');
 select public.host_void_match(t.get('match2')::uuid, 'That $5 was a different donor.', 'idem-void-0001');
 select t.ok((select attested_cents from public.campaigns where id = t.get('campaign')::uuid) = 9500, 'void subtracts from the public total');
 select t.ok((public.host_get_report(t.get('report')::uuid) ->> 'status') = 'partially_matched', 'void returns report to partial');
@@ -336,6 +367,10 @@ select t.ok((select accounts_version from public.campaigns where id = t.get('cam
 	'accounts version bumped');
 reset role;
 set role anon;
+select t.throws($$select public.reveal_receiving_accounts('rainbow-centre')$$, 'permission denied',
+	'paused campaign still hides the public reveal RPC');
+reset role;
+set role service_role;
 select t.throws($$select public.reveal_receiving_accounts('rainbow-centre')$$, 'campaign_not_open',
 	'paused campaign does not reveal bank details');
 select t.throws($$select public.submit_report('rainbow-centre', 100, 100, current_date, 'rbc', t.get('account')::uuid, 'submit-key-0004')$$,

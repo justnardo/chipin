@@ -8,6 +8,7 @@
 
 create function t.as_device(p_ip text) returns void language sql as $$
 	select set_config('request.jwt.claim.sub', '', false),
+		set_config('request.jwt.claims', '', false),
 		set_config('request.headers', json_build_object('x-forwarded-for', p_ip, 'user-agent', 'test')::text, false);
 $$;
 grant execute on function t.as_device(text) to anon, authenticated, service_role;

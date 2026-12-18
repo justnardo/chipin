@@ -83,6 +83,11 @@ receiving-account details on the anonymous public campaign GET or in OG/WhatsApp
 Serve details only after an intentional contribute step with `Cache-Control: private, no-store`.
 Keep administrator "hide public bank details" as an emergency control for any residual surface.
 
+**Implementation status (2026-12-18):** Option B is now the live-mode shape. The browser posts
+to `/contribute/reveal`, which rate-limits by IP and calls `reveal_receiving_accounts` with the
+service role. The public RPC grant is revoked. This still needs the owner's signature in the
+decision log before Production keys go on.
+
 **Prototype status:** the transfer portal now implements the Option B _shape_ using fictional
 account values only. Details render inside the contribute flow, never on the campaign GET or in
 previews, and the account number is masked until the donor reveals it. This does not close the

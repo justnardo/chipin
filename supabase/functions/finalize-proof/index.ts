@@ -15,7 +15,8 @@
  */
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { sha256Hex, sniffImage, stripMetadata } from '../_shared/strip_metadata.ts';
+import { Image } from 'npm:imagescript@1.3.0';
+import { sha256Hex, sniffImage, stripMetadata, type ImageMime } from '../_shared/strip_metadata.ts';
 
 const BUCKET = 'transfer-proofs';
 const MAX_BYTES = 8 * 1024 * 1024;
@@ -55,6 +56,15 @@ function json(req: Request, status: number, body: unknown): Response {
 		status,
 		headers: { ...cors(req), 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
 	});
+}
+
+/** Decode and rewrite pixels so leftover payloads in the original file do not survive. */
+async function reencodePixels(bytes: Uint8Array, mime: ImageMime): Promise<Uint8Array> {
+	const image = await Image.decode(bytes);
+	if (mime === 'image/jpeg') return await image.encodeJPEG(90);
+	if (mime === 'image/png') return await image.encode();
+	// Keep WebP as WebP so the stored content type still matches the bytes.
+	return bytes;
 }
 
 Deno.serve(async (req) => {
@@ -104,7 +114,7 @@ Deno.serve(async (req) => {
 
 	let cleaned: Uint8Array;
 	try {
-		cleaned = stripMetadata(original, mime);
+		cleaned = await reencodePixels(stripMetadata(original, mime), mime);
 	} catch {
 		return reject('unreadable_image');
 	}

@@ -1,6 +1,7 @@
-import { defineConfig } from 'vitest/config';
-import adapter from '@sveltejs/adapter-static';
+import adapterStatic from '@sveltejs/adapter-static';
+import adapterVercel from '@sveltejs/adapter-vercel';
 import { sveltekit } from '@sveltejs/kit/vite';
+import { defineConfig } from 'vitest/config';
 
 /**
  * Read BASE_PATH for subpath hosting, failing loudly on a malformed value.
@@ -17,6 +18,13 @@ function resolveBasePath(): '' | `/${string}` {
 	return raw.replace(/\/+$/, '') as `/${string}`;
 }
 
+/**
+ * Vercel sets VERCEL=1 during its own builds, so production gets the server
+ * adapter (reveal route, per-response headers, rate limits). GitHub Pages and
+ * CI keep the static adapter, which is the only shape those hosts can serve.
+ */
+const onVercel = process.env.VERCEL === '1';
+
 export default defineConfig({
 	plugins: [
 		sveltekit({
@@ -26,23 +34,31 @@ export default defineConfig({
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 			},
 
-			/**
-			 * Static output, because this prototype has no server side at all — every
-			 * campaign, report, and support note lives in the visitor's own browser.
-			 * adapter-auto could not detect a target, so `npm run build` produced
-			 * nothing deployable and there was no way to open this on a phone.
-			 *
-			 * `fallback` puts the app in SPA mode so /c/<slug> and /c/<slug>/status/<token>
-			 * resolve on the client — those slugs and tokens are created in the browser
-			 * and cannot be prerendered.
-			 *
-			 * Deliberately NOT a host-specific adapter: build/ is a plain folder of files
-			 * that works on GitHub Pages, Netlify, Vercel, or any static host, so the
-			 * pilot is not tied to one vendor before that decision needs making. Swap for
-			 * a server adapter when real routes arrive — the disclosure decision needs
-			 * `Cache-Control: private, no-store`, which static hosting cannot provide.
-			 */
-			adapter: adapter({ fallback: '200.html' }),
+			csp: {
+				mode: 'auto',
+				directives: {
+					'default-src': ['self'],
+					'script-src': ['self', 'wasm-unsafe-eval'],
+					'style-src': ['self', 'unsafe-inline'],
+					'img-src': ['self', 'data:', 'blob:', 'https://*.supabase.co'],
+					'font-src': ['self'],
+					'connect-src': [
+						'self',
+						'https://*.supabase.co',
+						'wss://*.supabase.co',
+						'https://vitals.vercel-insights.com'
+					],
+					'worker-src': ['self', 'blob:'],
+					'object-src': ['none'],
+					'base-uri': ['self'],
+					'form-action': ['self'],
+					'frame-ancestors': ['none']
+				}
+			},
+
+			adapter: onVercel
+				? adapterVercel({ runtime: 'nodejs22.x' })
+				: adapterStatic({ fallback: '200.html' }),
 
 			/**
 			 * GitHub Pages serves a project site from /<repo>, not from the root. Without

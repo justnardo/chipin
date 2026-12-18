@@ -203,39 +203,33 @@ npm test
 
 ## Still open before real money flows
 
-**App wiring (done on `app-supabase-wiring`)**
+**App wiring (done)**
 
 The app switches to the live backend when `PUBLIC_SUPABASE_URL` and
 `PUBLIC_SUPABASE_PUBLISHABLE_KEY` are set at build time (see `.env.example`). Without them it stays
 the localStorage demo. Pages call `src/lib/data`, which picks the right side.
 
-- Wired: campaign page (server total), chip-in flow (gated account reveal, report and screenshot
-  upload), donor status page (reply, revoke, add a screenshot later), host dashboard (email-code
-  sign-in, screenshot and checks panel, all record/void/correct/clarify/not-found actions).
-- The screenshot reader now also reads the receiving account's last 4 digits.
+- Wired: start, home, discover, admin review, campaign page, chip-in flow, donor status page,
+  host dashboard, ID review, and co-host tools.
+- Vercel builds use `adapter-vercel`. `/contribute/reveal` rate-limits by IP and is the only
+  path that may call `reveal_receiving_accounts`. Set server-only `SUPABASE_SERVICE_ROLE_KEY`
+  and `REVEAL_IP_SALT` on Vercel. Never put the service-role key in a `PUBLIC_` variable.
+- Reviewers must complete TOTP MFA (AAL2) before the queue loads. The database enforces this.
+- Voiding an attested amount needs a fresh email code.
+- The host review screen re-reads the stored screenshot in the host's browser.
+- "Not found" asks for a reason the donor sees.
+- JPEG and PNG uploads are decoded and rewritten after metadata strip.
+- Reminder emails queue at `next_action_at` when `chipin-send-reminders` is scheduled.
 
-**Still to wire**
+**Gates that still stand**
 
-- Start-a-campaign page and campaign cards on home/discover (still demo-only). Until then, create
-  live campaigns in the SQL editor and approve with `admin_set_campaign_status`.
-- Move from `adapter-static` to `adapter-vercel` so the reveal and report routes can send
-  `Cache-Control: private, no-store` and rate-limit per IP. The database can't see IPs.
-- Host review screen re-reads the stored screenshot in the host's browser and compares (see
-  known limit above).
-- A reason box for "Not found" (a default reason is sent for now).
-
-**Gates that still stand (from the README)**
-
-- Receiving-account disclosure (Option B) needs your sign-off in `THREAT-MODEL.md` before real
-  account numbers go in.
+- Owner sign-off on receiving-account disclosure (Option B is implemented; the decision log
+  still needs the owner's name and date) before Production Supabase keys go on.
 - Bank/channel evidence matrix: still untested. ChipIn reference codes stay off until it lands.
-  The screenshot flow doesn't depend on them.
-- Step-up sign-in before a host can withdraw an attested amount (marked TODO in
-  `host_void_match`).
-- Reminder emails at `next_action_at` (timers are stored but nothing sends yet).
-- Malware scanning of uploads. Only real image bytes are accepted and metadata is stripped, but
-  pixel data is not re-encoded.
+- SMTP secrets for host codes and reminder mail.
+- Apply migration `20261218000018_pilot_readiness.sql` to the live ChipIn project.
 - Legal review of the 30-day retention and the status-link lifetime (180 days, proposed).
+- Production stays on the prototype until those gates close. Do not open `robots.txt` before then.
 
 ## Safety layer
 

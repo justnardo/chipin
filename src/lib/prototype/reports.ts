@@ -468,7 +468,7 @@ export type HostAction =
 			reason: string;
 			method: MatchingMethod;
 	  }
-	| { kind: 'not_found' }
+	| { kind: 'not_found'; reason?: string }
 	| { kind: 'clarify'; question: string };
 
 /** Returns null when the command was refused — the caller shows why, nothing is written. */
@@ -484,6 +484,10 @@ export function applyHostAction(id: string, action: HostAction): PrototypeReport
 			return markNotFound(id);
 		case 'clarify':
 			return requestClarification(id, action.question);
+		default: {
+			const exhaustive: never = action;
+			return exhaustive;
+		}
 	}
 }
 

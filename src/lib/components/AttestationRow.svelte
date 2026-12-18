@@ -2,6 +2,7 @@
 	import { untrack } from 'svelte';
 	import BankMark from '#lib/components/BankMark.svelte';
 	import Field from '#lib/components/Field.svelte';
+	import HostSignIn from '#lib/components/HostSignIn.svelte';
 	import StatusChip from '#lib/components/StatusChip.svelte';
 	import { getBank, isOverdue, resolveRail, settlementWindow } from '#lib/prototype/banks.ts';
 	import {
@@ -41,6 +42,8 @@
 
 	/** True while a command is with the server; blocks a second tap from doubling it. */
 	let busy = $state(false);
+	let notFoundReason = $state('');
+	let needsReauth = $state(false);
 
 	/**
 	 * The key of a command that has not yet succeeded. If "Mark received" saved but
@@ -184,7 +187,12 @@
 	}
 
 	async function notFound() {
-		error = await send({ kind: 'not_found' });
+		const reason = notFoundReason.trim();
+		if (reason.length < 5) {
+			error = 'Say what you checked. The donor will see this.';
+			return;
+		}
+		error = await send({ kind: 'not_found', reason });
 	}
 
 	async function askClarification() {
@@ -218,6 +226,7 @@
 		}
 		if (editing.mode === 'void') {
 			editError = await send({ kind: 'void', allocationId: editing.allocationId, reason });
+			if (editError.toLowerCase().includes('sign in again')) needsReauth = true;
 		} else {
 			const cents = parse(editAmount);
 			if (cents === null) {
@@ -241,6 +250,16 @@
 	<option value="amount_date">Amount and date</option>
 	<option value="manual_audit">Checked my statement by hand</option>
 {/snippet}
+
+{#if needsReauth}
+	<HostSignIn
+		level="h2"
+		title="Sign in again to withdraw an amount"
+		onsignedin={() => {
+			needsReauth = false;
+		}}
+	/>
+{/if}
 
 <article class="row">
 	<header class="row-head">
@@ -401,6 +420,13 @@
 					{matched > 0 ? 'Add to record' : 'Mark received'}
 				</button>
 				{#if canDeclare}
+					<Field label="If you cannot find it, say what you checked">
+						<input
+							type="text"
+							bind:value={notFoundReason}
+							placeholder="Checked RBC statement for this date and amount"
+						/>
+					</Field>
 					<button type="button" class="ghost" disabled={busy} onclick={notFound}>Not found</button>
 				{/if}
 			</div>

@@ -516,6 +516,11 @@ export async function isAdmin(): Promise<boolean> {
 	return live.amIAdmin(supabase());
 }
 
+export async function isStaff(): Promise<boolean> {
+	if (!liveMode) return false;
+	return live.amIStaff(supabase());
+}
+
 export async function loadReviewQueue(): Promise<CampaignView[]> {
 	if (!liveMode) return [];
 	return (await live.fetchReviewQueue(supabase())).map(fromLive);

@@ -1,5 +1,4 @@
 {
-	"outputDirectory": "build",
 	"rewrites": [
 		{
 			"source": "/c/:slug",
@@ -11,10 +10,6 @@
 				}
 			],
 			"destination": "/api/campaign-og?slug=:slug"
-		},
-		{
-			"source": "/((?!api/|_app/|ocr/|banks/|photos/|icons/|og-card\\.png).*)",
-			"destination": "/index.html"
 		}
 	],
 	"headers": [
