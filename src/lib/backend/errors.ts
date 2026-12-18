@@ -40,6 +40,8 @@ const MESSAGES: Record<string, string> = {
 	details_required: 'Tell us a little more about what is wrong.',
 	cannot_report_own_campaign: 'You cannot report your own campaign.',
 	rate_limited: 'You have done that a lot today. Try again tomorrow.',
+	reauth_required: 'Sign in again with a fresh email code before withdrawing a confirmed amount.',
+	mfa_required: 'Reviewers must confirm a second factor before opening this queue.',
 	not_a_host: 'Start a campaign first, then verify your ID.',
 	already_verified: 'You are already a verified host.',
 	verification_in_review: 'Your ID is already with ChipIn for review.',

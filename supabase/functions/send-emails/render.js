@@ -23,6 +23,7 @@ const SITE = 'https://chipin242.com';
 
 const KINDS = {
 	report_submitted: { eyebrow: 'New gift reported', tone: 'aqua', amountLabel: 'reported' },
+	report_reminder: { eyebrow: 'Still waiting', tone: 'warn', amountLabel: 'reported' },
 	clarification_answered: { eyebrow: 'Donor replied', tone: 'aqua' },
 	gift_confirmed: {
 		eyebrow: 'Thank you',

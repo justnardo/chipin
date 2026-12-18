@@ -14,6 +14,9 @@
 	import BankMark from '#lib/components/BankMark.svelte';
 	import Field from '#lib/components/Field.svelte';
 	import HostSignIn from '#lib/components/HostSignIn.svelte';
+	import ReviewerMfa from '#lib/components/ReviewerMfa.svelte';
+	import { reviewerMfaState } from '#lib/backend/mfa.ts';
+	import { supabase } from '#lib/backend/client.ts';
 	import SiteFooter from '#lib/components/SiteFooter.svelte';
 	import SiteHeader from '#lib/components/SiteHeader.svelte';
 	import StatusChip from '#lib/components/StatusChip.svelte';
@@ -25,6 +28,7 @@
 		decideVerification,
 		hostUser,
 		isAdmin,
+		isStaff,
 		loadCampaignReports,
 		loadReviewQueue,
 		loadVerificationQueue,
@@ -39,7 +43,7 @@
 
 	const live = dataMode === 'live';
 
-	let view = $state<'loading' | 'signed_out' | 'not_admin' | 'ready' | 'error'>('loading');
+	let view = $state<'loading' | 'signed_out' | 'not_admin' | 'mfa' | 'ready' | 'error'>('loading');
 	let queue = $state<CampaignView[]>([]);
 	/** Per-campaign reject reason and messages, keyed by campaign id. */
 	let reasons = $state<Record<string, string>>({});
@@ -159,6 +163,14 @@
 				view = 'signed_out';
 				return;
 			}
+			if (!(await isStaff())) {
+				view = 'not_admin';
+				return;
+			}
+			if ((await reviewerMfaState(supabase())) !== 'ready') {
+				view = 'mfa';
+				return;
+			}
 			if (!(await isAdmin())) {
 				view = 'not_admin';
 				return;
@@ -236,6 +248,8 @@
 			<p>This page is for ChipIn reviewers.</p>
 			<a class="ghost" href={resolve('host')}>Your campaigns</a>
 		</section>
+	{:else if view === 'mfa'}
+		<ReviewerMfa onready={load} />
 	{:else if view === 'error'}
 		<section class="card">
 			<p>Could not load the queue. Check your connection and reload.</p>

@@ -98,12 +98,25 @@ export async function fetchListedCampaigns(db: Db): Promise<LiveCampaign[]> {
 }
 
 /** Bank details, only from inside the contribute flow (threat model Option B). */
-export async function revealAccounts(db: Db, slug: string) {
-	const result = await call<{ accounts_version: number; accounts: AccountJson[] }>(
-		db,
-		'reveal_receiving_accounts',
-		{ p_slug: slug }
-	);
+export async function revealAccounts(_db: Db, slug: string) {
+	const response = await fetch('/contribute/reveal', {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+		body: JSON.stringify({ slug })
+	});
+	if (response.status === 429) {
+		throw new ChipInError('rate_limited', 'You have done that a lot today. Try again tomorrow.');
+	}
+	if (!response.ok) {
+		const body = (await response.json().catch(() => ({}))) as { error?: string };
+		throw new ChipInError(
+			body.error ?? 'campaign_not_open',
+			body.error === 'campaign_not_open'
+				? 'This campaign is not taking contributions right now.'
+				: 'We could not load the receiving accounts. Try again.'
+		);
+	}
+	const result = (await response.json()) as { accounts_version: number; accounts: AccountJson[] };
 	return result.accounts.map(mapAccount);
 }
 
@@ -392,6 +405,10 @@ export async function runHostAction(
 				p_idempotency_key: key
 			});
 			return;
+		default: {
+			const exhaustive: never = action;
+			throw new ChipInError('unknown', `Unhandled host action: ${JSON.stringify(exhaustive)}`);
+		}
 	}
 }
 
@@ -665,6 +682,11 @@ async function fetchCohostedCampaigns(db: Db): Promise<LiveCampaign[]> {
 
 export async function amIAdmin(db: Db): Promise<boolean> {
 	const { data, error } = await db.rpc('is_admin');
+	return !error && data === true;
+}
+
+export async function amIStaff(db: Db): Promise<boolean> {
+	const { data, error } = await db.rpc('is_staff');
 	return !error && data === true;
 }
 

@@ -11,6 +11,8 @@
 	 * link, so screenshots are never sitting in the page or the browser cache.
 	 */
 	import { screenshotLink, type ReportCheck, type ReportView } from '#lib/data/index.ts';
+	import { readReceiptFromBlob } from '#lib/ocr.ts';
+	import type { ExtractedReceipt } from '#lib/prototype/receipt.ts';
 
 	let { report }: { report: ReportView } = $props();
 
@@ -24,14 +26,30 @@
 	let imageUrl = $state<string | null>(null);
 	let loading = $state(false);
 	let loadError = $state('');
+	let hostRead = $state<ExtractedReceipt | null>(null);
+	let hostReadError = $state('');
+
+	const hostAmount = $derived(hostRead?.amountCents?.value ?? null);
+	const hostAmountMismatch = $derived(hostAmount !== null && hostAmount !== report.reportedCents);
 
 	async function show() {
 		if (!proof || loading) return;
 		loading = true;
 		loadError = '';
+		hostRead = null;
+		hostReadError = '';
 		imageUrl = await screenshotLink(proof.storagePath);
 		loading = false;
-		if (!imageUrl) loadError = 'Could not open the screenshot. Try again.';
+		if (!imageUrl) {
+			loadError = 'Could not open the screenshot. Try again.';
+			return;
+		}
+		try {
+			const blob = await fetch(imageUrl).then((r) => r.blob());
+			hostRead = await readReceiptFromBlob(blob);
+		} catch {
+			hostReadError = 'This phone could not re-read the screenshot. Look at the image yourself.';
+		}
 	}
 
 	function hide() {
@@ -91,6 +109,20 @@
 						<button type="button" class="ghost" onclick={hide}>Hide screenshot</button>
 					</figcaption>
 				</figure>
+				{#if hostRead}
+					<p class={['reread', { warn: hostAmountMismatch }]}>
+						Read again on this phone:
+						{#if hostAmount !== null}
+							amount {hostAmount === report.reportedCents ? 'matches' : 'does not match'} what the donor
+							reported.
+						{:else}
+							no amount could be read. Check the image and your bank statement.
+						{/if}
+						This re-read does not prove money arrived.
+					</p>
+				{:else if hostReadError}
+					<p class="muted">{hostReadError}</p>
+				{/if}
 			{:else}
 				<button type="button" class="ghost" disabled={loading} onclick={show}>
 					{loading ? 'Opening…' : 'View screenshot'}
@@ -220,6 +252,16 @@
 	.error {
 		margin: 0;
 		color: var(--status-dispute);
+	}
+
+	.reread {
+		margin: 0;
+		font-size: var(--text-sm);
+	}
+
+	.reread.warn {
+		color: var(--status-pending);
+		font-weight: 600;
 	}
 
 	.sr-only {

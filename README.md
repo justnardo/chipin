@@ -155,9 +155,10 @@ everything.
 
 ## Build gates
 
-- Do not add real receiving-account details until the disclosure threat-model decision is closed.
-  The transfer portal implements the Option B shape with fictional values only; the decision,
-  `Cache-Control: private, no-store`, and reveal-step rate limiting are all still outstanding.
+- Do not add real receiving-account details until the owner signs the disclosure decision.
+  Live mode implements Option B: `/contribute/reveal` rate-limits by IP and is the only caller of
+  `reveal_receiving_accounts`. Production keys stay off until that signature, legal review, and
+  the bank-channel matrix close.
 - Do not label anything read from a donor screenshot as verified, confirmed, or matched. Screenshot
   extraction pre-fills the report form and feeds the host's pass / warn checks; it carries no
   verification weight — a screenshot is trivially forged and ChipIn never contacts a bank.
