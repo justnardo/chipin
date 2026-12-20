@@ -2,16 +2,18 @@
 	/**
 	 * One footer for every route.
 	 *
-	 * Structured editorial layout on ChipIn's deep Ink surface: top brand + quick
-	 * CTA bar, four-column navigation including direct cause shortcuts, and the
-	 * required photography disclosure and First Glance Bahamas credit.
+	 * Clean editorial layout on ChipIn's deep Ink surface: top brand + dual CTA
+	 * bar, four-column navigation with a direct-bank guarantee card, and a
+	 * concise non-custodial disclosure base.
 	 */
 	import { resolve } from '$app/paths';
+	import { CONTACT_EMAIL } from '#lib/contact.ts';
 	import { dataMode } from '#lib/data/index.ts';
 	import BrandMark from './BrandMark.svelte';
 	import InstallApp from './InstallApp.svelte';
 
 	const live = dataMode === 'live';
+	const year = new Date().getFullYear();
 
 	let { stickyBarClearance = false }: { stickyBarClearance?: boolean } = $props();
 
@@ -31,27 +33,26 @@
 <footer class="site-footer band-dark on-dark" class:with-sticky-bar={stickyBarClearance}>
 	<div class="accent-rule" aria-hidden="true"></div>
 
-	<div class="shell">
-		<!-- Top brand & quick action bar -->
+	<div class="shell footer-shell">
+		<!-- Top Brand & Action Banner -->
 		<div class="footer-top">
 			<div class="brand-block">
-				<BrandMark tone="onDark" />
+				<a class="brand-home" href={resolve('/')} aria-label="ChipIn home">
+					<BrandMark tone="onDark" />
+				</a>
 				<p>
-					Direct community fundraising for The Bahamas — neighbours chip in what they can, straight
-					from their bank to the host.
+					Direct community fundraising for The Bahamas — neighbours chip in straight from their own
+					bank to the host, with 0% platform fee.
 				</p>
 			</div>
 
 			<div class="top-actions">
-				<span class="locale-pill">
-					<span class="locale-dot" aria-hidden="true"></span>
-					BSD $ · The Bahamas
-				</span>
-				<a class="btn footer-cta" href={resolve('start')}>Start a ChipIn</a>
+				<a class="footer-cta-primary" href={resolve('start')}>Start a ChipIn →</a>
+				<a class="footer-cta-secondary" href={resolve('discover')}>Discover fundraisers</a>
 			</div>
 		</div>
 
-		<!-- Four-column structured navigation -->
+		<!-- Four-column Navigation & Trust Card -->
 		<div class="footer-grid">
 			<div class="col">
 				<h2>Fundraise for</h2>
@@ -66,44 +67,44 @@
 				<a href={resolve('discover')}>Discover fundraisers</a>
 				<a href={resolve('#how')}>How ChipIn works</a>
 				<a href={resolve('trust')}>Trust &amp; verification</a>
-				<a href={resolve('#faq')}>Questions</a>
+				<a href={resolve('#faq')}>Questions &amp; answers</a>
 				<InstallApp variant="link" />
 			</div>
 
 			<div class="col">
-				<h2>Hosts</h2>
+				<h2>Hosts &amp; Support</h2>
 				<a href={resolve('start')}>Start a ChipIn</a>
-				<a href={resolve(live ? 'host' : 'c/rainbow/host')}>Host dashboard</a>
-				{#if !live}
-					<a href={resolve('c/rainbow')}>Example campaign</a>
-				{/if}
+				<a href={resolve(live ? 'host' : 'c/rainbow/host')}>Sign in / Host dashboard</a>
 				<a href={resolve('contact')}>Contact us</a>
+				<a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
 			</div>
 
-			<div class="coverage-card">
-				<p class="cov-eyebrow">Where we work</p>
-				<p class="cov-title">From Grand Bahama to Inagua.</p>
-				<p class="cov-body">
-					Donate straight from your own Bahamian bank — ChipIn never accesses or touches your bank
-					account. Digital wallets &amp; local credit unions coming soon.
+			<div class="trust-card">
+				<div class="trust-top">
+					<span class="trust-pill">
+						<svg viewBox="0 0 16 16" aria-hidden="true">
+							<path d="M8 1.5 2.5 3.7v4c0 3.3 2.3 5.8 5.5 6.8 3.2-1 5.5-3.5 5.5-6.8v-4L8 1.5Z" />
+							<path d="m5.7 8.1 1.6 1.6 3.1-3.4" />
+						</svg>
+						0% platform fee
+					</span>
+					<span class="locale-tag">BSD $ · The Bahamas</span>
+				</div>
+				<p class="trust-title">From Grand Bahama to Inagua.</p>
+				<p class="trust-body">
+					Donate straight from your own Bahamian bank — ChipIn never accesses, connects to, or
+					touches your bank account. Digital wallets &amp; local credit unions coming soon.
 				</p>
-				<span class="cov-pill">0% platform fee</span>
 			</div>
 		</div>
 
-		<!-- Legal & attribution -->
+		<!-- Bottom Legal Base -->
 		<div class="legal">
 			<p class="legal-note">
 				ChipIn coordinates direct community giving across The Bahamas and never holds, pools, or
 				transmits funds.
 			</p>
-			<div class="legal-right">
-				<span class="credit">
-					Built by
-					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- external agency site -->
-					<a href="https://1stglance.co" target="_blank" rel="noopener">First Glance Bahamas</a>
-				</span>
-			</div>
+			<p class="copyright tabular">© {year} ChipIn</p>
 		</div>
 	</div>
 </footer>
@@ -113,12 +114,13 @@
 		position: relative;
 		padding-block: 0 var(--space-7);
 		background:
-			radial-gradient(60% 45% at 88% 0%, rgb(5 163 155 / 12%), transparent 65%), var(--ink);
+			radial-gradient(55% 45% at 88% 0%, rgb(5 163 155 / 15%), transparent 65%),
+			radial-gradient(45% 40% at 12% 100%, rgb(242 176 30 / 8%), transparent 65%), var(--ink);
 	}
 
 	.accent-rule {
-		height: 4px;
-		background: linear-gradient(90deg, var(--aqua) 0%, var(--aqua-bright) 48%, var(--gold) 100%);
+		height: 3px;
+		background: linear-gradient(90deg, var(--aqua) 0%, var(--aqua-bright) 50%, var(--gold) 100%);
 	}
 
 	@media (max-width: 760px) {
@@ -127,83 +129,94 @@
 		}
 	}
 
-	/* ---- Top Brand & CTA Bar ----------------------------------------------- */
+	.footer-shell {
+		display: grid;
+		gap: 0;
+	}
+
+	/* ---- Top Brand & Action Banner ----------------------------------------- */
 	.footer-top {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
 		gap: var(--space-5);
-		padding-block: var(--space-7) var(--space-6);
-		border-bottom: 1px solid rgb(251 247 238 / 12%);
+		padding-block: clamp(32px, 5vw, 48px) clamp(24px, 4vw, 36px);
+		border-bottom: 1px solid rgb(251 247 238 / 11%);
 	}
 
 	.brand-block {
-		max-width: 44ch;
+		display: grid;
+		justify-items: start;
+		gap: var(--space-3);
+		max-width: 46ch;
+	}
+
+	.brand-home {
+		display: inline-flex;
+		text-decoration: none;
 	}
 
 	.brand-block p {
-		margin: var(--space-3) 0 0;
+		margin: 0;
 		color: var(--on-ink-soft);
 		font-size: var(--text-sm);
-		line-height: 1.55;
+		line-height: 1.58;
 	}
 
 	.top-actions {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: var(--space-3);
+		gap: 10px;
 	}
 
-	.locale-pill {
-		display: inline-flex;
-		min-height: 40px;
-		align-items: center;
-		gap: 8px;
-		padding: 0 14px;
-		border: 1px solid rgb(251 247 238 / 16%);
-		border-radius: var(--radius-full);
-		background: rgb(251 247 238 / 6%);
-		color: var(--paper);
-		font-size: var(--text-xs);
-		font-weight: 700;
-	}
-
-	.locale-dot {
-		width: 8px;
-		height: 8px;
-		border-radius: 50%;
-		background: var(--aqua-bright);
-	}
-
-	.footer-cta {
+	.site-footer a.footer-cta-primary,
+	.site-footer a.footer-cta-secondary {
 		display: inline-flex;
 		min-height: 44px;
 		align-items: center;
 		justify-content: center;
 		padding: 0 22px;
 		border-radius: var(--radius-full);
-		background: var(--gold);
-		color: var(--ink);
 		font-size: var(--text-sm);
-		font-weight: 700;
+		font-weight: 800;
 		text-decoration: none;
+		white-space: nowrap;
 		transition:
 			background-color var(--dur-fast) var(--ease),
+			border-color var(--dur-fast) var(--ease),
 			transform var(--dur-fast) var(--ease);
 	}
 
-	.footer-cta:hover {
-		background: var(--gold-deep);
+	.site-footer a.footer-cta-primary {
+		background: var(--gold);
+		color: var(--ink);
+	}
+
+	.site-footer a.footer-cta-primary:hover {
+		background: #f8be3a;
+		color: var(--ink);
 		transform: translateY(-1px);
 	}
 
-	/* ---- Four-column Grid -------------------------------------------------- */
+	.site-footer a.footer-cta-secondary {
+		border: 1px solid rgb(251 247 238 / 22%);
+		background: rgb(251 247 238 / 6%);
+		color: var(--paper);
+	}
+
+	.site-footer a.footer-cta-secondary:hover {
+		border-color: rgb(20 190 178 / 55%);
+		background: rgb(20 190 178 / 12%);
+		color: var(--paper);
+	}
+
+	/* ---- Four-Column Grid -------------------------------------------------- */
 	.footer-grid {
 		display: grid;
 		gap: var(--space-6);
-		padding-block: var(--space-7);
+		padding-block: clamp(28px, 4.5vw, 44px);
 	}
 
 	.col {
@@ -216,15 +229,15 @@
 		margin: 0 0 var(--space-3);
 		color: var(--aqua-bright);
 		font-family: var(--font-body);
-		font-size: 11px;
-		font-weight: 700;
-		letter-spacing: 0.14em;
+		font-size: 0.7rem;
+		font-weight: 800;
+		letter-spacing: 0.12em;
 		text-transform: uppercase;
 	}
 
-	.col a {
+	.site-footer .col a {
 		display: inline-flex;
-		min-height: 38px;
+		min-height: 36px;
 		align-items: center;
 		color: var(--on-ink-soft);
 		font-size: var(--text-sm);
@@ -232,99 +245,105 @@
 		transition: color var(--dur-fast) var(--ease);
 	}
 
-	.col a:hover {
+	.site-footer .col a:hover {
 		color: var(--paper);
 		text-decoration: underline;
+		text-decoration-color: var(--gold);
+		text-underline-offset: 4px;
 	}
 
-	.coverage-card {
+	/* ---- Direct-Bank Guarantee Card ---------------------------------------- */
+	.trust-card {
 		display: grid;
 		align-content: start;
-		gap: 8px;
-		padding: var(--space-5);
-		border: 1px solid rgb(251 247 238 / 12%);
+		gap: 10px;
+		padding: 20px 22px;
+		border: 1px solid rgb(20 190 178 / 24%);
 		border-radius: var(--radius-lg);
-		background: rgb(251 247 238 / 5%);
+		background: linear-gradient(180deg, rgb(251 247 238 / 7%) 0%, rgb(251 247 238 / 3%) 100%);
 	}
 
-	.cov-eyebrow {
-		margin: 0;
-		color: var(--gold);
-		font-size: 11px;
-		font-weight: 700;
-		letter-spacing: 0.12em;
-		text-transform: uppercase;
+	.trust-top {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
 	}
 
-	.cov-title {
-		margin: 0;
-		color: var(--paper);
-		font-family: var(--font-display);
-		font-size: var(--text-lg);
-		font-weight: 700;
-		line-height: 1.2;
-	}
-
-	.cov-body {
-		margin: 0;
-		color: var(--on-ink-soft);
-		font-size: var(--text-xs);
-		line-height: 1.55;
-	}
-
-	.cov-pill {
-		justify-self: start;
-		margin-top: 6px;
-		padding: 4px 12px;
-		border: 1px solid rgb(20 190 178 / 38%);
+	.trust-pill {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		padding: 4px 10px;
+		border: 1px solid rgb(20 190 178 / 35%);
 		border-radius: var(--radius-full);
 		background: rgb(20 190 178 / 14%);
 		color: var(--aqua-bright);
-		font-size: 11px;
-		font-weight: 700;
-		letter-spacing: 0.04em;
+		font-size: 0.68rem;
+		font-weight: 800;
+		letter-spacing: 0.05em;
 		text-transform: uppercase;
 	}
 
-	/* ---- Legal & Disclosure Base ------------------------------------------- */
+	.trust-pill svg {
+		width: 13px;
+		height: 13px;
+		flex: none;
+		fill: none;
+		stroke: var(--gold);
+		stroke-width: 1.9;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+	}
+
+	.locale-tag {
+		color: rgb(251 247 238 / 55%);
+		font-size: 0.72rem;
+		font-weight: 700;
+	}
+
+	.trust-title {
+		margin: 2px 0 0;
+		color: var(--paper);
+		font-family: var(--font-display);
+		font-size: var(--text-lg);
+		font-weight: 800;
+		line-height: 1.2;
+		letter-spacing: -0.015em;
+	}
+
+	.trust-body {
+		margin: 0;
+		color: var(--on-ink-soft);
+		font-size: var(--text-xs);
+		line-height: 1.6;
+	}
+
+	/* ---- Legal Base -------------------------------------------------------- */
 	.legal {
-		display: grid;
-		gap: var(--space-3);
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-2) var(--space-4);
 		padding-top: var(--space-5);
-		border-top: 1px solid rgb(251 247 238 / 12%);
+		border-top: 1px solid rgb(251 247 238 / 11%);
 	}
 
 	.legal-note {
 		margin: 0;
-		max-width: 88ch;
-		color: var(--ink-40);
+		color: rgb(251 247 238 / 52%);
 		font-size: var(--text-xs);
 		line-height: 1.5;
 	}
 
-	.legal-right {
-		display: flex;
-		align-items: center;
-		gap: var(--space-4);
-	}
-
-	.credit {
-		color: var(--ink-40);
+	.copyright {
+		margin: 0;
+		color: rgb(251 247 238 / 52%);
 		font-size: var(--text-xs);
+		font-weight: 600;
 		white-space: nowrap;
-	}
-
-	.credit a {
-		color: var(--paper);
-		font-weight: 700;
-		text-decoration: underline;
-		text-decoration-color: var(--gold);
-		text-decoration-thickness: 2px;
-		text-underline-offset: 3px;
-	}
-
-	.credit a:hover {
-		color: var(--gold);
 	}
 
 	@media (min-width: 640px) {
@@ -335,13 +354,8 @@
 
 	@media (min-width: 960px) {
 		.footer-grid {
-			grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.35fr);
+			grid-template-columns: minmax(0, 0.95fr) minmax(0, 1fr) minmax(0, 1.05fr) minmax(0, 1.45fr);
 			gap: var(--space-7);
-		}
-
-		.legal {
-			grid-template-columns: minmax(0, 1fr) auto;
-			align-items: baseline;
 		}
 	}
 </style>
