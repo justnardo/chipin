@@ -1,14 +1,10 @@
 <script lang="ts">
 	/**
-	 * "People are already helping": the latest gifts, with faces.
+	 * "People are already helping": a calm, cohesive list of recent supporters.
 	 *
-	 * A row of overlapping faces says "you would not be the first" before
-	 * anyone reads a name. Each gift shows whether the host has confirmed it,
-	 * because a total that only moves on confirmation should not be undercut
-	 * by a list that looks like settled money.
-	 *
-	 * Donors who chose not to show a name appear as "A neighbour" with the gold
-	 * coin, never as a blank.
+	 * Uses a unified ChipIn aqua palette for every supporter avatar (initials for
+	 * named donors, minimal person icon for anonymous neighbours) so the list
+	 * reads as one polished system rather than a clash of unrelated colours.
 	 */
 	import Avatar from '#lib/components/Avatar.svelte';
 	import { isAnonymous } from '#lib/avatar.ts';
@@ -94,30 +90,34 @@
 		{/if}
 	</div>
 
-	<div class="crowd">
-		<div class="faces" aria-hidden="true">
-			{#each shown.slice(0, 5) as g (g.idx)}
-				<span class="face"><Avatar name={g.name} size={34} surface="var(--paper)" /></span>
-			{/each}
+	<div class="summary-bar">
+		<span class="summary-icon" aria-hidden="true">
+			<svg viewBox="0 0 24 24">
+				<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z" />
+			</svg>
+		</span>
+		<div class="summary-text">
+			<strong>{summary}</strong>
+			<span>Every confirmed gift goes straight to the host · 0% platform fee</span>
 		</div>
-		<p>{summary}</p>
 	</div>
 
 	<ul class="gift-list">
-		{#each ordered as g (g.idx)}
-			<li>
-				<Avatar name={g.name} size={42} />
+		{#each ordered as g, rank (g.idx)}
+			<li class:top-row={sortBy === 'largest' && rank === 0}>
+				<Avatar name={g.name} size={40} uniform />
 				<div class="who">
-					<strong>{g.label}</strong>
+					<span class="donor-name">{g.label}</span>
 					<span class="meta">
 						<time>{g.when}</time>
+						<span class="sep" aria-hidden="true">·</span>
 						{#if g.confirmed}
 							<span class="state ok">
 								<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.2 3 3 6-6.2" /></svg>
-								Confirmed by host
+								Confirmed
 							</span>
 						{:else}
-							<span class="state waiting">Waiting for host</span>
+							<span class="state waiting">Awaiting confirmation</span>
 						{/if}
 					</span>
 				</div>
@@ -179,7 +179,7 @@
 
 	.sort-pill {
 		min-height: 32px;
-		padding: 0 12px;
+		padding: 0 13px;
 		border: none;
 		border-radius: var(--radius-full);
 		background: transparent;
@@ -199,37 +199,61 @@
 		box-shadow: 0 1px 2px rgb(12 27 26 / 8%);
 	}
 
-	.crowd {
+	/* ---- Clean summary strip ---- */
+	.summary-bar {
 		display: flex;
-		flex-wrap: wrap;
 		align-items: center;
-		gap: var(--space-3);
-		padding: 12px 16px;
-		border: 1px solid var(--line);
+		gap: 12px;
+		padding: 13px 16px;
+		border: 1px solid rgb(5 163 155 / 18%);
 		border-radius: var(--radius-md);
-		background: linear-gradient(135deg, #fbf9f3 0%, #f1f9f8 100%);
+		background: #f2f9f8;
 	}
 
-	.faces {
-		display: flex;
-		padding-left: 8px;
-	}
-
-	.face {
-		display: inline-flex;
-		margin-left: -8px;
+	.summary-icon {
+		display: grid;
+		width: 36px;
+		height: 36px;
+		flex: none;
+		place-items: center;
 		border-radius: 50%;
-		box-shadow: 0 0 0 2px #fbf9f3;
+		background: var(--surface);
+		border: 1px solid rgb(5 163 155 / 20%);
+		color: var(--aqua-deep);
 	}
 
-	.crowd p {
-		margin: 0;
+	.summary-icon svg {
+		width: 17px;
+		height: 17px;
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 2;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+	}
+
+	.summary-text {
+		display: grid;
+		gap: 2px;
+		min-width: 0;
+	}
+
+	.summary-text strong {
 		font-size: var(--text-sm);
-		font-weight: 700;
 		color: var(--ink);
+		line-height: 1.3;
 	}
 
+	.summary-text span {
+		color: var(--ink-60);
+		font-size: var(--text-xs);
+		line-height: 1.35;
+	}
+
+	/* ---- Clean donor rows ---- */
 	.gift-list {
+		display: grid;
+		gap: 2px;
 		margin: 0;
 		padding: 0;
 		list-style: none;
@@ -240,23 +264,29 @@
 		grid-template-columns: auto minmax(0, 1fr) auto;
 		align-items: center;
 		gap: 14px;
-		padding: 14px 4px;
-		border-bottom: 1px solid var(--line);
+		padding: 12px 10px;
+		border-radius: var(--radius-md);
+		transition: background-color var(--dur-fast) var(--ease);
 	}
 
-	.gift-list li:last-child {
-		padding-bottom: 4px;
-		border-bottom: 0;
+	.gift-list li:hover {
+		background: var(--paper);
+	}
+
+	.gift-list li.top-row {
+		background: #f2f9f8;
 	}
 
 	.who {
 		display: grid;
-		gap: 3px;
+		gap: 2px;
 		min-width: 0;
 	}
 
-	.who strong {
+	.donor-name {
 		font-size: var(--text-base);
+		font-weight: 700;
+		color: var(--ink);
 		line-height: 1.25;
 		overflow: hidden;
 		text-overflow: ellipsis;
@@ -267,22 +297,23 @@
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 4px 10px;
+		gap: 5px;
 		color: var(--ink-60);
 		font-size: var(--text-xs);
+	}
+
+	.sep {
+		color: var(--border-strong);
 	}
 
 	.state {
 		display: inline-flex;
 		align-items: center;
-		gap: 4px;
-		padding: 2px 8px;
-		border-radius: var(--radius-full);
-		font-weight: 700;
+		gap: 3px;
+		font-weight: 600;
 	}
 
 	.state.ok {
-		background: var(--received-tint);
 		color: var(--status-received);
 	}
 
@@ -297,7 +328,6 @@
 	}
 
 	.state.waiting {
-		background: var(--gold-tint);
 		color: #8a5a00;
 	}
 
@@ -307,6 +337,10 @@
 		font-weight: 800;
 		color: var(--ink);
 		white-space: nowrap;
+	}
+
+	.top-row .amount {
+		color: var(--aqua-deep);
 	}
 
 	.note {
