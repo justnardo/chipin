@@ -2,10 +2,7 @@
  * Pure contact routing, validation, and mailto/copy formatting helpers for /contact.
  */
 
-export const CONTACT_EMAILS = {
-	general: 'hello@chipin242.com',
-	support: 'support@chipin242.com'
-} as const;
+export const CONTACT_EMAIL = 'hello@chipin242.com' as const;
 
 export type ContactTopicId = 'starting' | 'donation' | 'safety' | 'partners' | 'other';
 
@@ -22,35 +19,35 @@ export const CONTACT_TOPICS: readonly ContactTopic[] = [
 		id: 'starting',
 		label: 'Starting a fundraiser',
 		hint: 'Help setting up your campaign, cover photo, or bank details.',
-		email: CONTACT_EMAILS.general,
+		email: CONTACT_EMAIL,
 		subjectPrefix: 'Starting a ChipIn'
 	},
 	{
 		id: 'donation',
 		label: 'Question about a gift',
 		hint: 'Help with a bank transfer report, status link, or host confirmation.',
-		email: CONTACT_EMAILS.support,
+		email: CONTACT_EMAIL,
 		subjectPrefix: 'Donation help'
 	},
 	{
 		id: 'safety',
 		label: 'Trust & safety',
 		hint: 'Report a concern or verify a campaign before giving.',
-		email: CONTACT_EMAILS.support,
+		email: CONTACT_EMAIL,
 		subjectPrefix: 'Trust & safety'
 	},
 	{
 		id: 'partners',
 		label: 'Churches, schools & banks',
 		hint: 'Community organisations, local banks, or media enquiries.',
-		email: CONTACT_EMAILS.general,
+		email: CONTACT_EMAIL,
 		subjectPrefix: 'Organisation enquiry'
 	},
 	{
 		id: 'other',
 		label: 'Something else',
 		hint: 'Feedback, ideas, or general questions about ChipIn.',
-		email: CONTACT_EMAILS.general,
+		email: CONTACT_EMAIL,
 		subjectPrefix: 'ChipIn enquiry'
 	}
 ];
@@ -59,6 +56,7 @@ export type ContactSubmission = {
 	topic: ContactTopicId;
 	name: string;
 	email: string;
+	whatsapp?: string;
 	island: string;
 	campaignRef: string;
 	message: string;
@@ -96,6 +94,9 @@ export function buildContactBody(input: ContactSubmission): string {
 		`Name: ${input.name.trim()}`,
 		`Reply email: ${input.email.trim()}`
 	];
+	if (input.whatsapp?.trim()) {
+		lines.push(`WhatsApp: ${input.whatsapp.trim()}`);
+	}
 	if (input.island.trim()) {
 		lines.push(`Island: ${input.island.trim()}`);
 	}
