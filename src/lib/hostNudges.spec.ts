@@ -68,4 +68,18 @@ describe('pickHostNudge', () => {
 		expect(nudge.badge).toBe('Launch boost');
 		expect(nudge.target).toBe('toolkit');
 	});
+
+	it('directs to updates instead of toolkit when the toolkit is unavailable', () => {
+		const nudge = pickHostNudge({
+			pendingCount: 0,
+			confirmedCount: 0,
+			receivedCents: 0,
+			goalCents: 500_000,
+			updateCount: 0,
+			shareCount: 0,
+			toolkitAvailable: false
+		});
+		expect(nudge.target).toBe('updates');
+		expect(nudge.badge).toBe('Keep supporters informed');
+	});
 });

@@ -310,6 +310,8 @@
 				{receivedCents}
 				goalCents={campaign.goalCents}
 				{updateCount}
+				toolkitAvailable={!live ||
+					Boolean(campaign.id && (campaign.status === 'active' || campaign.status === 'goal_met'))}
 				onjump={jumpToSection}
 			/>
 

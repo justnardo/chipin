@@ -14,6 +14,7 @@
 		receivedCents,
 		goalCents,
 		updateCount = 0,
+		toolkitAvailable = true,
 		onjump
 	}: {
 		views: number;
@@ -23,6 +24,7 @@
 		receivedCents: number;
 		goalCents: number;
 		updateCount?: number;
+		toolkitAvailable?: boolean;
 		onjump?: (target: HostNudgeTarget) => void;
 	} = $props();
 
@@ -34,7 +36,8 @@
 			receivedCents,
 			goalCents,
 			updateCount,
-			shareCount: shares
+			shareCount: shares,
+			toolkitAvailable
 		})
 	);
 

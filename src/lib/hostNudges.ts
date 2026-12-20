@@ -23,6 +23,8 @@ export type HostNudgeInput = {
 	goalCents: number;
 	updateCount: number;
 	shareCount: number;
+	/** False when the share / WhatsApp toolkit is hidden (e.g. paused, expired, or closed live campaigns). */
+	toolkitAvailable?: boolean;
 };
 
 export function pickHostNudge(input: HostNudgeInput): HostNudge {
@@ -60,6 +62,17 @@ export function pickHostNudge(input: HostNudgeInput): HostNudge {
 			badge: 'Momentum tip',
 			headline: 'Post your first progress update.',
 			body: 'Even a two-sentence thank-you reassures neighbours that the fundraiser is active and moving forward.',
+			ctaLabel: 'Write an update',
+			target: 'updates'
+		};
+	}
+
+	if (input.toolkitAvailable === false) {
+		return {
+			tone: 'aqua',
+			badge: 'Keep supporters informed',
+			headline: 'Post an update for anyone visiting your page.',
+			body: 'Sharing tools are paused while this fundraiser is not actively accepting contributions, but you can still post updates for supporters.',
 			ctaLabel: 'Write an update',
 			target: 'updates'
 		};
