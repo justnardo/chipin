@@ -72,6 +72,12 @@
 		}
 	}
 
+	function recordHostShare() {
+		if (!campaign) return;
+		recordCampaignSignal(campaign.slug, 'share');
+		insights = { ...insights, shares: insights.shares + 1 };
+	}
+
 	function jumpToSection(target: HostNudgeTarget) {
 		if (!browser) return;
 		if (target === 'inbox' && pendingCount > 0) {
@@ -426,11 +432,7 @@
 						url={resolve('/c/[slug]', { slug: campaign.slug })}
 						message={`${campaign.title}: chip in here`}
 						emphasis
-						onshare={() => {
-							if (!campaign) return;
-							recordCampaignSignal(campaign.slug, 'share');
-							insights = { ...insights, shares: insights.shares + 1 };
-						}}
+						onshare={recordHostShare}
 					/>
 				</section>
 			{/if}
@@ -438,7 +440,7 @@
 			<div class="tools">
 				{#if live && campaign.id && (campaign.status === 'active' || campaign.status === 'goal_met')}
 					<div id="host-toolkit">
-						<WhatsAppToolkit {campaign} />
+						<WhatsAppToolkit {campaign} onshare={recordHostShare} />
 					</div>
 				{/if}
 
@@ -466,6 +468,7 @@
 					campaignSlug={campaign.slug}
 					campaignId={live ? campaign.id : undefined}
 					isHost
+					oncountchange={(count) => (updateCount = count)}
 				/>
 			</div>
 			<SupportWall

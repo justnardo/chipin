@@ -11,10 +11,16 @@
 	let {
 		campaignSlug,
 		campaignId = undefined,
-		isHost = false
+		isHost = false,
+		oncountchange
 
 		/** Live campaigns: read and post through the shared table. */
-	}: { campaignSlug: string; campaignId?: string; isHost?: boolean } = $props();
+	}: {
+		campaignSlug: string;
+		campaignId?: string;
+		isHost?: boolean;
+		oncountchange?: (count: number) => void;
+	} = $props();
 
 	let posting = $state(false);
 
@@ -35,9 +41,11 @@
 		if (campaignSlug === 'rainbow' && !campaignId) {
 			const seeds = RAINBOW_UPDATE_SEED.filter((seed) => !stored.some((u) => u.id === seed.id));
 			updates = [...stored, ...seeds];
+			oncountchange?.(updates.length);
 			return;
 		}
 		updates = stored;
+		oncountchange?.(updates.length);
 	}
 
 	$effect(() => {

@@ -14,7 +14,8 @@
 	import { absoluteUrl, hostWhatsAppMessage, whatsappHref } from '#lib/share.ts';
 
 	let {
-		campaign
+		campaign,
+		onshare
 	}: {
 		campaign: {
 			slug: string;
@@ -27,6 +28,7 @@
 			endsAt?: string;
 			receivingAccounts: ReceivingAccount[];
 		};
+		onshare?: () => void;
 	} = $props();
 
 	const url = $derived(
@@ -56,6 +58,7 @@
 
 	let copied = $state(false);
 	async function copy() {
+		onshare?.();
 		try {
 			await navigator.clipboard.writeText(message);
 			copied = true;
@@ -78,9 +81,15 @@
 		<pre class="preview">{message}</pre>
 		<div class="actions">
 			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- external WhatsApp link -->
-			<a class="primary" href={whatsappHref('', message)} target="_blank" rel="noopener noreferrer"
-				>Send on WhatsApp</a
+			<a
+				class="primary"
+				href={whatsappHref('', message)}
+				target="_blank"
+				rel="noopener noreferrer"
+				onclick={() => onshare?.()}
 			>
+				Send on WhatsApp
+			</a>
 			<button type="button" class="ghost" onclick={copy}
 				>{copied ? 'Copied' : 'Copy message'}</button
 			>
