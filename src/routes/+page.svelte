@@ -274,34 +274,66 @@
 	const faqs = [
 		{
 			id: 'holds',
-			question: 'Does ChipIn hold my money?',
+			category: 'Giving',
+			question: 'Does ChipIn access my bank account or hold my money?',
 			answer:
-				'No. You send money straight from your own bank or wallet to the host’s account, the same way you would without ChipIn. ChipIn keeps the page, the progress and the thank-you, and never touches the money.'
+				'No. ChipIn never accesses, connects to, or touches your bank account, and never holds donations. You transfer money straight from your own Bahamian banking app to the host’s account, then upload your proof of transfer on ChipIn so the host can confirm it.'
+		},
+		{
+			id: 'how-updates',
+			category: 'Giving',
+			question: 'How does a bank transfer update the campaign total?',
+			answer:
+				'After sending your transfer in your own banking app (RBC, CIBC, Scotiabank, Fidelity, Bank of The Bahamas, or Commonwealth Bank), upload your receipt or transfer screenshot on ChipIn. The host checks their own bank statement and confirms the deposit arrived — only then does the public campaign progress update.'
+		},
+		{
+			id: 'timing',
+			category: 'Giving',
+			question: 'How long does my transfer take to show up?',
+			answer:
+				'Same-bank transfers often arrive the same day. Cross-bank transfers between two different Bahamian banks use local ACH clearing and typically take 2 to 5 business days. Your private status link updates as soon as the host confirms your deposit landed.'
 		},
 		{
 			id: 'cost',
-			question: 'What does it cost?',
+			category: 'Giving',
+			question: 'What does it cost to chip in or start a campaign?',
 			answer:
-				'Nothing to start a personal campaign, and nothing is taken out of a gift. Your bank may charge its usual transfer fee.'
+				'0% platform fee. Starting a campaign is free and ChipIn takes nothing out of any gift — 100% of what you send goes straight to the host. Your bank may still apply its normal transfer fee.'
 		},
 		{
-			id: 'where',
-			question: 'Where does ChipIn work?',
+			id: 'who-can-start',
+			category: 'Hosting',
+			question: 'Who can start a ChipIn fundraiser?',
 			answer:
-				'All of The Bahamas, from Grand Bahama to Inagua, with every local bank and wallet. Family abroad can give too, by international transfer. The Caribbean is next.'
+				'Individuals, families, churches, schools, clubs, and registered organisations across The Bahamas — from Grand Bahama to Inagua. Hosts can list every Bahamian bank account they receive on so supporters can send from the same bank whenever possible.'
 		},
 		{
-			id: 'real',
-			question: live ? 'How do I know a campaign is genuine?' : 'Is any of this real?',
-			answer: live
-				? 'ChipIn reviews every campaign and its bank details before it appears, and pauses a campaign if those details change. That lowers the risk; it does not remove it. Give to people and causes you can check, and never send money to an account someone gives you outside the campaign page.'
-				: 'Not yet. Every campaign, host and figure in this prototype is a fictional example, and no money can be sent to any of it.'
+			id: 'host-manage',
+			category: 'Hosting',
+			question: 'How do I confirm transfers and manage my fundraiser?',
+			answer:
+				'Sign in to your Host Dashboard anytime using a one-time 6-digit email code (no password to remember). You can review reported transfers and receipts, confirm gifts once they appear on your bank statement, post progress updates, download printable QR flyers, and invite co-hosts to help.'
+		},
+		{
+			id: 'genuine',
+			category: 'Trust & Safety',
+			question: 'How do I know a campaign is genuine?',
+			answer:
+				'A real person at ChipIn reviews every campaign and its receiving bank accounts before it goes live, and pauses a campaign automatically if bank details change. Hosts can also earn a Verified Host or Verified Organisation badge through an ID and bank-name check. Always give to people and causes you can verify, and never send money to an account shared outside the campaign page.'
 		},
 		{
 			id: 'confirmed',
-			question: 'What does “confirmed by the host” mean?',
+			category: 'Trust & Safety',
+			question: 'What does “Confirmed by host” mean?',
 			answer:
-				'The host checked their account and marked your gift as arrived. It is their record, shown honestly as theirs. ChipIn cannot see inside the banks, so it never calls a transfer “verified”.'
+				'It means the host checked their own bank statement and confirmed that your transfer arrived. Because ChipIn never logs into anyone’s bank account, the progress bar honestly reflects the host’s confirmed record.'
+		},
+		{
+			id: 'abroad',
+			category: 'Giving',
+			question: 'Can family and friends abroad chip in too?',
+			answer:
+				'Yes. Supporters in the diaspora with a Bahamian bank account can transfer directly, or arrange an international transfer using the host’s details and report it on the campaign page. Digital wallets like SandDollar and Kanoo and local credit unions are coming soon.'
 		}
 	];
 
@@ -953,13 +985,24 @@
 	<section class="section band faq-band" id="faq" aria-labelledby="faq-heading">
 		<div class="shell faq-layout">
 			<div class="faq-intro">
-				<p class="eyebrow">Questions</p>
-				<h2 id="faq-heading">Straight answers.</h2>
+				<p class="eyebrow">Questions &amp; answers</p>
+				<h2 id="faq-heading">Straight answers, no fine print.</h2>
 				<p>
-					No fine print and no hidden cuts. If something is unclear, we’d rather say it plainly
-					right here.
+					No hidden cuts and no guesswork. Everything you need to know about giving directly and
+					running a trusted Bahamian fundraiser.
 				</p>
-				<a class="faq-contact" href={resolve('contact')}>Ask us directly →</a>
+
+				<div class="faq-help-card">
+					<p class="faq-help-title">Still have a question?</p>
+					<p class="faq-help-copy">
+						Our team in Nassau replies within one business day — whether you’re starting a campaign
+						or checking on a transfer.
+					</p>
+					<div class="faq-help-links">
+						<a class="faq-contact" href={resolve('contact')}>Contact our Nassau team →</a>
+						<a class="faq-secondary-link" href={resolve('trust')}>How verification works</a>
+					</div>
+				</div>
 			</div>
 			<FaqAccordion items={faqs} label="Frequently asked questions" />
 		</div>
@@ -2385,6 +2428,8 @@
 	/* ---- 8. Two-Column FAQ ------------------------------------------------- */
 	.faq-band {
 		padding-block: var(--space-8);
+		background: var(--paper);
+		scroll-margin-top: 84px;
 	}
 
 	.faq-layout {
@@ -2398,29 +2443,83 @@
 		font-size: var(--text-2xl);
 	}
 
-	.faq-intro p {
-		max-width: 36ch;
-		margin-bottom: var(--space-4);
+	.faq-intro > p {
+		max-width: 38ch;
+		margin-bottom: var(--space-5);
 		color: var(--ink-60);
+	}
+
+	.faq-help-card {
+		display: grid;
+		gap: 10px;
+		padding: 20px 22px;
+		border: 1px solid var(--line);
+		border-radius: var(--radius-md);
+		background: var(--surface);
+		box-shadow: var(--shadow-sm);
+	}
+
+	.faq-help-title {
+		margin: 0;
+		color: var(--ink);
+		font-family: var(--font-display);
+		font-size: var(--text-md);
+		font-weight: 800;
+	}
+
+	.faq-help-copy {
+		margin: 0;
+		color: var(--ink-60);
+		font-size: var(--text-sm);
+		line-height: 1.55;
+	}
+
+	.faq-help-links {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 10px 18px;
+		margin-top: 4px;
 	}
 
 	.faq-contact {
 		display: inline-flex;
-		min-height: var(--control-md);
+		min-height: 40px;
 		align-items: center;
-		font-size: var(--text-sm);
+		padding: 0 16px;
+		border-radius: var(--radius-full);
+		background: var(--ink);
+		color: var(--paper);
+		font-size: var(--text-xs);
+		font-weight: 700;
+		text-decoration: none;
+		transition: background-color var(--dur-fast) var(--ease);
+	}
+
+	.faq-contact:hover {
+		background: var(--aqua-deep);
+	}
+
+	.faq-secondary-link {
+		color: var(--aqua-deep);
+		font-size: var(--text-xs);
 		font-weight: 700;
 		text-decoration: none;
 	}
 
-	.faq-contact:hover {
+	.faq-secondary-link:hover {
 		text-decoration: underline;
 	}
 
 	@media (min-width: 920px) {
 		.faq-layout {
-			grid-template-columns: minmax(0, 0.72fr) minmax(0, 1.28fr);
+			grid-template-columns: minmax(0, 0.78fr) minmax(0, 1.22fr);
 			gap: var(--space-8);
+		}
+
+		.faq-intro {
+			position: sticky;
+			top: 92px;
 		}
 	}
 

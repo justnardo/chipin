@@ -7,8 +7,11 @@
 	 * required photography disclosure and First Glance Bahamas credit.
 	 */
 	import { resolve } from '$app/paths';
+	import { dataMode } from '#lib/data/index.ts';
 	import BrandMark from './BrandMark.svelte';
 	import InstallApp from './InstallApp.svelte';
+
+	const live = dataMode === 'live';
 
 	let { stickyBarClearance = false }: { stickyBarClearance?: boolean } = $props();
 
@@ -70,8 +73,10 @@
 			<div class="col">
 				<h2>Hosts</h2>
 				<a href={resolve('start')}>Start a ChipIn</a>
-				<a href={resolve('c/rainbow')}>Example campaign</a>
-				<a href={resolve('c/rainbow/host')}>Host dashboard</a>
+				<a href={resolve(live ? 'host' : 'c/rainbow/host')}>Host dashboard</a>
+				{#if !live}
+					<a href={resolve('c/rainbow')}>Example campaign</a>
+				{/if}
 				<a href={resolve('contact')}>Contact us</a>
 			</div>
 
