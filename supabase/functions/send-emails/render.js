@@ -41,6 +41,8 @@ const KINDS = {
 	campaign_goal_met: { eyebrow: 'Goal reached', tone: 'gold', progress: true, share: true },
 	campaign_expired: { eyebrow: 'Campaign ended', tone: 'aqua', progress: true },
 	campaign_closed: { eyebrow: 'Campaign closed', tone: 'aqua', progress: true },
+	campaign_withdrawn: { eyebrow: 'Campaign withdrawn', tone: 'warn' },
+	cohost_joined: { eyebrow: 'New co-host', tone: 'aqua' },
 	milestone: { eyebrow: 'Milestone', tone: 'gold', progress: true, share: true },
 	campaign_reported: { eyebrow: 'Report received', tone: 'warn', progress: true },
 	verification_submitted: { eyebrow: 'Needs review', tone: 'aqua' },
@@ -68,7 +70,18 @@ export const money = (cents) =>
 		maximumFractionDigits: 2
 	});
 
-const safeUrl = (u) => (typeof u === 'string' && u.startsWith(SITE) ? u : '');
+const ALLOWED_HOSTS = new Set(['chipin242.com', 'www.chipin242.com']);
+
+const safeUrl = (u) => {
+	if (typeof u !== 'string' || !u) return '';
+	try {
+		const parsed = new URL(u);
+		if (parsed.protocol !== 'https:' || !ALLOWED_HOSTS.has(parsed.hostname)) return '';
+		return parsed.toString();
+	} catch {
+		return '';
+	}
+};
 
 function eyebrow(kind) {
 	const k = KINDS[kind] ?? { eyebrow: 'ChipIn update', tone: 'aqua' };
