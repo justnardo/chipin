@@ -72,16 +72,13 @@ describe('send-emails renderer', () => {
 		expect(html).not.toContain('javascript:');
 	});
 
-	it('keeps all Supabase Auth HTML templates branded with ChipIn palette and placeholders', () => {
+	it('keeps all Supabase Auth HTML templates branded with ChipIn palette and code-only OTP placeholders', () => {
 		const templatesDir = resolve(process.cwd(), 'supabase/templates');
 		const cases = [
-			{ file: 'magic_link.html', tokens: ['{{ .Token }}', '{{ .ConfirmationURL }}'] },
+			{ file: 'magic_link.html', tokens: ['{{ .Token }}'] },
 			{ file: 'reauthentication.html', tokens: ['{{ .Token }}'] },
-			{ file: 'confirmation.html', tokens: ['{{ .Token }}', '{{ .ConfirmationURL }}'] },
-			{
-				file: 'email_change.html',
-				tokens: ['{{ .Token }}', '{{ .NewEmail }}', '{{ .ConfirmationURL }}']
-			}
+			{ file: 'confirmation.html', tokens: ['{{ .Token }}'] },
+			{ file: 'email_change.html', tokens: ['{{ .Token }}', '{{ .NewEmail }}'] }
 		];
 
 		for (const c of cases) {
@@ -91,6 +88,7 @@ describe('send-emails renderer', () => {
 			expect(lower).toContain('#05a39b');
 			expect(lower).toContain('#f2b01e');
 			expect(content).toContain('ChipIn never holds donations.');
+			expect(content).not.toContain('{{ .ConfirmationURL }}');
 			for (const token of c.tokens) {
 				expect(content).toContain(token);
 			}
