@@ -287,30 +287,41 @@
 				<SupportWall campaignSlug="rainbow" hostName={campaign.host} hostKind="organisation" />
 
 				<section class="surface-card" id="how-it-works" aria-labelledby="process-heading">
-					<p class="eyebrow">How it works</p>
-					<h2 id="process-heading">Familiar fundraising. Local bank transfers.</h2>
+					<p class="eyebrow">Direct local bank transfers</p>
+					<h2 id="process-heading">Donate using your own Bahamian bank account.</h2>
+					<p class="story-p">
+						ChipIn <strong>never accesses, connects to, or touches your bank account</strong>. Every
+						transfer happens directly in your own banking app.
+					</p>
 					<ol class="steps-list">
 						<li>
 							<span class="step-num tabular">01</span>
 							<div>
-								<strong>Choose an amount</strong>
+								<strong>Send in your own bank app</strong>
 								<p>
-									Pick what you want to chip in — just like any fundraising page you already know.
+									Copy the host’s Bahamian bank details on ChipIn and transfer directly from your
+									own account.
 								</p>
 							</div>
 						</li>
 						<li>
 							<span class="step-num tabular">02</span>
 							<div>
-								<strong>Send straight from your bank</strong>
-								<p>Use your Bahamian bank app to transfer directly to the host's account.</p>
+								<strong>Share proof of transfer</strong>
+								<p>
+									Upload your bank receipt or transfer screenshot so the host has your amount, date,
+									and reference ready to match.
+								</p>
 							</div>
 						</li>
 						<li>
 							<span class="step-num tabular">03</span>
 							<div>
-								<strong>Host confirms it arrived</strong>
-								<p>Only then does the public total move — honest, verified progress.</p>
+								<strong>Host verifies &amp; campaign updates</strong>
+								<p>
+									The host checks their own bank statement and confirms the deposit arrived — only
+									then does the public total move.
+								</p>
 							</div>
 						</li>
 					</ol>

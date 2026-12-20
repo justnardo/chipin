@@ -130,8 +130,9 @@
 	</header>
 
 	<p class="custody-note">
-		<strong>ChipIn does not move, hold, or receive this money.</strong> You send it with your own bank,
-		straight to the host.
+		<strong>ChipIn never accesses, connects to, or touches your bank account.</strong> Send straight from
+		your own banking app, then upload your proof of transfer so the host can verify it and update the
+		campaign.
 	</p>
 
 	<p class="gate-note">
