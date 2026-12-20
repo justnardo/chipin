@@ -297,10 +297,15 @@ export async function signOut(db: Db): Promise<void> {
 }
 
 /** Create the host profile on first sign-in. Safe to call every time. */
-export async function ensureHostProfile(db: Db, user: User, displayName: string): Promise<void> {
+export async function ensureHostProfile(
+	db: Db,
+	user: User,
+	displayName: string,
+	kind: 'person' | 'organisation' = 'person'
+): Promise<void> {
 	const { data } = await db.from('hosts').select('id').eq('id', user.id).maybeSingle();
 	if (data) return;
-	const { error } = await db.from('hosts').insert({ id: user.id, display_name: displayName });
+	const { error } = await db.from('hosts').insert({ id: user.id, display_name: displayName, kind });
 	if (error) throw toChipInError(error);
 }
 

@@ -137,6 +137,10 @@
 						{/if}
 					</a></span
 				>
+			{:else}
+				<span class="desktop-only">
+					<a class="signin-link" href={resolve('host')}>Sign in</a>
+				</span>
 			{/if}
 			{#if showStartAction}
 				<span class="desktop-only">
@@ -373,6 +377,36 @@
 		top: 2px;
 		right: 0;
 		box-shadow: 0 0 0 2px var(--paper);
+	}
+
+	.signin-link {
+		display: inline-flex;
+		height: var(--control-sm);
+		align-items: center;
+		padding: 0 12px;
+		border-radius: var(--radius-full);
+		color: var(--ink);
+		font-size: var(--text-sm);
+		font-weight: 700;
+		text-decoration: none;
+		white-space: nowrap;
+		transition:
+			background-color var(--dur-fast) var(--ease),
+			color var(--dur-fast) var(--ease);
+	}
+
+	.signin-link:hover {
+		background: rgb(5 163 155 / 12%);
+		color: var(--aqua-deep);
+	}
+
+	.site-header[data-transparent='true'] .signin-link {
+		color: var(--paper);
+	}
+
+	.site-header[data-transparent='true'] .signin-link:hover {
+		background: rgb(255 255 255 / 14%);
+		color: var(--paper);
 	}
 
 	/*

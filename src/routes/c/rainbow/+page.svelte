@@ -358,7 +358,7 @@
 				ChipIn records donor reports and host confirmations. It never collects, holds, or transmits
 				funds.
 			</p>
-			<a href="mailto:support@chipin242.com?subject=Campaign%20report">Report this campaign</a>
+			<a href="mailto:hello@chipin242.com?subject=Campaign%20report">Report this campaign</a>
 		</div>
 	</section>
 </main>

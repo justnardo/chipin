@@ -373,10 +373,8 @@
 					<button type="button" onclick={signOut}>Sign out</button>
 				</div>
 			{:else}
-				<div class="pair" class:solo={!liveMode}>
-					{#if liveMode}
-						<a class="sign-in" href={resolve('host')} onclick={close}>Sign in</a>
-					{/if}
+				<div class="pair">
+					<a class="sign-in" href={resolve('host')} onclick={close}>Sign in / Sign up</a>
 
 					<a class="start" href={resolve('start')} onclick={close}>Start a ChipIn</a>
 				</div>

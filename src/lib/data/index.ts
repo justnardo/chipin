@@ -252,12 +252,13 @@ export async function sendHostCode(email: string): Promise<string> {
 export async function verifyHostCode(
 	email: string,
 	code: string,
-	displayName: string
+	displayName: string,
+	kind: 'person' | 'organisation' = 'person'
 ): Promise<string> {
 	try {
 		const db = supabase();
 		const user = await live.verifySignInCode(db, email.trim().toLowerCase(), code.trim());
-		await live.ensureHostProfile(db, user, displayName.trim() || email.split('@')[0]);
+		await live.ensureHostProfile(db, user, displayName.trim() || email.split('@')[0], kind);
 		return '';
 	} catch (err) {
 		return friendlyMessage(err);

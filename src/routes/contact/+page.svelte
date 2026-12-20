@@ -8,7 +8,7 @@
 		buildContactBody,
 		buildContactMailto,
 		buildContactSubject,
-		CONTACT_EMAILS,
+		CONTACT_EMAIL,
 		CONTACT_TOPICS,
 		getContactTopic,
 		validateContactForm,
@@ -19,7 +19,8 @@
 	let topic = $state<ContactTopicId>('starting');
 	let name = $state('');
 	let email = $state('');
-	let island = $state('New Providence');
+	let whatsapp = $state('');
+	let island = $state('');
 	let campaignRef = $state('');
 	let message = $state('');
 	let error = $state('');
@@ -31,13 +32,14 @@
 		topic,
 		name,
 		email,
+		whatsapp,
 		island,
 		campaignRef,
 		message
 	});
 	const mailtoHref = $derived(buildContactMailto(submission));
 	const plainSummary = $derived(
-		`To: ${activeTopic.email}\nSubject: ${buildContactSubject(submission)}\n\n${buildContactBody(submission)}`
+		`To: ${CONTACT_EMAIL}\nSubject: ${buildContactSubject(submission)}\n\n${buildContactBody(submission)}`
 	);
 	const messageLen = $derived(message.trim().length);
 
@@ -77,10 +79,10 @@
 </script>
 
 <svelte:head>
-	<title>Contact us | ChipIn Bahamas</title>
+	<title>Contact us | ChipIn</title>
 	<meta
 		name="description"
-		content="Reach the ChipIn team in The Bahamas by email for help starting a fundraiser, donor transfer questions, church or school campaigns, or trust & safety."
+		content="Reach the ChipIn team at hello@chipin242.com — or leave your WhatsApp number so we can reply on WhatsApp — for help starting a fundraiser, transfer questions, or trust & safety."
 	/>
 </svelte:head>
 
@@ -89,17 +91,23 @@
 <main class="contact-page">
 	<section class="contact-hero">
 		<div class="shell hero-inner">
-			<p class="eyebrow">Contact ChipIn · Nassau, The Bahamas</p>
-			<h1>We’re here to help your fundraiser succeed</h1>
+			<span class="hero-pill">Contact ChipIn</span>
+			<h1>We’re here to help your fundraiser succeed.</h1>
 			<p class="hero-lede">
 				Questions about launching a ChipIn, reporting a bank transfer, church or school campaigns,
-				or trust &amp; safety? Send a message straight to our team in The Bahamas.
+				or trust &amp; safety? Send us a note and leave your WhatsApp if you’d like us to reply
+				there too.
 			</p>
-			<ul class="hero-pills" aria-label="Support highlights">
-				<li><span class="dot" aria-hidden="true"></span> Replies within 1 business day</li>
-				<li><span class="dot gold" aria-hidden="true"></span> Direct email support</li>
-				<li><span class="dot" aria-hidden="true"></span> Mon – Sat · Nassau time</li>
-			</ul>
+			<div class="hero-highlights" aria-label="Contact highlights">
+				<span class="hl-chip">
+					<span class="dot" aria-hidden="true"></span>
+					{CONTACT_EMAIL}
+				</span>
+				<span class="hl-chip">
+					<span class="dot gold" aria-hidden="true"></span>
+					Email &amp; WhatsApp replies
+				</span>
+			</div>
 		</div>
 	</section>
 
@@ -112,7 +120,7 @@
 						<svg viewBox="0 0 24 24"><path d="m5.5 12.5 4.2 4.2L18.8 7.5"></path></svg>
 					</span>
 					<p class="sent-eyebrow">Ready to send</p>
-					<h2>Your message is ready for {activeTopic.email}</h2>
+					<h2>Your message is ready for {CONTACT_EMAIL}</h2>
 					<p class="sent-sub">
 						Your email app should open with your message prefilled. Using webmail or didn’t see a
 						window pop up? Open it below or copy the message in one tap.
@@ -131,9 +139,9 @@
 						<button
 							type="button"
 							class="secondary-btn"
-							onclick={() => copyText('target-email', activeTopic.email)}
+							onclick={() => copyText('target-email', CONTACT_EMAIL)}
 						>
-							{copiedKey === 'target-email' ? '✓ Email copied' : `Copy ${activeTopic.email}`}
+							{copiedKey === 'target-email' ? '✓ Email copied' : `Copy ${CONTACT_EMAIL}`}
 						</button>
 					</div>
 
@@ -149,8 +157,9 @@
 			{:else}
 				<form class="contact-form" novalidate onsubmit={handleSubmit}>
 					<div class="card-head">
-						<h2>Send us a message</h2>
-						<p>Choose a topic so your note goes straight to the right inbox.</p>
+						<p class="card-eyebrow">Send a message</p>
+						<h2>Tell us how we can help</h2>
+						<p>Choose a topic below and add your WhatsApp number if you prefer a WhatsApp reply.</p>
 					</div>
 
 					<fieldset class="topic-fieldset">
@@ -191,27 +200,41 @@
 					</div>
 
 					<div class="field-pair">
+						<Field
+							label="WhatsApp number (optional)"
+							hint="Include your WhatsApp if you’d like us to reply via WhatsApp."
+						>
+							<input
+								type="tel"
+								autocomplete="tel"
+								inputmode="tel"
+								placeholder="e.g. (242) 555-1234"
+								bind:value={whatsapp}
+							/>
+						</Field>
 						<Field label="Island (optional)">
 							<select bind:value={island}>
+								<option value="">Choose an island…</option>
 								{#each Object.values(CAMPAIGN_ISLANDS) as islandName (islandName)}
 									<option value={islandName}>{islandName}</option>
 								{/each}
 								<option value="Outside The Bahamas">Outside The Bahamas</option>
 							</select>
 						</Field>
-						<Field label="Campaign name or link (optional)">
-							<input
-								type="text"
-								placeholder="e.g. Rainbow Community Centre"
-								bind:value={campaignRef}
-							/>
-						</Field>
 					</div>
+
+					<Field label="Campaign name or link (optional)">
+						<input
+							type="text"
+							placeholder="e.g. Rainbow Community Centre or chipin242.com/c/..."
+							bind:value={campaignRef}
+						/>
+					</Field>
 
 					<Field label="How can we help?">
 						<textarea
 							rows="5"
-							placeholder="Tell us what you need help with — the more detail, the faster we can assist."
+							placeholder="Share as much detail as you can so we can help you right away."
 							bind:value={message}
 							required></textarea>
 						<small class="msg-meter" class:ready={messageLen >= 15}>
@@ -228,94 +251,65 @@
 					{/if}
 
 					<div class="submit-row">
-						<button type="submit" class="primary-btn">Send via email →</button>
+						<button type="submit" class="primary-btn">Send message →</button>
 						<p class="route-note">
-							Routes directly to <strong>{activeTopic.email}</strong>
+							Sends directly to <strong>{CONTACT_EMAIL}</strong>
 						</p>
 					</div>
 				</form>
 			{/if}
 		</div>
 
-		<!-- Right: Direct Contact Channels & Info -->
-		<aside class="channels-col" aria-label="Direct contact channels">
+		<!-- Right: Single Direct Email, WhatsApp Reply Card & Safety Notice -->
+		<aside class="channels-col" aria-label="Direct contact options">
 			<section class="channel-card">
 				<p class="card-eyebrow">Direct email</p>
-				<h2>Reach our team directly</h2>
+				<h2>One inbox for everything</h2>
+				<p class="channel-intro">
+					Whether you’re launching a fundraiser, asking about a transfer, verifying an organisation,
+					or flagging a concern — reach us at our one email address:
+				</p>
 
-				<div class="channel-list">
-					<div class="channel-item">
-						<div class="channel-copy">
-							<span class="channel-tag">General &amp; Hosts</span>
-							<a class="channel-email" href={`mailto:${CONTACT_EMAILS.general}`}>
-								{CONTACT_EMAILS.general}
-							</a>
-							<p>Starting a fundraiser, church &amp; school groups, banks, and media.</p>
-						</div>
-						<div class="channel-btns">
-							<a class="mini-btn primary" href={`mailto:${CONTACT_EMAILS.general}`}>Email</a>
-							<button
-								type="button"
-								class="mini-btn"
-								onclick={() => copyText('general', CONTACT_EMAILS.general)}
-							>
-								{copiedKey === 'general' ? 'Copied' : 'Copy'}
-							</button>
-						</div>
-					</div>
-
-					<div class="channel-item">
-						<div class="channel-copy">
-							<span class="channel-tag support">Support &amp; Trust</span>
-							<a class="channel-email" href={`mailto:${CONTACT_EMAILS.support}`}>
-								{CONTACT_EMAILS.support}
-							</a>
-							<p>Donor transfer questions, campaign verification, and safety reports.</p>
-						</div>
-						<div class="channel-btns">
-							<a class="mini-btn primary" href={`mailto:${CONTACT_EMAILS.support}`}>Email</a>
-							<button
-								type="button"
-								class="mini-btn"
-								onclick={() => copyText('support', CONTACT_EMAILS.support)}
-							>
-								{copiedKey === 'support' ? 'Copied' : 'Copy'}
-							</button>
-						</div>
+				<div class="single-inbox">
+					<a class="channel-email" href={`mailto:${CONTACT_EMAIL}`}>
+						{CONTACT_EMAIL}
+					</a>
+					<div class="channel-btns">
+						<a class="mini-btn primary" href={`mailto:${CONTACT_EMAIL}`}>Open email</a>
+						<button
+							type="button"
+							class="mini-btn"
+							onclick={() => copyText('general', CONTACT_EMAIL)}
+						>
+							{copiedKey === 'general' ? '✓ Copied' : 'Copy address'}
+						</button>
 					</div>
 				</div>
 			</section>
 
-			<section class="hours-card on-dark">
-				<p class="hours-eyebrow">Based in The Bahamas</p>
-				<h3>Nassau support hours</h3>
-				<dl class="hours-list">
-					<div>
-						<dt>Monday – Saturday</dt>
-						<dd>9:00 AM – 6:00 PM (Nassau time)</dd>
-					</div>
-					<div>
-						<dt>Typical reply</dt>
-						<dd>Within 1 business day</dd>
-					</div>
-					<div>
-						<dt>Coverage</dt>
-						<dd>All islands · Grand Bahama to Inagua</dd>
-					</div>
-				</dl>
+			<section class="whatsapp-card on-dark">
+				<span class="wa-badge">WhatsApp replies</span>
+				<h3>Prefer to chat on WhatsApp?</h3>
+				<p>
+					Leave your WhatsApp number in the form and our team can follow up with you directly on
+					WhatsApp as well as by email.
+				</p>
+				<p class="wa-note">
+					We only use your number to reply to your request — never for marketing or spam.
+				</p>
 			</section>
 
 			<section class="safety-note" aria-label="Bank transfer safety notice">
 				<h3>Already sent a bank transfer?</h3>
 				<p>
-					ChipIn never holds or touches funds — every gift travels straight between Bahamian banks.
-					If you think a campaign misled you after sending money, contact your bank right away as
-					well as
-					<a href={`mailto:${CONTACT_EMAILS.support}`}>{CONTACT_EMAILS.support}</a>.
+					ChipIn never accesses, connects to, or holds your bank funds — every transfer goes
+					straight from your own banking app to the host. If you believe a campaign misled you after
+					sending money, contact your bank right away as well as
+					<a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
 				</p>
 				<div class="quick-links">
 					<a href={resolve('#faq')}>Read FAQ →</a>
-					<a href={resolve('discover')}>Browse fundraisers →</a>
+					<a href={resolve('trust')}>Trust &amp; verification →</a>
 				</div>
 			</section>
 		</aside>
@@ -330,24 +324,31 @@
 		background: var(--paper);
 	}
 
-	/* ---- Hero ---- */
+	/* ---- Centered Hero ---- */
 	.contact-hero {
-		padding: clamp(32px, 5vw, 56px) 0 clamp(28px, 4vw, 44px);
+		padding: clamp(40px, 6vw, 72px) 0 clamp(32px, 5vw, 52px);
 		border-bottom: 1px solid var(--line);
 		background:
-			radial-gradient(60% 70% at 82% 0%, rgb(0 171 201 / 12%), transparent 60%),
-			radial-gradient(45% 60% at 12% 10%, rgb(245 183 0 / 10%), transparent 55%), var(--paper);
+			radial-gradient(55% 70% at 50% 0%, rgb(5 163 155 / 13%), transparent 65%),
+			radial-gradient(45% 60% at 85% 20%, rgb(242 176 30 / 10%), transparent 60%), var(--paper);
 	}
 
 	.hero-inner {
 		display: grid;
+		justify-items: center;
 		gap: var(--space-3);
-		max-width: 780px;
-		margin-inline: 0;
+		max-width: 720px;
+		margin-inline: auto;
+		text-align: center;
 	}
 
-	.eyebrow {
-		margin: 0;
+	.hero-pill {
+		display: inline-flex;
+		align-items: center;
+		padding: 5px 14px;
+		border: 1px solid rgb(5 163 155 / 30%);
+		border-radius: var(--radius-full);
+		background: var(--aqua-tint);
 		color: var(--aqua-deep);
 		font-size: var(--text-xs);
 		font-weight: 800;
@@ -357,67 +358,72 @@
 
 	.contact-hero h1 {
 		margin: 0;
-		font-size: clamp(1.9rem, 4.2vw, 2.8rem);
+		font-size: clamp(2rem, 4.4vw, 3rem);
 		line-height: 1.08;
-		letter-spacing: -0.02em;
+		letter-spacing: -0.025em;
+		color: var(--ink);
 	}
 
 	.hero-lede {
 		margin: 0;
 		max-width: 58ch;
 		color: var(--ink-60);
-		font-size: var(--text-base);
+		font-size: clamp(1rem, 1.5vw, 1.1rem);
 		line-height: 1.6;
 	}
 
-	.hero-pills {
+	.hero-highlights {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 10px 18px;
-		margin: var(--space-2) 0 0;
-		padding: 0;
-		list-style: none;
-		color: var(--ink);
-		font-size: var(--text-xs);
-		font-weight: 700;
+		justify-content: center;
+		gap: 10px;
+		margin-top: var(--space-2);
 	}
 
-	.hero-pills li {
+	.hl-chip {
 		display: inline-flex;
 		align-items: center;
 		gap: 8px;
+		padding: 7px 14px;
+		border: 1px solid var(--line);
+		border-radius: var(--radius-full);
+		background: var(--surface);
+		color: var(--ink);
+		font-size: var(--text-xs);
+		font-weight: 700;
+		box-shadow: var(--shadow-sm);
 	}
 
 	.dot {
 		width: 8px;
 		height: 8px;
 		border-radius: 50%;
-		background: var(--aqua-deep);
+		background: var(--aqua);
 	}
 
 	.dot.gold {
 		background: var(--gold);
 	}
 
-	/* ---- Main 2-Column Layout ---- */
+	/* ---- Two-column Grid ---- */
 	.contact-grid {
 		display: grid;
-		gap: var(--space-6);
-		padding-top: var(--space-7);
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-5);
+		margin-top: clamp(24px, 4vw, 40px);
 		align-items: start;
 	}
 
-	@media (min-width: 960px) {
+	@media (min-width: 920px) {
 		.contact-grid {
-			grid-template-columns: minmax(0, 1.35fr) minmax(320px, 0.85fr);
-			gap: var(--space-7);
+			grid-template-columns: minmax(0, 1.32fr) minmax(0, 0.88fr);
+			gap: var(--space-6);
 		}
 	}
 
 	/* ---- Form Card ---- */
 	.form-card {
-		min-width: 0;
-		padding: clamp(22px, 4vw, 36px);
+		padding: clamp(22px, 3.5vw, 34px);
 		border: 1px solid var(--line);
 		border-radius: var(--radius-lg);
 		background: var(--surface);
@@ -426,15 +432,25 @@
 
 	.contact-form {
 		display: grid;
-		gap: var(--space-5);
+		gap: var(--space-4);
+	}
+
+	.card-eyebrow {
+		margin: 0 0 4px;
+		color: var(--aqua-deep);
+		font-size: var(--text-xs);
+		font-weight: 800;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
 	}
 
 	.card-head h2 {
-		margin: 0 0 6px;
-		font-size: clamp(1.3rem, 2.5vw, 1.65rem);
+		margin: 0 0 4px;
+		font-size: clamp(1.35rem, 2.2vw, 1.65rem);
+		letter-spacing: -0.02em;
 	}
 
-	.card-head p {
+	.card-head p:last-child {
 		margin: 0;
 		color: var(--ink-60);
 		font-size: var(--text-sm);
@@ -442,17 +458,18 @@
 
 	.topic-fieldset {
 		display: grid;
-		gap: var(--space-3);
+		gap: 10px;
 		margin: 0;
 		padding: 0;
 		border: 0;
 	}
 
 	.topic-fieldset legend {
+		margin-bottom: 6px;
 		padding: 0;
-		font-size: var(--text-sm);
-		font-weight: 600;
 		color: var(--ink);
+		font-size: var(--text-sm);
+		font-weight: 700;
 	}
 
 	.topic-pills {
@@ -464,10 +481,11 @@
 	.topic-pill {
 		min-height: 38px;
 		padding: 0 14px;
-		border: 1px solid var(--border);
+		border: 1px solid var(--border-strong);
 		border-radius: var(--radius-full);
 		background: var(--paper);
 		color: var(--ink);
+		font: inherit;
 		font-size: var(--text-xs);
 		font-weight: 700;
 		cursor: pointer;
@@ -478,15 +496,15 @@
 	}
 
 	.topic-pill:hover {
-		border-color: var(--aqua-deep);
+		border-color: var(--aqua);
 		background: var(--aqua-tint);
 		color: var(--aqua-deep);
 	}
 
 	.topic-pill.active {
-		border-color: var(--aqua-deep);
-		background: var(--aqua-deep);
-		color: white;
+		border-color: var(--ink);
+		background: var(--ink);
+		color: var(--paper);
 	}
 
 	.topic-hint {
@@ -497,8 +515,9 @@
 
 	.field-pair {
 		display: grid;
-		gap: var(--space-4);
+		grid-template-columns: minmax(0, 1fr);
 		align-items: start;
+		gap: var(--space-4);
 	}
 
 	@media (min-width: 600px) {
@@ -507,26 +526,24 @@
 		}
 	}
 
-	.contact-form textarea {
-		min-height: 132px;
-		resize: vertical;
-	}
-
 	.msg-meter {
+		display: block;
+		margin-top: 6px;
 		color: var(--ink-60);
 		font-size: var(--text-xs);
 		font-weight: 600;
 	}
 
 	.msg-meter.ready {
-		color: var(--status-received);
+		color: var(--aqua-deep);
 	}
 
 	.error-box {
 		margin: 0;
-		padding: var(--space-3) var(--space-4);
+		padding: 12px 14px;
+		border: 1px solid rgb(184 55 43 / 35%);
 		border-radius: var(--radius-md);
-		background: var(--dispute-tint);
+		background: #fef3f2;
 		color: var(--status-dispute);
 		font-size: var(--text-sm);
 		font-weight: 600;
@@ -536,7 +553,55 @@
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: var(--space-3) var(--space-4);
+		gap: 12px 18px;
+		padding-top: 4px;
+	}
+
+	.primary-btn {
+		display: inline-flex;
+		min-height: var(--control-lg);
+		align-items: center;
+		justify-content: center;
+		padding: 0 24px;
+		border: 0;
+		border-radius: var(--radius-full);
+		background: var(--ink);
+		color: var(--paper);
+		font: inherit;
+		font-size: var(--text-sm);
+		font-weight: 800;
+		text-decoration: none;
+		cursor: pointer;
+		transition:
+			background-color var(--dur-fast) var(--ease),
+			transform var(--dur-fast) var(--ease);
+	}
+
+	.primary-btn:hover {
+		background: var(--aqua-deep);
+		transform: translateY(-1px);
+	}
+
+	.secondary-btn {
+		display: inline-flex;
+		min-height: 42px;
+		align-items: center;
+		justify-content: center;
+		padding: 0 16px;
+		border: 1px solid var(--border-strong);
+		border-radius: var(--radius-full);
+		background: var(--surface);
+		color: var(--ink);
+		font: inherit;
+		font-size: var(--text-xs);
+		font-weight: 700;
+		cursor: pointer;
+	}
+
+	.secondary-btn:hover {
+		border-color: var(--aqua);
+		background: var(--aqua-tint);
+		color: var(--aqua-deep);
 	}
 
 	.route-note {
@@ -549,95 +614,49 @@
 		color: var(--ink);
 	}
 
-	.primary-btn,
-	.secondary-btn {
-		display: inline-flex;
-		min-height: 48px;
-		align-items: center;
-		justify-content: center;
-		padding: 0 22px;
-		border-radius: var(--radius-full);
-		font-size: var(--text-sm);
-		font-weight: 800;
-		text-decoration: none;
-		cursor: pointer;
-		transition:
-			background-color var(--dur-fast) var(--ease),
-			border-color var(--dur-fast) var(--ease);
+	/* ---- Sent State ---- */
+	.sent-state {
+		display: grid;
+		gap: var(--space-3);
+		justify-items: start;
 	}
 
-	.primary-btn {
-		border: 0;
-		background: var(--aqua-deep);
-		color: white;
-	}
-
-	.primary-btn:hover {
-		background: var(--aqua-press);
-	}
-
-	.secondary-btn {
-		border: 1px solid var(--border-strong);
-		background: var(--paper);
-		color: var(--ink);
-	}
-
-	.secondary-btn:hover {
-		border-color: var(--aqua-deep);
+	.sent-badge {
+		display: inline-grid;
+		width: 48px;
+		height: 48px;
+		place-items: center;
+		border-radius: 50%;
 		background: var(--aqua-tint);
 		color: var(--aqua-deep);
 	}
 
-	/* ---- Prepared / Sent State ---- */
-	.sent-state {
-		display: grid;
-		justify-items: center;
-		gap: var(--space-4);
-		text-align: center;
-		padding: var(--space-3) 0;
-	}
-
-	.sent-badge {
-		display: grid;
-		width: 68px;
-		height: 68px;
-		place-items: center;
-		border: 4px solid var(--gold-tint);
-		border-radius: 50%;
-		background: var(--aqua-deep);
-		color: white;
-	}
-
 	.sent-badge svg {
-		width: 30px;
-		height: 30px;
+		width: 24px;
+		height: 24px;
 		fill: none;
 		stroke: currentColor;
+		stroke-width: 2.5;
 		stroke-linecap: round;
 		stroke-linejoin: round;
-		stroke-width: 2.6;
 	}
 
 	.sent-eyebrow {
 		margin: 0;
-		padding: 4px 12px;
-		border-radius: var(--radius-full);
-		background: var(--aqua-tint);
 		color: var(--aqua-deep);
 		font-size: var(--text-xs);
 		font-weight: 800;
-		letter-spacing: 0.06em;
+		letter-spacing: 0.08em;
 		text-transform: uppercase;
 	}
 
 	.sent-state h2 {
 		margin: 0;
-		font-size: clamp(1.3rem, 2.5vw, 1.65rem);
+		font-size: clamp(1.3rem, 2.4vw, 1.6rem);
 	}
 
 	.sent-sub {
 		margin: 0;
-		max-width: 46ch;
 		color: var(--ink-60);
 		font-size: var(--text-sm);
 		line-height: 1.55;
@@ -646,39 +665,40 @@
 	.sent-actions {
 		display: flex;
 		flex-wrap: wrap;
-		justify-content: center;
 		gap: 10px;
+		margin-top: 4px;
 	}
 
 	.preview-details {
 		width: 100%;
-		padding: var(--space-3) var(--space-4);
+		margin-top: 6px;
+		padding: 12px 14px;
 		border: 1px solid var(--line);
 		border-radius: var(--radius-md);
 		background: var(--paper);
-		text-align: left;
-		font-size: var(--text-xs);
 	}
 
 	.preview-details summary {
+		color: var(--ink);
+		font-size: var(--text-xs);
 		font-weight: 700;
 		cursor: pointer;
 	}
 
 	.preview-details pre {
-		margin: var(--space-3) 0 0;
-		white-space: pre-wrap;
-		word-break: break-word;
-		font-family: var(--font-mono);
+		margin: 10px 0 0;
 		color: var(--ink-60);
-		line-height: 1.5;
+		font-size: var(--text-xs);
+		white-space: pre-wrap;
+		overflow-wrap: anywhere;
 	}
 
 	.text-btn {
-		padding: 6px 12px;
+		padding: 0;
 		border: 0;
-		background: transparent;
+		background: none;
 		color: var(--aqua-deep);
+		font: inherit;
 		font-size: var(--text-sm);
 		font-weight: 700;
 		cursor: pointer;
@@ -688,92 +708,58 @@
 		text-decoration: underline;
 	}
 
-	/* ---- Right Column: Channels & Hours ---- */
+	/* ---- Right Column ---- */
 	.channels-col {
 		display: grid;
 		gap: var(--space-4);
-		min-width: 0;
 	}
 
-	.channel-card {
+	.channel-card,
+	.safety-note {
 		display: grid;
-		gap: var(--space-4);
-		padding: var(--space-5);
+		gap: 10px;
+		padding: clamp(20px, 3vw, 26px);
 		border: 1px solid var(--line);
 		border-radius: var(--radius-lg);
 		background: var(--surface);
 		box-shadow: var(--shadow-sm);
 	}
 
-	.card-eyebrow {
+	.channel-card h2,
+	.safety-note h3 {
 		margin: 0;
-		color: var(--aqua-deep);
-		font-size: var(--text-xs);
-		font-weight: 800;
-		letter-spacing: 0.08em;
-		text-transform: uppercase;
+		font-size: var(--text-lg);
 	}
 
-	.channel-card h2 {
-		margin: calc(-1 * var(--space-2)) 0 0;
-		font-size: var(--text-xl);
+	.channel-intro {
+		margin: 0;
+		color: var(--ink-60);
+		font-size: var(--text-sm);
+		line-height: 1.55;
 	}
 
-	.channel-list {
+	.single-inbox {
 		display: grid;
-		gap: var(--space-3);
-	}
-
-	.channel-item {
-		display: grid;
-		gap: var(--space-3);
-		padding: var(--space-4);
+		gap: 12px;
+		margin-top: 4px;
+		padding: 16px;
 		border: 1px solid var(--line);
 		border-radius: var(--radius-md);
 		background: var(--paper);
 	}
 
-	.channel-copy {
-		display: grid;
-		gap: 4px;
-	}
-
-	.channel-tag {
-		justify-self: start;
-		padding: 2px 9px;
-		border-radius: var(--radius-full);
-		background: var(--aqua-tint);
-		color: var(--aqua-deep);
-		font-size: 11px;
-		font-weight: 800;
-		text-transform: uppercase;
-		letter-spacing: 0.04em;
-	}
-
-	.channel-tag.support {
-		background: var(--gold-tint);
-		color: #6b4700;
-	}
-
 	.channel-email {
 		color: var(--ink);
 		font-family: var(--font-display);
-		font-size: var(--text-base);
+		font-size: 1.15rem;
 		font-weight: 800;
 		text-decoration: none;
-		word-break: break-all;
+		overflow-wrap: anywhere;
 	}
 
 	.channel-email:hover {
 		color: var(--aqua-deep);
 		text-decoration: underline;
-	}
-
-	.channel-copy p {
-		margin: 0;
-		color: var(--ink-60);
-		font-size: var(--text-xs);
-		line-height: 1.5;
 	}
 
 	.channel-btns {
@@ -784,7 +770,7 @@
 
 	.mini-btn {
 		display: inline-flex;
-		min-height: 34px;
+		min-height: 36px;
 		align-items: center;
 		justify-content: center;
 		padding: 0 14px;
@@ -792,99 +778,76 @@
 		border-radius: var(--radius-full);
 		background: var(--surface);
 		color: var(--ink);
+		font: inherit;
 		font-size: var(--text-xs);
 		font-weight: 700;
 		text-decoration: none;
 		cursor: pointer;
-		transition: background-color var(--dur-fast) var(--ease);
-	}
-
-	.mini-btn:hover {
-		background: var(--paper-2);
 	}
 
 	.mini-btn.primary {
-		border-color: var(--aqua-deep);
-		background: var(--aqua-deep);
-		color: white;
+		border-color: var(--ink);
+		background: var(--ink);
+		color: var(--paper);
 	}
 
 	.mini-btn.primary:hover {
-		background: var(--aqua-press);
+		border-color: var(--aqua-deep);
+		background: var(--aqua-deep);
 	}
 
-	.hours-card {
-		display: grid;
-		gap: var(--space-3);
-		padding: var(--space-5);
-		border-radius: var(--radius-lg);
-		background:
-			radial-gradient(70% 70% at 95% 0%, rgb(0 171 201 / 20%), transparent 60%), var(--ink);
-		color: var(--paper);
+	.mini-btn:not(.primary):hover {
+		border-color: var(--aqua);
+		color: var(--aqua-deep);
 	}
 
-	.hours-eyebrow {
-		margin: 0;
-		color: var(--gold);
-		font-size: 11px;
-		font-weight: 800;
-		letter-spacing: 0.08em;
-		text-transform: uppercase;
-	}
-
-	.hours-card h3 {
-		margin: 0;
-		font-size: var(--text-lg);
-		color: var(--paper);
-	}
-
-	.hours-list {
+	/* Dark WhatsApp Reply Card */
+	.whatsapp-card {
 		display: grid;
 		gap: 10px;
-		margin: 0;
+		padding: clamp(20px, 3vw, 26px);
+		border: 1px solid rgb(20 190 178 / 28%);
+		border-radius: var(--radius-lg);
+		background:
+			radial-gradient(65% 60% at 90% 0%, rgb(5 163 155 / 22%), transparent 65%), var(--ink);
+		color: var(--paper);
 	}
 
-	.hours-list div {
-		display: grid;
-		gap: 2px;
-		padding-top: 10px;
-		border-top: 1px solid rgb(251 247 238 / 12%);
-	}
-
-	.hours-list dt {
-		color: var(--on-ink-soft);
-		font-size: 11px;
-		font-weight: 700;
+	.wa-badge {
+		justify-self: start;
+		padding: 4px 11px;
+		border-radius: var(--radius-full);
+		background: rgb(242 176 30 / 18%);
+		color: var(--gold);
+		font-size: 0.7rem;
+		font-weight: 800;
+		letter-spacing: 0.06em;
 		text-transform: uppercase;
-		letter-spacing: 0.05em;
 	}
 
-	.hours-list dd {
+	.whatsapp-card h3 {
 		margin: 0;
 		color: var(--paper);
-		font-size: var(--text-sm);
-		font-weight: 600;
+		font-size: var(--text-lg);
 	}
 
-	.safety-note {
-		display: grid;
-		gap: var(--space-2);
-		padding: var(--space-4) var(--space-5);
-		border: 1px solid rgb(245 183 0 / 45%);
-		border-radius: var(--radius-lg);
-		background: var(--gold-tint);
-	}
-
-	.safety-note h3 {
+	.whatsapp-card p {
 		margin: 0;
+		color: var(--on-ink-soft);
 		font-size: var(--text-sm);
-		color: var(--ink);
+		line-height: 1.55;
+	}
+
+	.whatsapp-card .wa-note {
+		padding-top: 8px;
+		border-top: 1px solid rgb(251 247 238 / 12%);
+		font-size: var(--text-xs);
 	}
 
 	.safety-note p {
 		margin: 0;
-		color: #3d3522;
-		font-size: var(--text-xs);
+		color: var(--ink-60);
+		font-size: var(--text-sm);
 		line-height: 1.55;
 	}
 
@@ -902,7 +865,8 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: 14px;
-		padding-top: 4px;
+		padding-top: 6px;
+		border-top: 1px solid var(--line);
 		font-size: var(--text-xs);
 	}
 </style>
