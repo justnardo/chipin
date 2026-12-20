@@ -246,27 +246,31 @@
 
 	const trustPillars = [
 		{
+			num: '01',
 			tag: 'Human review',
 			title: 'A person checks every campaign',
-			body: 'Before any link goes live, someone at ChipIn reviews the story and every bank account it asks supporters to send to.',
+			body: 'Before any link goes live, someone at ChipIn reviews the story and every receiving bank account listed on the page.',
 			icon: 'review'
 		},
 		{
-			tag: 'ID verified',
-			title: 'Hosts can verify who they are',
-			body: 'Hosts who submit government ID earn a visible gold verified badge beside their name on every card and campaign page.',
+			num: '02',
+			tag: 'ID & bank match',
+			title: 'Verified Host & Org badges',
+			body: 'Hosts and organisations can verify government ID, org proof, and bank-name match for a visible badge on every page.',
 			icon: 'badge'
 		},
 		{
+			num: '03',
 			tag: 'Host-confirmed',
-			title: 'Only confirmed money counts',
-			body: 'The coin-bar moves only when the host marks a transfer received in their bank — never guesswork or inflated numbers.',
+			title: 'Only confirmed deposits count',
+			body: 'Donors upload proof of transfer; the progress bar moves only after the host checks their own bank statement and confirms.',
 			icon: 'ledger'
 		},
 		{
+			num: '04',
 			tag: 'Zero custody',
-			title: 'ChipIn never holds the money',
-			body: 'No pooled ChipIn balance, no payout delays, and nothing for a third party to freeze or run off with.',
+			title: 'ChipIn never touches your bank',
+			body: 'No bank logins, no pooled balances, and no payout holds — money goes straight from your banking app to the host.',
 			icon: 'direct'
 		}
 	] as const;
@@ -825,36 +829,98 @@
 		</ul>
 	</section>
 
-	<!-- 6. Brand-New Built for Trust Sanctuary (Deep Ink Editorial) ---------- -->
+	<!-- 6. The ChipIn Trust Standard (Deep Ink Editorial Sanctuary) --------- -->
 	<section class="band-dark on-dark trust-sanctuary" id="trust" aria-labelledby="trust-heading">
-		<div class="shell">
-			<div class="trust-header">
-				<div class="trust-crest" aria-hidden="true">
-					<svg viewBox="0 0 48 48">
-						<path
-							d="M24 4 8 10.5V22c0 10.2 6.8 18.2 16 21.5 9.2-3.3 16-11.3 16-21.5V10.5L24 4Z"
-							fill="rgba(5, 163, 155, 0.18)"
-							stroke="#14BEB2"
-							stroke-width="2.4"
-							stroke-linejoin="round"
-						></path>
-						<circle cx="24" cy="21" r="7" fill="#F2B01E"></circle>
-						<path
-							d="m21 21 2.2 2.2 4.2-4.4"
-							fill="none"
-							stroke="#0C1B1A"
-							stroke-width="2.4"
-							stroke-linecap="round"
-							stroke-linejoin="round"
-						></path>
-					</svg>
+		<div class="shell trust-shell">
+			<div class="trust-hero">
+				<div class="trust-intro">
+					<span class="trust-eyebrow-pill">
+						<svg viewBox="0 0 20 20" aria-hidden="true">
+							<path
+								d="M10 2.2 3.5 4.8v4.8c0 4.2 2.8 7.5 6.5 8.8 3.7-1.3 6.5-4.6 6.5-8.8V4.8L10 2.2Z"
+							/>
+							<path d="m7.2 10.1 2 2 3.8-4" />
+						</svg>
+						The ChipIn Trust Standard
+					</span>
+					<h2 id="trust-heading">We protect your generosity — without ever touching your money.</h2>
+					<p class="trust-sub">
+						Bahamians already chip in for each other every week over WhatsApp and at church. ChipIn
+						replaces scattered screenshots and guesswork with one clear, human-reviewed page.
+					</p>
+
+					<dl class="trust-metrics" aria-label="ChipIn trust highlights">
+						<div>
+							<dt>Reviewed before going live</dt>
+							<dd class="tabular">100%</dd>
+						</div>
+						<div>
+							<dt>Held or touched by ChipIn</dt>
+							<dd class="tabular">0%</dd>
+						</div>
+						<div>
+							<dt>Verification badge tiers</dt>
+							<dd>Host &amp; Org</dd>
+						</div>
+					</dl>
+
+					<div class="trust-actions">
+						<a class="trust-cta-primary" href={resolve('trust')}>How verification works →</a>
+						<a class="trust-cta-ghost" href={resolve('contact')}>Report a concern</a>
+					</div>
 				</div>
-				<p class="eyebrow">The ChipIn Trust Standard</p>
-				<h2 id="trust-heading">We protect your generosity — without ever touching your money.</h2>
-				<p class="trust-sub">
-					Bahamians already chip in for each other every week over WhatsApp and at church. ChipIn
-					replaces scattered screenshots and guesswork with one clear, human-reviewed page.
-				</p>
+
+				<aside class="trust-dossier" aria-label="What ChipIn checks on every campaign">
+					<div class="dossier-head">
+						<span class="dossier-dot" aria-hidden="true"></span>
+						<span>Checked before a link goes live</span>
+					</div>
+					<ul class="dossier-list">
+						<li>
+							<span class="check-circle" aria-hidden="true">
+								<svg viewBox="0 0 16 16"><path d="m3.5 8.5 3 3 6-6.5" /></svg>
+							</span>
+							<div>
+								<strong>Story &amp; organiser reviewed</strong>
+								<span>Checked by a real person in Nassau before publishing</span>
+							</div>
+						</li>
+						<li>
+							<span class="check-circle" aria-hidden="true">
+								<svg viewBox="0 0 16 16"><path d="m3.5 8.5 3 3 6-6.5" /></svg>
+							</span>
+							<div>
+								<strong>Bank details locked &amp; guarded</strong>
+								<span>Hidden until chip-in · auto-pauses if details ever change</span>
+							</div>
+						</li>
+						<li>
+							<span class="check-circle gold" aria-hidden="true">
+								<svg viewBox="0 0 16 16"><path d="m3.5 8.5 3 3 6-6.5" /></svg>
+							</span>
+							<div>
+								<strong>Optional ID &amp; bank-name match</strong>
+								<span>Gold Verified Host or Verified Organisation badge</span>
+							</div>
+						</li>
+						<li>
+							<span class="check-circle" aria-hidden="true">
+								<svg viewBox="0 0 16 16"><path d="m3.5 8.5 3 3 6-6.5" /></svg>
+							</span>
+							<div>
+								<strong>Donor proof → host confirmation</strong>
+								<span>Total moves only after the host confirms the deposit</span>
+							</div>
+						</li>
+					</ul>
+					<div class="dossier-foot">
+						<svg viewBox="0 0 16 16" aria-hidden="true">
+							<rect x="3" y="7" width="10" height="7" rx="1.8" />
+							<path d="M5.2 7V5.2a2.8 2.8 0 0 1 5.6 0V7" />
+						</svg>
+						<span>ChipIn never accesses or connects to your bank account</span>
+					</div>
+				</aside>
 			</div>
 
 			<div class="trust-grid">
@@ -883,35 +949,13 @@
 									<svg viewBox="0 0 24 24"><path d="M4 12h16M14 6l6 6-6 6"></path></svg>
 								{/if}
 							</span>
-							<span class="trust-tag">{item.tag}</span>
+							<span class="trust-num tabular">{item.num}</span>
 						</div>
+						<p class="trust-tag-label">{item.tag}</p>
 						<h3>{item.title}</h3>
 						<p>{item.body}</p>
 					</article>
 				{/each}
-			</div>
-
-			<!-- Balanced 3-up real Bahamian photo strip + honest guarantee callout -->
-			<div class="trust-gallery">
-				<figure>
-					<img src={photoSrc('table', 'full')} alt={photoAlt('table')} width="1248" height="832" />
-				</figure>
-				<figure>
-					<img
-						src={photoSrc('plates', 'full')}
-						alt={photoAlt('plates')}
-						width="1248"
-						height="832"
-					/>
-				</figure>
-				<figure>
-					<img
-						src={photoSrc('produce', 'full')}
-						alt={photoAlt('produce')}
-						width="1152"
-						height="864"
-					/>
-				</figure>
 			</div>
 
 			<div class="honest-callout">
@@ -919,8 +963,8 @@
 				<p>
 					Human review lowers risk; it cannot remove it. Always give to people and causes you can
 					check, and never send money to an account shared outside the campaign page.
-					<a class="honest-link" href={resolve('trust')}>How verification works →</a>
 				</p>
+				<a class="honest-link" href={resolve('trust')}>Read Trust Guide →</a>
 			</div>
 		</div>
 	</section>
@@ -2078,76 +2122,291 @@
 		font-weight: 700;
 	}
 
-	/* ---- 6. Brand-New Built for Trust Sanctuary ---------------------------- */
+	/* ---- 6. The ChipIn Trust Standard (Deep Ink Editorial Sanctuary) ------- */
 	.trust-sanctuary {
-		padding-block: var(--space-9);
+		padding-block: clamp(56px, 8vw, 96px);
+		scroll-margin-top: 84px;
 		background:
-			radial-gradient(65% 45% at 50% 0%, rgb(5 163 155 / 16%), transparent 68%), var(--ink);
+			radial-gradient(60% 45% at 80% 0%, rgb(5 163 155 / 18%), transparent 65%),
+			radial-gradient(50% 40% at 10% 100%, rgb(242 176 30 / 8%), transparent 65%), var(--ink);
 	}
 
-	.trust-header {
-		max-width: 680px;
-		margin: 0 auto var(--space-7);
-		text-align: center;
+	.trust-shell {
+		display: grid;
+		gap: clamp(28px, 4vw, 44px);
 	}
 
-	.trust-crest {
-		display: inline-grid;
-		width: 64px;
-		height: 64px;
-		margin-bottom: var(--space-4);
-		place-items: center;
-		border: 1px solid rgb(20 190 178 / 28%);
-		border-radius: 20px;
-		background: rgb(251 247 238 / 5%);
+	.trust-hero {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: clamp(24px, 4vw, 48px);
+		align-items: center;
 	}
 
-	.trust-crest svg {
-		width: 40px;
-		height: 40px;
+	.trust-intro {
+		display: grid;
+		gap: var(--space-4);
+		justify-items: start;
 	}
 
-	.trust-header h2 {
-		margin-bottom: var(--space-3);
+	.trust-eyebrow-pill {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		padding: 6px 14px;
+		border: 1px solid rgb(20 190 178 / 35%);
+		border-radius: var(--radius-full);
+		background: rgb(20 190 178 / 12%);
+		color: var(--aqua-bright);
+		font-size: 0.72rem;
+		font-weight: 800;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+	}
+
+	.trust-eyebrow-pill svg {
+		width: 15px;
+		height: 15px;
+		flex: none;
+		fill: none;
+		stroke: var(--gold);
+		stroke-width: 1.9;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+	}
+
+	.trust-intro h2 {
+		margin: 0;
+		max-width: 18ch;
 		color: var(--paper);
-		font-size: clamp(1.85rem, 3.6vw, 2.75rem);
-		line-height: 1.1;
+		font-size: clamp(1.95rem, 3.8vw, 2.85rem);
+		line-height: 1.08;
 		letter-spacing: -0.025em;
 	}
 
 	.trust-sub {
-		margin: 0 auto;
-		max-width: 56ch;
+		margin: 0;
+		max-width: 52ch;
 		color: var(--on-ink-soft);
 		font-size: var(--text-base);
-		line-height: 1.6;
+		line-height: 1.62;
 	}
 
+	.trust-metrics {
+		display: grid;
+		width: 100%;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: var(--space-3);
+		margin: 4px 0 0;
+		padding: var(--space-4) 0;
+		border-top: 1px solid rgb(251 247 238 / 12%);
+		border-bottom: 1px solid rgb(251 247 238 / 12%);
+	}
+
+	.trust-metrics div {
+		display: flex;
+		flex-direction: column-reverse;
+		gap: 3px;
+	}
+
+	.trust-metrics dd {
+		margin: 0;
+		color: var(--paper);
+		font-family: var(--font-display);
+		font-size: clamp(1.3rem, 2.2vw, 1.65rem);
+		font-weight: 800;
+		line-height: 1.1;
+	}
+
+	.trust-metrics dt {
+		color: var(--on-ink-soft);
+		font-size: 0.74rem;
+		line-height: 1.35;
+	}
+
+	.trust-actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 12px 20px;
+	}
+
+	.trust-sanctuary a.trust-cta-primary {
+		display: inline-flex;
+		min-height: 46px;
+		align-items: center;
+		justify-content: center;
+		padding: 0 22px;
+		border-radius: var(--radius-full);
+		background: var(--gold);
+		color: var(--ink);
+		font-size: var(--text-sm);
+		font-weight: 800;
+		text-decoration: none;
+		transition:
+			background-color var(--dur-fast) var(--ease),
+			transform var(--dur-fast) var(--ease);
+	}
+
+	.trust-sanctuary a.trust-cta-primary:hover {
+		background: #f8be3a;
+		color: var(--ink);
+		transform: translateY(-1px);
+	}
+
+	.trust-sanctuary a.trust-cta-ghost {
+		color: var(--on-ink-soft);
+		font-size: var(--text-sm);
+		font-weight: 700;
+		text-decoration: none;
+	}
+
+	.trust-sanctuary a.trust-cta-ghost:hover {
+		color: var(--paper);
+		text-decoration: underline;
+	}
+
+	/* Right-side Verification Dossier Card */
+	.trust-dossier {
+		display: grid;
+		gap: var(--space-4);
+		padding: clamp(20px, 3vw, 28px);
+		border: 1px solid rgb(20 190 178 / 28%);
+		border-radius: var(--radius-lg);
+		background: linear-gradient(180deg, rgb(251 247 238 / 8%) 0%, rgb(251 247 238 / 3%) 100%);
+		box-shadow: 0 18px 40px rgb(0 0 0 / 28%);
+	}
+
+	.dossier-head {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		padding-bottom: 12px;
+		border-bottom: 1px solid rgb(251 247 238 / 10%);
+		color: var(--aqua-bright);
+		font-size: var(--text-xs);
+		font-weight: 800;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+	}
+
+	.dossier-dot {
+		width: 8px;
+		height: 8px;
+		border-radius: 50%;
+		background: var(--aqua-bright);
+		box-shadow: 0 0 0 4px rgb(20 190 178 / 22%);
+	}
+
+	.dossier-list {
+		display: grid;
+		gap: 14px;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.dossier-list li {
+		display: flex;
+		align-items: flex-start;
+		gap: 12px;
+	}
+
+	.check-circle {
+		display: inline-grid;
+		width: 24px;
+		height: 24px;
+		flex: none;
+		margin-top: 1px;
+		place-items: center;
+		border-radius: 50%;
+		background: rgb(20 190 178 / 18%);
+		color: var(--aqua-bright);
+	}
+
+	.check-circle.gold {
+		background: rgb(242 176 30 / 20%);
+		color: var(--gold);
+	}
+
+	.check-circle svg {
+		width: 13px;
+		height: 13px;
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 2.3;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+	}
+
+	.dossier-list li div {
+		display: grid;
+		gap: 2px;
+	}
+
+	.dossier-list strong {
+		color: var(--paper);
+		font-size: var(--text-sm);
+		font-weight: 700;
+		line-height: 1.3;
+	}
+
+	.dossier-list span {
+		color: var(--on-ink-soft);
+		font-size: 0.78rem;
+		line-height: 1.45;
+	}
+
+	.dossier-foot {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		padding: 10px 14px;
+		border: 1px solid rgb(251 247 238 / 12%);
+		border-radius: var(--radius-md);
+		background: rgb(12 27 26 / 65%);
+		color: var(--paper);
+		font-size: 0.76rem;
+		font-weight: 600;
+	}
+
+	.dossier-foot svg {
+		width: 14px;
+		height: 14px;
+		flex: none;
+		fill: none;
+		stroke: var(--gold);
+		stroke-width: 1.8;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+	}
+
+	/* 4-Column Pillar Rail */
 	.trust-grid {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
-		gap: var(--space-4);
-	}
-
-	@media (min-width: 720px) {
-		.trust-grid {
-			grid-template-columns: repeat(2, minmax(0, 1fr));
-		}
+		gap: var(--space-3);
 	}
 
 	.trust-card {
 		display: grid;
 		align-content: start;
-		gap: var(--space-3);
-		padding: var(--space-6);
-		border: 1px solid rgb(251 247 238 / 12%);
-		border-radius: var(--radius-lg);
-		background: rgb(251 247 238 / 5%);
-		transition: border-color var(--dur-fast) var(--ease);
+		gap: 8px;
+		padding: 22px 22px 24px;
+		border: 1px solid rgb(251 247 238 / 11%);
+		border-top: 2px solid rgb(20 190 178 / 38%);
+		border-radius: var(--radius-md);
+		background: rgb(251 247 238 / 4%);
+		transition:
+			border-color var(--dur-fast) var(--ease),
+			background-color var(--dur-fast) var(--ease),
+			transform var(--dur-fast) var(--ease);
 	}
 
 	.trust-card:hover {
-		border-color: rgb(20 190 178 / 45%);
+		border-color: rgb(20 190 178 / 48%);
+		background: rgb(251 247 238 / 7%);
+		transform: translateY(-2px);
 	}
 
 	.trust-card-top {
@@ -2155,21 +2414,22 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: var(--space-3);
+		margin-bottom: 6px;
 	}
 
 	.trust-ico {
 		display: grid;
-		width: 44px;
-		height: 44px;
+		width: 40px;
+		height: 40px;
 		place-items: center;
-		border-radius: 13px;
+		border-radius: 12px;
 		background: rgb(20 190 178 / 14%);
 		color: var(--aqua-bright);
 	}
 
 	.trust-ico svg {
-		width: 22px;
-		height: 22px;
+		width: 20px;
+		height: 20px;
 		fill: none;
 		stroke: currentColor;
 		stroke-linecap: round;
@@ -2177,70 +2437,45 @@
 		stroke-width: 1.9;
 	}
 
-	.trust-tag {
-		padding: 4px 11px;
-		border: 1px solid rgb(242 176 30 / 35%);
-		border-radius: var(--radius-full);
-		background: rgb(242 176 30 / 10%);
-		color: var(--gold);
-		font-size: 11px;
-		font-weight: 700;
+	.trust-num {
+		color: rgb(251 247 238 / 36%);
+		font-family: var(--font-display);
+		font-size: var(--text-sm);
+		font-weight: 800;
 		letter-spacing: 0.04em;
+	}
+
+	.trust-tag-label {
+		margin: 0;
+		color: var(--gold);
+		font-size: 0.7rem;
+		font-weight: 800;
+		letter-spacing: 0.06em;
 		text-transform: uppercase;
 	}
 
 	.trust-card h3 {
 		margin: 0;
 		color: var(--paper);
-		font-size: var(--text-lg);
+		font-size: var(--text-md);
+		line-height: 1.25;
 	}
 
-	.trust-card p {
+	.trust-card p:last-child {
 		margin: 0;
 		color: var(--on-ink-soft);
 		font-size: var(--text-sm);
-		line-height: 1.58;
+		line-height: 1.55;
 	}
 
-	/* Balanced 3-up real-photo strip inside Trust */
-	.trust-gallery {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr);
-		gap: var(--space-3);
-		margin-top: var(--space-6);
-	}
-
-	.trust-gallery figure {
-		margin: 0;
-		aspect-ratio: 16 / 10;
-		overflow: hidden;
-		border: 1px solid rgb(251 247 238 / 14%);
-		border-radius: var(--radius-lg);
-		background: rgb(251 247 238 / 6%);
-	}
-
-	.trust-gallery img {
-		display: block;
-		width: 100%;
-		height: 100%;
-		object-fit: cover;
-		object-position: center 58%;
-	}
-
-	@media (min-width: 680px) {
-		.trust-gallery {
-			grid-template-columns: repeat(3, minmax(0, 1fr));
-			gap: var(--space-4);
-		}
-	}
-
+	/* Honest Boundary Strip */
 	.honest-callout {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
+		justify-content: space-between;
 		gap: var(--space-3) var(--space-4);
-		margin-top: var(--space-5);
-		padding: var(--space-4) var(--space-5);
+		padding: 18px 22px;
 		border: 1px solid rgb(242 176 30 / 32%);
 		border-left: 4px solid var(--gold);
 		border-radius: var(--radius-md);
@@ -2248,7 +2483,7 @@
 	}
 
 	.honest-badge {
-		padding: 4px 10px;
+		padding: 4px 11px;
 		border-radius: var(--radius-full);
 		background: var(--gold);
 		color: var(--ink);
@@ -2260,24 +2495,49 @@
 	}
 
 	.honest-callout p {
-		flex: 1 1 320px;
+		flex: 1 1 340px;
 		margin: 0;
 		color: var(--paper);
 		font-size: var(--text-sm);
-		line-height: 1.5;
+		line-height: 1.55;
 	}
 
-	.honest-link {
-		display: inline-block;
-		margin-left: 8px;
+	.trust-sanctuary a.honest-link {
+		display: inline-flex;
+		min-height: 38px;
+		flex: none;
+		align-items: center;
+		padding: 0 15px;
+		border: 1px solid rgb(242 176 30 / 45%);
+		border-radius: var(--radius-full);
 		color: var(--gold);
+		font-size: var(--text-xs);
 		font-weight: 800;
 		text-decoration: none;
 		white-space: nowrap;
+		transition: background-color var(--dur-fast) var(--ease);
 	}
 
-	.honest-link:hover {
-		text-decoration: underline;
+	.trust-sanctuary a.honest-link:hover {
+		background: rgb(242 176 30 / 14%);
+		color: var(--gold);
+	}
+
+	@media (min-width: 680px) {
+		.trust-grid {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			gap: var(--space-4);
+		}
+	}
+
+	@media (min-width: 960px) {
+		.trust-hero {
+			grid-template-columns: minmax(0, 1.18fr) minmax(0, 0.82fr);
+		}
+
+		.trust-grid {
+			grid-template-columns: repeat(4, minmax(0, 1fr));
+		}
 	}
 
 	/* ---- 7. For Hosts — Clean Warm Paper Showcase -------------------------- */
