@@ -95,19 +95,53 @@
 	const GOAL_PRESETS = ['1500', '3000', '5000', '10000'] as const;
 
 	type Step = 'type' | 'basics' | 'story' | 'banking' | 'preview' | 'done';
-	const FLOW: Array<{ step: Step; label: string }> = [
-		{ step: 'basics', label: 'Basics' },
-		{ step: 'story', label: 'Story' },
-		{ step: 'banking', label: 'Bank details' },
-		{ step: 'preview', label: 'Review' },
-		{ step: 'done', label: 'Share' }
+	const FLOW: Array<{ step: Step; label: string; hint: string }> = [
+		{ step: 'basics', label: 'Basics', hint: 'Title & island' },
+		{ step: 'story', label: 'Story', hint: 'Photo & goal' },
+		{ step: 'banking', label: 'Bank details', hint: 'Where funds go' },
+		{ step: 'preview', label: 'Review', hint: 'Check details' },
+		{ step: 'done', label: 'Share', hint: 'Go live' }
 	];
+
+	const ISLAND_LOCATIONS: Record<
+		CampaignIsland,
+		{ placeholder: string; towns: readonly string[] }
+	> = {
+		np: {
+			placeholder: 'e.g. Nassau, New Providence',
+			towns: ['Nassau', 'Carmichael', 'Cable Beach', 'Eastern Road']
+		},
+		gb: {
+			placeholder: 'e.g. Freeport, Grand Bahama',
+			towns: ['Freeport', 'Lucaya', 'Eight Mile Rock', 'West End']
+		},
+		abaco: {
+			placeholder: 'e.g. Marsh Harbour, Abaco',
+			towns: ['Marsh Harbour', 'Treasure Cay', 'Hope Town', 'Murphy Town']
+		},
+		eleuthera: {
+			placeholder: 'e.g. Governor’s Harbour, Eleuthera',
+			towns: ['Governor’s Harbour', 'Rock Sound', 'Harbour Island', 'Spanish Wells']
+		},
+		exuma: {
+			placeholder: 'e.g. George Town, Exuma',
+			towns: ['George Town', 'Rolleville', 'Staniel Cay']
+		},
+		other: {
+			placeholder: 'e.g. Andros, Long Island, or Cat Island',
+			towns: ['Andros', 'Long Island', 'Bimini', 'Cat Island', 'Inagua']
+		}
+	};
 
 	let step = $state<Step>('type');
 	const stepIndex = $derived(FLOW.findIndex((f) => f.step === step));
+	const currentFlow = $derived(FLOW[stepIndex] ?? FLOW[0]);
+	const progressPercent = $derived(
+		stepIndex < 0 ? 0 : Math.round(((stepIndex + 1) / FLOW.length) * 100)
+	);
 	let title = $state('');
 	let hostName = $state('');
-	let location = $state('Nassau, The Bahamas');
+	let location = $state('');
 	let category = $state<CampaignCategory>('Community');
 	const cause = $derived(causes.find((c) => c.id === category) ?? causes[0]);
 
@@ -132,6 +166,35 @@
 	}
 
 	let island = $state<CampaignIsland>('np');
+	const islandMeta = $derived(ISLAND_LOCATIONS[island]);
+	const fallbackLocation = $derived(
+		island === 'other' ? 'The Bahamas' : `${CAMPAIGN_ISLANDS[island]}, The Bahamas`
+	);
+	const effectiveLocation = $derived(location.trim() || fallbackLocation);
+
+	function onIslandChange(nextIsland: CampaignIsland) {
+		const prev = island;
+		island = nextIsland;
+		if (prev === nextIsland) return;
+		// Clear any previous island's town/name so switching islands never leaves stale text (e.g. Nassau on Grand Bahama).
+		const trimmed = location.trim();
+		if (!trimmed) return;
+		const prevMeta = ISLAND_LOCATIONS[prev];
+		const prevName = CAMPAIGN_ISLANDS[prev].toLowerCase();
+		const lower = trimmed.toLowerCase();
+		const matchesPrev =
+			lower.includes(prevName) ||
+			prevMeta.towns.some(
+				(t) => lower === t.toLowerCase() || lower.startsWith(`${t.toLowerCase()},`)
+			);
+		if (matchesPrev) {
+			location = '';
+		}
+	}
+
+	function pickTown(town: string) {
+		location = island === 'other' ? `${town}, The Bahamas` : `${town}, ${CAMPAIGN_ISLANDS[island]}`;
+	}
 	let story = $state('');
 	let goalInput = $state('5000');
 	let goalInputEl = $state<HTMLInputElement | null>(null);
@@ -446,7 +509,7 @@
 		const result = await createCampaign({
 			title: title.trim(),
 			hostDisplayName: hostName.trim(),
-			location: location.trim() || 'The Bahamas',
+			location: effectiveLocation,
 			island,
 			category,
 			story: story.trim(),
@@ -523,6 +586,18 @@
 						Straight to your bank
 					</li>
 				</ul>
+
+				<ol class="process-strip" aria-label="How starting a ChipIn works">
+					{#each FLOW as item, i (item.step)}
+						<li>
+							<span class="proc-num tabular" aria-hidden="true">{i + 1}</span>
+							<span class="proc-text">
+								<strong>{item.label}</strong>
+								<span>{item.hint}</span>
+							</span>
+						</li>
+					{/each}
+				</ol>
 			</div>
 		</section>
 
@@ -629,7 +704,24 @@
 						<span>{cause.label}</span>
 						{#if step !== 'done'}<span class="change">Change</span>{/if}
 					</button>
-					<p class="step-count tabular">Step {stepIndex + 1} of {FLOW.length}</p>
+					<div class="step-meta">
+						<p class="step-count tabular">
+							Step {stepIndex + 1} of {FLOW.length}
+							<span class="step-current-name">· {currentFlow.label}</span>
+						</p>
+						<span class="progress-pct tabular">{progressPercent}%</span>
+					</div>
+				</div>
+
+				<div
+					class="progress-bar"
+					role="progressbar"
+					aria-label="Campaign setup completion"
+					aria-valuemin={0}
+					aria-valuemax={100}
+					aria-valuenow={progressPercent}
+				>
+					<span class="progress-fill" style:width={`${progressPercent}%`}></span>
 				</div>
 
 				<ol class="stepper" aria-label="Campaign setup progress">
@@ -651,7 +743,10 @@
 									<span class="step-dot" aria-hidden="true">
 										<svg viewBox="0 0 16 16"><path d="m3.5 8.5 3 3 6-6.5"></path></svg>
 									</span>
-									<span class="step-label">{item.label}</span>
+									<span class="step-text">
+										<span class="step-label">{item.label}</span>
+										<span class="step-hint">{item.hint}</span>
+									</span>
 								</button>
 							{:else}
 								<div class="step-node">
@@ -662,7 +757,10 @@
 											{i + 1}
 										{/if}
 									</span>
-									<span class="step-label">{item.label}</span>
+									<span class="step-text">
+										<span class="step-label">{item.label}</span>
+										<span class="step-hint">{item.hint}</span>
+									</span>
 								</div>
 							{/if}
 						</li>
@@ -707,16 +805,36 @@
 							</Field>
 
 							<div class="field-pair">
-								<Field label="Location">
-									<input type="text" bind:value={location} placeholder="Nassau, The Bahamas" />
-								</Field>
 								<Field label="Island" hint="Helps neighbours filter by island.">
-									<select bind:value={island}>
+									<select
+										value={island}
+										onchange={(e) => onIslandChange(e.currentTarget.value as CampaignIsland)}
+									>
 										{#each Object.entries(CAMPAIGN_ISLANDS) as [id, name] (id)}
 											<option value={id}>{name}</option>
 										{/each}
 									</select>
 								</Field>
+								<Field
+									label="Town or neighbourhood (optional)"
+									hint="Leave blank to show your island name."
+								>
+									<input type="text" bind:value={location} placeholder={islandMeta.placeholder} />
+								</Field>
+							</div>
+
+							<div class="town-chips" role="group" aria-label="Common areas on this island">
+								<span class="town-label">Quick fill:</span>
+								{#each islandMeta.towns as town (town)}
+									<button
+										type="button"
+										class="town-chip"
+										class:active={location.toLowerCase().startsWith(town.toLowerCase())}
+										onclick={() => pickTown(town)}
+									>
+										{town}
+									</button>
+								{/each}
 							</div>
 
 							{#if error}
@@ -1133,7 +1251,7 @@
 
 								<div>
 									<dt>Location</dt>
-									<dd>{location.trim() || 'The Bahamas'} · {CAMPAIGN_ISLANDS[island]}</dd>
+									<dd>{effectiveLocation} · {CAMPAIGN_ISLANDS[island]}</dd>
 								</div>
 								<div>
 									<dt>Goal</dt>
@@ -1321,7 +1439,7 @@
 									input={() => ({
 										title: published!.title,
 										hostName: hostName.trim() || 'Organiser',
-										location: location.trim() || 'The Bahamas',
+										location: effectiveLocation,
 										coverImage: uploadedCover?.dataUrl ?? '',
 										goalCents: published!.goalCents,
 										link: browser
@@ -1385,7 +1503,7 @@
 								<span class="preview-fee">0% fee</span>
 							</div>
 							<div class="preview-body">
-								<p class="preview-location">{location.trim() || 'Nassau, The Bahamas'}</p>
+								<p class="preview-location">{effectiveLocation}</p>
 								<h2>{title.trim() || cause.titleIdea}</h2>
 								<p class="preview-host">
 									<Avatar
@@ -1878,6 +1996,167 @@
 		font-weight: 700;
 		letter-spacing: 0.06em;
 		text-transform: uppercase;
+	}
+
+	.process-strip {
+		display: grid;
+		grid-template-columns: repeat(5, minmax(0, 1fr));
+		gap: 10px;
+		max-width: 820px;
+		margin: var(--space-5) auto 0;
+		padding: 14px 16px;
+		border: 1px solid var(--line);
+		border-radius: var(--radius-lg);
+		background: var(--surface);
+		list-style: none;
+		text-align: left;
+		box-shadow: var(--shadow-sm);
+	}
+
+	.process-strip li {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		min-width: 0;
+	}
+
+	.proc-num {
+		display: grid;
+		width: 26px;
+		height: 26px;
+		flex: none;
+		place-items: center;
+		border-radius: 50%;
+		background: var(--aqua-tint);
+		color: var(--aqua-deep);
+		font-size: 12px;
+		font-weight: 800;
+	}
+
+	.proc-text {
+		display: grid;
+		min-width: 0;
+	}
+
+	.proc-text strong {
+		font-size: var(--text-xs);
+		color: var(--ink);
+		line-height: 1.2;
+	}
+
+	.proc-text span {
+		font-size: 0.72rem;
+		color: var(--ink-60);
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	@media (max-width: 780px) {
+		.process-strip {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+	}
+
+	.step-meta {
+		display: inline-flex;
+		align-items: center;
+		gap: 10px;
+	}
+
+	.step-current-name {
+		color: var(--ink);
+	}
+
+	.progress-pct {
+		padding: 3px 10px;
+		border-radius: var(--radius-full);
+		background: var(--aqua-tint);
+		color: var(--aqua-deep);
+		font-size: var(--text-xs);
+		font-weight: 800;
+	}
+
+	.progress-bar {
+		height: 6px;
+		overflow: hidden;
+		margin-bottom: var(--space-3);
+		border-radius: var(--radius-full);
+		background: var(--paper-2);
+	}
+
+	.progress-fill {
+		display: block;
+		height: 100%;
+		border-radius: var(--radius-full);
+		background: linear-gradient(90deg, var(--aqua) 0%, var(--aqua-bright) 68%, var(--gold) 100%);
+		transition: width 300ms var(--ease);
+	}
+
+	.step-text {
+		display: grid;
+		min-width: 0;
+		gap: 1px;
+	}
+
+	.step-hint {
+		color: var(--ink-60);
+		font-size: 0.7rem;
+		font-weight: 500;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.town-chips {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 6px;
+		margin-top: -6px;
+	}
+
+	.town-label {
+		color: var(--ink-60);
+		font-size: var(--text-xs);
+		font-weight: 600;
+		margin-right: 2px;
+	}
+
+	.town-chip {
+		min-height: 30px;
+		padding: 0 11px;
+		border: 1px solid var(--line);
+		border-radius: var(--radius-full);
+		background: var(--paper);
+		color: var(--ink);
+		font: inherit;
+		font-size: var(--text-xs);
+		font-weight: 600;
+		cursor: pointer;
+		transition:
+			border-color var(--dur-fast) var(--ease),
+			background-color var(--dur-fast) var(--ease),
+			color var(--dur-fast) var(--ease);
+	}
+
+	.town-chip:hover,
+	.town-chip.active {
+		border-color: var(--aqua);
+		background: var(--aqua-tint);
+		color: var(--aqua-deep);
+	}
+
+	@media (max-width: 780px) {
+		.step-hint {
+			display: none;
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.progress-fill {
+			transition: none;
+		}
 	}
 
 	.stepper {
