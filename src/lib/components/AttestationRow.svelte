@@ -101,6 +101,7 @@
 	);
 	let questionInput = $state('');
 	let error = $state('');
+	let selectedMode = $state<'confirm' | 'clarify' | 'not_found'>('confirm');
 
 	/** Which ledger row has its correction/void form open, if any. */
 	let editing = $state<{ allocationId: string; mode: 'correct' | 'void' } | null>(null);
@@ -148,8 +149,12 @@
 	 * settlement-window guidance but must not be shown as a donor claim.
 	 */
 	const statedRecipient = $derived(report.recipientBankId ? getBank(report.recipientBankId) : null);
+	const fallbackRecipient = $derived(getBank(recipientBankId));
 	/** Whichever bank we can name for the meta line's mark. */
 	const metaBank = $derived(senderBank ?? statedRecipient);
+	const statementBankName = $derived(
+		statedRecipient?.shortName ?? fallbackRecipient?.shortName ?? 'bank'
+	);
 	const rail = $derived(
 		report.senderBankId ? resolveRail(report.senderBankId, recipientBankId) : null
 	);
@@ -169,6 +174,12 @@
 
 	/** "Not found" and open questions only make sense while nothing is counted. */
 	const canDeclare = $derived(matched === 0);
+	const activeMode = $derived(canDeclare ? selectedMode : 'confirm');
+
+	function setMode(next: 'confirm' | 'clarify' | 'not_found') {
+		selectedMode = next;
+		error = '';
+	}
 
 	function parse(value: string): number | null {
 		const cleaned = value.replace(/[^0-9.]/g, '');
@@ -193,6 +204,7 @@
 			return;
 		}
 		error = await send({ kind: 'not_found', reason });
+		if (!error) selectedMode = 'confirm';
 	}
 
 	async function askClarification() {
@@ -201,7 +213,10 @@
 			return;
 		}
 		error = await send({ kind: 'clarify', question: questionInput.trim() });
-		if (!error) questionInput = '';
+		if (!error) {
+			questionInput = '';
+			selectedMode = 'confirm';
+		}
 	}
 
 	function openEdit(row: Allocation, mode: 'correct' | 'void') {
@@ -263,36 +278,47 @@
 
 <article class="row">
 	<header class="row-head">
-		<div>
-			<p class="amount">{formatBsd(report.reportedCents)} reported</p>
-			<p class="meta">
-				Transfer date {formatDay(report.transferDate)}
+		<div class="head-main">
+			<div class="amount-line">
+				<p class="amount">{formatBsd(report.reportedCents)}</p>
+				<span class="amount-tag">reported</span>
+			</div>
+			<div class="meta-strip">
+				<span class="meta-item">
+					<span class="meta-label">Date</span>
+					<strong>{formatDay(report.transferDate)}</strong>
+				</span>
 				{#if report.bankReference}
-					· Bank ref {report.bankReference}
-				{/if}
-			</p>
-			{#if metaBank}
-				<p class="meta sender">
-					<BankMark bank={metaBank} size="sm" />
-					<span>
-						{#if senderBank && statedRecipient}
-							Donor says they sent from {senderBank.name} to your {statedRecipient.shortName} account{#if report.recipientTail}
-								&nbsp;··{report.recipientTail}{/if}
-						{:else if senderBank}
-							Donor says they sent from {senderBank.name}
-						{:else if statedRecipient}
-							Sent to your {statedRecipient.shortName} account{#if report.recipientTail}
-								&nbsp;··{report.recipientTail}{/if}
-						{/if}
+					<span class="meta-item ref">
+						<span class="meta-label">Ref</span>
+						<code>{report.bankReference}</code>
 					</span>
-				</p>
-			{/if}
+				{/if}
+				{#if metaBank}
+					<span class="meta-item bank">
+						<BankMark bank={metaBank} size="sm" />
+						<span>
+							{#if senderBank && statedRecipient}
+								{senderBank.shortName} → your {statedRecipient.shortName} account{#if report.recipientTail}
+									&nbsp;··{report.recipientTail}{/if}
+							{:else if senderBank}
+								Sent from {senderBank.name}
+							{:else if statedRecipient}
+								To your {statedRecipient.shortName} account{#if report.recipientTail}
+									&nbsp;··{report.recipientTail}{/if}
+							{/if}
+						</span>
+					</span>
+				{/if}
+			</div>
 		</div>
-		<StatusChip label={statusLabel} {tone} />
+		<div class="head-status">
+			<StatusChip label={statusLabel} {tone} />
+		</div>
 	</header>
 
 	{#if report.source === 'screenshot'}
-		<p class="provenance">
+		<p class="callout provenance">
 			<strong>Donor-entered, pre-filled from a screenshot.</strong>
 			ChipIn read these figures from an image on the donor's device. It did not contact any bank and has
 			not verified this transfer. Check your own statement before marking anything received.
@@ -304,14 +330,14 @@
 	{/if}
 
 	{#if stillSettling && window_ && report.status === 'submitted'}
-		<p class="settling" role="status">
+		<p class="callout settling" role="status">
 			<strong>{window_.label}.</strong>
 			{window_.hostGuidance}
 		</p>
 	{/if}
 
 	{#if matched > 0}
-		<p class="tally" class:partial={unmatched > 0}>
+		<p class="callout tally" class:partial={unmatched > 0}>
 			<strong>{formatBsd(matched)}</strong> of {formatBsd(report.reportedCents)} recorded received.
 			{#if unmatched > 0}
 				{formatBsd(unmatched)} of what the donor reported is still unaccounted for. Only the
@@ -352,14 +378,16 @@
 							{#if editing?.allocationId === row.id}
 								<div class="edit">
 									{#if editing.mode === 'correct'}
-										<Field label="Corrected amount">
-											<input type="text" inputmode="decimal" bind:value={editAmount} />
-										</Field>
-										<Field label="How did you match it?">
-											<select bind:value={editMethod}>
-												{@render methodOptions()}
-											</select>
-										</Field>
+										<div class="edit-grid">
+											<Field label="Corrected amount (BSD)">
+												<input type="text" inputmode="decimal" bind:value={editAmount} />
+											</Field>
+											<Field label="How did you match it?">
+												<select bind:value={editMethod}>
+													{@render methodOptions()}
+												</select>
+											</Field>
+										</div>
 									{/if}
 									<Field label="Reason (shown to the donor)">
 										<input
@@ -373,11 +401,11 @@
 									{#if editError}
 										<p class="error" role="alert">{editError}</p>
 									{/if}
-									<div class="action-cluster">
-										<button type="button" class="primary" disabled={busy} onclick={submitEdit}>
+									<div class="edit-actions">
+										<button type="button" class="btn-primary" disabled={busy} onclick={submitEdit}>
 											{editing.mode === 'void' ? 'Withdraw amount' : 'Save correction'}
 										</button>
-										<button type="button" class="ghost" onclick={closeEdit}>Cancel</button>
+										<button type="button" class="btn-secondary" onclick={closeEdit}>Cancel</button>
 									</div>
 								</div>
 							{:else}
@@ -406,80 +434,136 @@
 	{/if}
 
 	{#if !editing}
-		<div class="actions">
-			<Field label={matched > 0 ? 'Record another amount' : 'Actual amount received'}>
-				<input type="text" inputmode="decimal" bind:value={amountInput} />
-			</Field>
-			<Field label="How did you match it?">
-				<select bind:value={method}>
-					{@render methodOptions()}
-				</select>
-			</Field>
-			<div class="action-cluster">
-				<button type="button" class="primary" disabled={busy} onclick={recordMatch}>
-					{matched > 0 ? 'Add to record' : 'Mark received'}
-				</button>
-				{#if canDeclare}
-					<Field label="If you cannot find it, say what you checked">
+		<section class="workbench" aria-label="Verify transfer">
+			{#if canDeclare}
+				<div class="mode-bar" role="group" aria-label="Verification action">
+					<button
+						type="button"
+						class="mode-btn"
+						class:active={activeMode === 'confirm'}
+						aria-pressed={activeMode === 'confirm'}
+						onclick={() => setMode('confirm')}
+					>
+						Confirm received
+					</button>
+					<button
+						type="button"
+						class="mode-btn"
+						class:active={activeMode === 'clarify'}
+						aria-pressed={activeMode === 'clarify'}
+						onclick={() => setMode('clarify')}
+					>
+						Ask donor
+					</button>
+					<button
+						type="button"
+						class="mode-btn danger"
+						class:active={activeMode === 'not_found'}
+						aria-pressed={activeMode === 'not_found'}
+						onclick={() => setMode('not_found')}
+					>
+						Not found
+					</button>
+				</div>
+			{/if}
+
+			{#if activeMode === 'confirm'}
+				<div class="confirm-row">
+					<Field
+						label={matched > 0 ? 'Record another amount (BSD)' : 'Actual amount received (BSD)'}
+					>
+						<input type="text" inputmode="decimal" placeholder="0.00" bind:value={amountInput} />
+					</Field>
+					<Field label="How did you match it?">
+						<select bind:value={method}>
+							{@render methodOptions()}
+						</select>
+					</Field>
+					<button
+						type="button"
+						class="btn-primary action-btn"
+						disabled={busy}
+						onclick={recordMatch}
+					>
+						{matched > 0 ? 'Add to record' : 'Mark received'}
+					</button>
+				</div>
+				<p class="hint">
+					Record what actually arrived. Less than the donor reported is fine — the rest stays
+					visibly unmatched instead of quietly counting.
+				</p>
+			{:else if activeMode === 'clarify'}
+				<div class="inline-row">
+					<Field label="Question for the donor">
+						<input
+							type="text"
+							bind:value={questionInput}
+							placeholder="e.g. Could you check the transfer date or bank reference?"
+						/>
+					</Field>
+					<button
+						type="button"
+						class="btn-secondary action-btn"
+						disabled={busy}
+						onclick={askClarification}
+					>
+						Send question
+					</button>
+				</div>
+				<p class="hint">
+					The donor can reply using their status link so you can confirm the transfer.
+				</p>
+			{:else}
+				<div class="inline-row">
+					<Field label="What did you check? (shown to the donor)">
 						<input
 							type="text"
 							bind:value={notFoundReason}
-							placeholder="Checked RBC statement for this date and amount"
+							placeholder={`Checked ${statementBankName} statement for this date and amount`}
 						/>
 					</Field>
-					<button type="button" class="ghost" disabled={busy} onclick={notFound}>Not found</button>
-				{/if}
-			</div>
-			<p class="hint">
-				Record what actually arrived. Less than the donor reported is fine — the rest stays visibly
-				unmatched instead of quietly counting.
-			</p>
-
-			{#if canDeclare}
-				<Field label="Ask for clarification">
-					<input
-						type="text"
-						bind:value={questionInput}
-						placeholder="What should the donor check?"
-					/>
-				</Field>
-				<button type="button" class="ghost" disabled={busy} onclick={askClarification}>
-					Send question
-				</button>
+					<button type="button" class="btn-danger action-btn" disabled={busy} onclick={notFound}>
+						Mark not found
+					</button>
+				</div>
+				<p class="hint">
+					Only mark not found after checking your statement. The donor will see this note.
+				</p>
 			{/if}
 
-			{#if report.status === 'clarification_requested'}
-				<p class="result">
-					Waiting on donor reply.
-					{#if statusHref}
-						<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved by the parent route -->
-						<a href={statusHref}>Open donor status link</a>
-					{/if}
-				</p>
-			{/if}
-			{#if report.clarificationReply && report.status === 'submitted'}
-				<p class="result">Donor replied: {report.clarificationReply}</p>
-			{/if}
-			{#if report.status === 'marked_not_found'}
-				<p class="result">
-					{#if live}
-						You marked this not found. If the money turns up, ask ChipIn to reopen the report so you
-						can record it.
-					{:else}
-						You marked this not found. Recording an amount above replaces that if it turns up.
-					{/if}
-				</p>
-			{/if}
-			{#if report.status === 'confirmation_voided'}
-				<p class="result">
-					Every amount recorded here has been withdrawn, so this report counts for nothing right
-					now. ChipIn changed its own record only — it cannot reverse a bank transfer.
-				</p>
-			{/if}
 			{#if error}
 				<p class="error" role="alert">{error}</p>
 			{/if}
-		</div>
+		</section>
+
+		{#if report.status === 'clarification_requested'}
+			<p class="callout result">
+				Waiting on donor reply.
+				{#if statusHref}
+					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved by the parent route -->
+					<a href={statusHref}>Open donor status link</a>
+				{/if}
+			</p>
+		{/if}
+		{#if report.clarificationReply && report.status === 'submitted'}
+			<p class="callout result"><strong>Donor replied:</strong> {report.clarificationReply}</p>
+		{/if}
+		{#if report.status === 'marked_not_found'}
+			<p class="callout result">
+				{#if live}
+					You marked this not found. If the money turns up, ask ChipIn to reopen the report so you
+					can record it.
+				{:else}
+					You marked this not found. Recording an amount above replaces that if it turns up.
+				{/if}
+			</p>
+		{/if}
+		{#if report.status === 'confirmation_voided'}
+			<p class="callout result">
+				Every amount recorded here has been withdrawn, so this report counts for nothing right now.
+				ChipIn changed its own record only — it cannot reverse a bank transfer.
+			</p>
+		{/if}
 	{/if}
 
 	<details class="history">
@@ -512,8 +596,9 @@
 	.row {
 		padding: var(--space-5);
 		border: 1px solid var(--line);
-		border-radius: var(--radius-md);
+		border-radius: var(--radius-lg);
 		background: var(--surface);
+		box-shadow: 0 2px 10px -4px rgb(10 31 35 / 0.06);
 	}
 
 	.row-head {
@@ -524,53 +609,110 @@
 		gap: var(--space-3);
 	}
 
+	.head-main {
+		display: grid;
+		gap: var(--space-2);
+		min-width: 0;
+	}
+
+	.head-status {
+		flex-shrink: 0;
+	}
+
+	.amount-line {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: var(--space-2);
+	}
+
 	.amount {
 		margin: 0;
 		font-family: var(--font-display);
-		font-size: var(--text-lg);
-		font-weight: 700;
+		font-size: clamp(1.3rem, 2.2vw, 1.55rem);
+		font-weight: 800;
+		font-variant-numeric: tabular-nums;
+		letter-spacing: -0.02em;
+		color: var(--ink);
 	}
 
-	.meta,
-	.result,
-	.hint {
-		margin: var(--space-2) 0 0;
+	.amount-tag {
+		font-size: var(--text-xs);
+		font-weight: 700;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+		color: var(--ink-60);
+	}
+
+	.meta-strip {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-2) var(--space-4);
 		color: var(--ink-60);
 		font-size: var(--text-sm);
 	}
 
-	.meta.sender {
-		display: flex;
+	.meta-item {
+		display: inline-flex;
 		align-items: center;
 		gap: var(--space-2);
 	}
 
-	.provenance,
-	.settling,
-	.tally {
-		margin: var(--space-4) 0 0;
-		padding: var(--space-3);
+	.meta-label {
+		font-size: var(--text-xs);
+		font-weight: 600;
+		color: var(--ink-60);
+	}
+
+	.meta-item strong {
+		font-weight: 600;
+		color: var(--ink);
+	}
+
+	.meta-item.ref code {
+		padding: 0.1rem 0.45rem;
+		border: 1px solid var(--line);
 		border-radius: var(--radius-sm);
+		background: var(--paper);
+		font-size: var(--text-xs);
+		font-weight: 600;
+		color: var(--ink);
+	}
+
+	.meta-item.bank {
+		color: var(--ink);
+		font-weight: 500;
+	}
+
+	.callout {
+		margin: var(--space-4) 0 0;
+		padding: var(--space-3) var(--space-4);
+		border: 1px solid var(--line);
+		border-radius: var(--radius-md);
 		color: var(--ink-60);
 		font-size: var(--text-sm);
+		line-height: 1.5;
 	}
 
 	.provenance {
+		border-color: rgb(180 120 20 / 0.25);
 		background: var(--gold-tint);
+		color: var(--ink);
 	}
 
 	.settling {
-		border: 1px solid var(--line);
 		background: var(--paper);
 	}
 
 	.tally {
-		border: 1px solid var(--line);
+		border-color: rgb(14 118 110 / 0.22);
 		background: #e4f1e9;
 		color: var(--ink);
 	}
 
 	.tally.partial {
+		border-color: rgb(180 120 20 / 0.25);
 		background: var(--gold-tint);
 	}
 
@@ -578,15 +720,27 @@
 		font-family: var(--font-display);
 	}
 
+	.result {
+		background: var(--paper);
+		color: var(--ink);
+	}
+
+	.result a {
+		margin-left: var(--space-2);
+		color: var(--aqua-deep);
+		font-weight: 600;
+	}
+
 	.ledger {
 		margin-top: var(--space-5);
-		padding-top: var(--space-5);
+		padding-top: var(--space-4);
 		border-top: 1px solid var(--line);
 	}
 
 	.ledger h3 {
 		margin: 0 0 var(--space-3);
-		font-size: var(--text-sm);
+		color: var(--ink-60);
+		font-size: var(--text-xs);
 		font-weight: 700;
 		letter-spacing: 0.08em;
 		text-transform: uppercase;
@@ -601,10 +755,10 @@
 	}
 
 	.ledger li {
-		padding: var(--space-3);
+		padding: var(--space-3) var(--space-4);
 		border: 1px solid var(--line);
-		border-left: 4px solid var(--aqua-deep);
-		border-radius: var(--radius-sm);
+		border-left: 3px solid var(--aqua-deep);
+		border-radius: var(--radius-md);
 		background: var(--paper);
 	}
 
@@ -624,6 +778,7 @@
 	.ledger-amount {
 		margin: 0;
 		font-family: var(--font-display);
+		font-variant-numeric: tabular-nums;
 		font-weight: 700;
 	}
 
@@ -633,7 +788,7 @@
 
 	.tag {
 		margin-left: var(--space-2);
-		padding: 0 var(--space-2);
+		padding: 0.1rem var(--space-2);
 		border-radius: var(--radius-full);
 		background: var(--line);
 		font-family: var(--font-body);
@@ -667,37 +822,171 @@
 		display: grid;
 		gap: var(--space-3);
 		margin-top: var(--space-3);
-	}
-
-	.actions {
-		display: grid;
-		gap: var(--space-3);
-		margin-top: var(--space-5);
-		padding-top: var(--space-5);
+		padding-top: var(--space-3);
 		border-top: 1px solid var(--line);
 	}
 
-	.action-cluster {
+	.edit-grid {
 		display: grid;
+		grid-template-columns: minmax(150px, 0.85fr) minmax(200px, 1.15fr);
 		gap: var(--space-3);
-		grid-template-columns: 1fr 1fr;
+		align-items: start;
 	}
 
-	button {
-		min-height: 48px;
+	.edit-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2);
+	}
+
+	/* Verification workbench */
+	.workbench {
+		display: grid;
+		gap: var(--space-4);
+		margin-top: var(--space-4);
+		padding: var(--space-4);
+		border: 1px solid var(--line);
 		border-radius: var(--radius-md);
-		font-weight: 700;
+		background: var(--paper);
+	}
+
+	.mode-bar {
+		display: inline-flex;
+		flex-wrap: wrap;
+		gap: 0.25rem;
+		width: fit-content;
+		max-width: 100%;
+		padding: 0.25rem;
+		border: 1px solid var(--line);
+		border-radius: var(--radius-full);
+		background: var(--surface);
+	}
+
+	.mode-btn {
+		min-height: 36px;
+		padding: 0.35rem 0.9rem;
+		border: 0;
+		border-radius: var(--radius-full);
+		background: transparent;
+		color: var(--ink-60);
+		font-size: var(--text-sm);
+		font-weight: 600;
 		cursor: pointer;
+		transition:
+			background-color 140ms ease,
+			color 140ms ease;
+	}
+
+	.mode-btn:hover {
+		color: var(--ink);
+	}
+
+	.mode-btn.active {
+		background: var(--ink);
+		color: var(--surface);
+	}
+
+	.mode-btn.danger.active {
+		background: var(--status-dispute);
+		color: var(--surface);
+	}
+
+	.confirm-row {
+		display: grid;
+		grid-template-columns: minmax(160px, 0.85fr) minmax(200px, 1.25fr) auto;
+		gap: var(--space-3);
+		align-items: end;
+	}
+
+	.inline-row {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		gap: var(--space-3);
+		align-items: end;
+	}
+
+	.workbench :global(.field input),
+	.workbench :global(.field select) {
+		height: 48px;
+		background: var(--surface);
+	}
+
+	.btn-primary,
+	.btn-secondary,
+	.btn-danger {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		min-height: 48px;
+		padding: 0 var(--space-5);
+		border-radius: var(--radius-md);
+		font-size: var(--text-sm);
+		font-weight: 700;
+		white-space: nowrap;
+		cursor: pointer;
+		transition:
+			background-color 140ms ease,
+			border-color 140ms ease,
+			color 140ms ease,
+			opacity 140ms ease;
+	}
+
+	.btn-primary {
+		border: 1px solid transparent;
+		background: var(--aqua-deep);
+		color: #fff;
+	}
+
+	.btn-primary:hover:not(:disabled) {
+		background: #065f5b;
+	}
+
+	.btn-secondary {
+		border: 1px solid var(--line);
+		background: var(--surface);
+		color: var(--ink);
+	}
+
+	.btn-secondary:hover:not(:disabled) {
+		border-color: var(--ink-60);
+	}
+
+	.btn-danger {
+		border: 1px solid rgb(185 28 28 / 0.35);
+		background: var(--surface);
+		color: var(--status-dispute);
+	}
+
+	.btn-danger:hover:not(:disabled) {
+		border-color: var(--status-dispute);
+		background: rgb(185 28 28 / 0.06);
+	}
+
+	.btn-primary:disabled,
+	.btn-secondary:disabled,
+	.btn-danger:disabled {
+		opacity: 0.55;
+		cursor: not-allowed;
+	}
+
+	.hint {
+		margin: 0;
+		color: var(--ink-60);
+		font-size: var(--text-xs);
+		line-height: 1.5;
 	}
 
 	.linkish {
-		min-height: 44px;
+		min-height: 36px;
+		padding: 0;
 		border: 0;
 		color: var(--aqua-deep);
 		background: transparent;
 		font-size: var(--text-sm);
+		font-weight: 600;
 		text-decoration: underline;
 		text-underline-offset: 0.2em;
+		cursor: pointer;
 	}
 
 	.linkish.danger {
@@ -713,26 +1002,63 @@
 
 	.history {
 		margin-top: var(--space-4);
+		padding-top: var(--space-3);
+		border-top: 1px solid var(--line);
 		font-size: var(--text-sm);
 	}
 
 	.history summary {
-		min-height: 44px;
-		align-content: center;
-		color: var(--aqua-deep);
-		font-weight: 600;
+		display: inline-flex;
+		align-items: center;
+		min-height: 36px;
+		color: var(--ink-60);
+		font-size: var(--text-xs);
+		font-weight: 700;
+		letter-spacing: 0.04em;
+		text-transform: uppercase;
 		cursor: pointer;
 	}
 
+	.history summary:hover {
+		color: var(--aqua-deep);
+	}
+
 	.history ul {
+		display: grid;
+		gap: var(--space-1);
 		margin: var(--space-2) 0 0;
 		padding-left: var(--space-5);
 		color: var(--ink-60);
+		font-size: var(--text-xs);
 	}
 
-	@media (max-width: 520px) {
-		.action-cluster {
+	@media (max-width: 720px) {
+		.row {
+			padding: var(--space-4);
+		}
+
+		.mode-bar {
+			display: flex;
+			flex-wrap: nowrap;
+			width: 100%;
+		}
+
+		.mode-btn {
+			flex: 1 1 auto;
+			padding: 0.35rem 0.45rem;
+			font-size: var(--text-xs);
+			white-space: nowrap;
+		}
+
+		.confirm-row,
+		.inline-row,
+		.edit-grid {
 			grid-template-columns: 1fr;
+			align-items: stretch;
+		}
+
+		.action-btn {
+			width: 100%;
 		}
 	}
 </style>
