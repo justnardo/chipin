@@ -1070,3 +1070,103 @@ export async function currentUserId(): Promise<string | null> {
 	const user = await live.currentUser(supabase());
 	return user?.id ?? null;
 }
+
+// ---------------------------------------------------------------------------
+// Privacy-safe campaign insights (aggregate views & share clicks only)
+// ---------------------------------------------------------------------------
+
+export type CampaignInsights = {
+	views: number;
+	shares: number;
+};
+
+const INSIGHTS_KEY_PREFIX = 'chipin:insights:';
+const VIEWED_SESSION_PREFIX = 'chipin:viewed:';
+const RAINBOW_SEED_INSIGHTS: CampaignInsights = { views: 142, shares: 28 };
+
+function readProtoInsights(slug: string): CampaignInsights {
+	const fallback = slug === 'rainbow' ? { ...RAINBOW_SEED_INSIGHTS } : { views: 0, shares: 0 };
+	try {
+		const raw = localStorage.getItem(INSIGHTS_KEY_PREFIX + slug);
+		if (!raw) return fallback;
+		const parsed = JSON.parse(raw) as Partial<CampaignInsights>;
+		return {
+			views: Math.max(0, Number(parsed.views) || 0),
+			shares: Math.max(0, Number(parsed.shares) || 0)
+		};
+	} catch {
+		return fallback;
+	}
+}
+
+function writeProtoInsights(slug: string, value: CampaignInsights): void {
+	try {
+		localStorage.setItem(INSIGHTS_KEY_PREFIX + slug, JSON.stringify(value));
+	} catch {
+		// Restricted browser storage — ignore gracefully.
+	}
+}
+
+/**
+ * Record an anonymous aggregate page view or share click for a campaign.
+ * Views are deduplicated once per browser tab session via sessionStorage.
+ * Never throws and never stores visitor identifiers.
+ */
+export function recordCampaignSignal(slug: string, kind: 'view' | 'share'): void {
+	const clean = slug.trim();
+	if (!clean) return;
+
+	if (kind === 'view') {
+		try {
+			const seenKey = VIEWED_SESSION_PREFIX + clean;
+			if (sessionStorage.getItem(seenKey)) return;
+			sessionStorage.setItem(seenKey, '1');
+		} catch {
+			// sessionStorage unavailable — proceed without session dedupe.
+		}
+	}
+
+	if (!liveMode) {
+		const current = readProtoInsights(clean);
+		const next: CampaignInsights =
+			kind === 'view'
+				? { ...current, views: current.views + 1 }
+				: { ...current, shares: current.shares + 1 };
+		writeProtoInsights(clean, next);
+		return;
+	}
+
+	void Promise.resolve(
+		supabase().rpc('record_campaign_signal', { p_slug: clean, p_kind: kind })
+	).catch(() => {
+		// Best-effort telemetry; never interrupt the visitor.
+	});
+}
+
+/**
+ * Load aggregate page view and share click counts for a campaign.
+ * Returns zeros gracefully if the backend or migration is unavailable.
+ */
+export async function loadCampaignInsights(
+	slug: string,
+	campaignId?: string
+): Promise<CampaignInsights> {
+	const clean = slug.trim();
+	if (!clean) return { views: 0, shares: 0 };
+	if (!liveMode) return readProtoInsights(clean);
+	if (!campaignId) return { views: 0, shares: 0 };
+	try {
+		const { data, error } = await supabase()
+			.from('campaign_insights')
+			.select('view_count, share_count')
+			.eq('campaign_id', campaignId)
+			.maybeSingle();
+		if (error || !data) return { views: 0, shares: 0 };
+		return {
+			views: Math.max(0, Number(data.view_count ?? 0)),
+			shares: Math.max(0, Number(data.share_count ?? 0))
+		};
+	} catch {
+		return { views: 0, shares: 0 };
+	}
+}

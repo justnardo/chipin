@@ -21,13 +21,16 @@
 		emphasis = false,
 		showCopy = true,
 		/** 'inline' places WhatsApp, Facebook, and Copy link on one aligned row. */
-		layout = 'stacked'
+		layout = 'stacked',
+		/** Optional callback fired when the visitor clicks a share option or copies the link. */
+		onshare
 	}: {
 		url: string;
 		message?: string;
 		emphasis?: boolean;
 		showCopy?: boolean;
 		layout?: 'stacked' | 'inline';
+		onshare?: () => void;
 	} = $props();
 
 	const full = $derived(browser ? absoluteUrl(url, window.location.origin) : url);
@@ -38,6 +41,7 @@
 	let copyNote = $state('');
 
 	async function copy() {
+		onshare?.();
 		try {
 			await navigator.clipboard.writeText(full);
 			copied = true;
@@ -53,13 +57,25 @@
 	<div class="pair" class:emphasis>
 		<!-- eslint-disable svelte/no-navigation-without-resolve -- external share links -->
 
-		<a class="btn whatsapp" href={wa} target="_blank" rel="noopener noreferrer">
+		<a
+			class="btn whatsapp"
+			href={wa}
+			target="_blank"
+			rel="noopener noreferrer"
+			onclick={() => onshare?.()}
+		>
 			<svg viewBox="0 0 24 24" aria-hidden="true"><path d={siWhatsapp.path}></path></svg>
 			<span>WhatsApp</span>
 			<span class="visually-hidden">(opens WhatsApp)</span>
 		</a>
 
-		<a class="btn facebook" href={fb} target="_blank" rel="noopener noreferrer">
+		<a
+			class="btn facebook"
+			href={fb}
+			target="_blank"
+			rel="noopener noreferrer"
+			onclick={() => onshare?.()}
+		>
 			<svg viewBox="0 0 24 24" aria-hidden="true"><path d={siFacebook.path}></path></svg>
 			<span>Facebook</span>
 			<span class="visually-hidden">(opens Facebook)</span>

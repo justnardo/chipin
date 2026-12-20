@@ -29,6 +29,7 @@
 		shareUrl,
 		shareMessage,
 		showGifts = true,
+		onshare,
 		extras
 	}: {
 		/** Host-confirmed amount received, in whole BSD dollars. */
@@ -43,6 +44,7 @@
 		shareUrl: string;
 		shareMessage: string;
 		showGifts?: boolean;
+		onshare?: () => void;
 		extras?: Snippet;
 	} = $props();
 
@@ -148,7 +150,7 @@
 			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- caller resolves href -->
 			<a class="chipin-cta" href={chipInHref}>Chip in now</a>
 			<div class="share-wrap">
-				<ShareButtons url={shareUrl} message={shareMessage} />
+				<ShareButtons url={shareUrl} message={shareMessage} {onshare} />
 			</div>
 		</div>
 
