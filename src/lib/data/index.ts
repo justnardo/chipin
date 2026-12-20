@@ -1147,15 +1147,19 @@ export function recordCampaignSignal(slug: string, kind: 'view' | 'share'): void
  * Load aggregate page view and share click counts for a campaign.
  * Returns zeros gracefully if the backend or migration is unavailable.
  */
-export async function loadCampaignInsights(slug: string): Promise<CampaignInsights> {
+export async function loadCampaignInsights(
+	slug: string,
+	campaignId?: string
+): Promise<CampaignInsights> {
 	const clean = slug.trim();
 	if (!clean) return { views: 0, shares: 0 };
 	if (!liveMode) return readProtoInsights(clean);
+	if (!campaignId) return { views: 0, shares: 0 };
 	try {
 		const { data, error } = await supabase()
-			.from('campaigns')
+			.from('campaign_insights')
 			.select('view_count, share_count')
-			.eq('slug', clean)
+			.eq('campaign_id', campaignId)
 			.maybeSingle();
 		if (error || !data) return { views: 0, shares: 0 };
 		return {

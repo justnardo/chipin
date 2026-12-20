@@ -58,7 +58,7 @@
 			campaign = result.state === 'ok' ? result.campaign : null;
 			reports = result.state === 'ok' ? result.reports : [];
 			if (result.state === 'ok') {
-				void loadCampaignInsights(wanted).then((data) => {
+				void loadCampaignInsights(wanted, result.campaign.id).then((data) => {
 					if (wanted === slug) insights = data;
 				});
 				void loadUpdates({ slug: wanted, campaignId: result.campaign.id })
