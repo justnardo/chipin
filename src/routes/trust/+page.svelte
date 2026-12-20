@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import AccountabilityStrip from '#lib/components/AccountabilityStrip.svelte';
+	import DirectBankTransfers from '#lib/components/DirectBankTransfers.svelte';
 	import SiteFooter from '#lib/components/SiteFooter.svelte';
 	import SiteHeader from '#lib/components/SiteHeader.svelte';
 	import VerifiedBadge from '#lib/components/VerifiedBadge.svelte';
@@ -141,6 +142,11 @@
 				{/each}
 			</ol>
 		</div>
+	</section>
+
+	<!-- 3b. Direct Local Bank Transfers -->
+	<section class="shell section" aria-labelledby="trust-banks-heading">
+		<DirectBankTransfers headingTag="h2" headingId="trust-banks-heading" />
 	</section>
 
 	<!-- 4. Honest Boundary: What It Confirms vs. What It Does Not Promise -->

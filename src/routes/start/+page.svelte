@@ -1118,7 +1118,7 @@
 						-->
 						<form class="wizard-card" novalidate onsubmit={goPreview2}>
 							<div class="card-head">
-								<p class="eyebrow">Step 3 · Direct bank rail</p>
+								<p class="eyebrow">Step 3 · Direct local bank transfers</p>
 								<h1>Where should supporters send money?</h1>
 								<p class="step-lede">
 									Add every Bahamian account you can receive on — when a supporter banks where you
@@ -1133,8 +1133,9 @@
 									<path d="M8 11V7.5a4 4 0 0 1 8 0V11"></path>
 								</svg>
 								<span>
-									<strong>Protected until chip-in:</strong> bank details appear only inside the transfer
-									flow — never on your public page or WhatsApp preview.
+									<strong>ChipIn never accesses your bank account:</strong> details appear only inside
+									the transfer flow (never on your public page). Donors send in their own bank app, upload
+									proof, and you confirm once funds land.
 								</span>
 							</div>
 

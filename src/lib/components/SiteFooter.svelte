@@ -79,8 +79,8 @@
 				<p class="cov-eyebrow">Where we work</p>
 				<p class="cov-title">From Grand Bahama to Inagua.</p>
 				<p class="cov-body">
-					Built for every major Bahamian bank — digital wallets &amp; local credit unions coming
-					soon. Growing across the Caribbean next.
+					Donate straight from your own Bahamian bank — ChipIn never accesses or touches your bank
+					account. Digital wallets &amp; local credit unions coming soon.
 				</p>
 				<span class="cov-pill">0% platform fee</span>
 			</div>
