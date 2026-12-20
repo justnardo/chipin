@@ -247,18 +247,20 @@
 
 	/* ---- Hero ---- */
 	.trust-hero {
-		padding: clamp(36px, 5vw, 64px) 0 clamp(32px, 4vw, 52px);
+		padding: clamp(40px, 6vw, 72px) 0 clamp(34px, 5vw, 56px);
 		border-bottom: 1px solid var(--line);
 		background:
-			radial-gradient(60% 70% at 84% 0%, rgb(0 171 201 / 12%), transparent 60%),
-			radial-gradient(45% 60% at 10% 10%, rgb(245 183 0 / 11%), transparent 55%), var(--paper);
+			radial-gradient(55% 70% at 50% 0%, rgb(5 163 155 / 13%), transparent 65%),
+			radial-gradient(45% 60% at 85% 20%, rgb(242 176 30 / 10%), transparent 60%), var(--paper);
 	}
 
 	.hero-inner {
 		display: grid;
+		justify-items: center;
 		gap: var(--space-4);
-		max-width: 780px;
-		margin-inline: 0;
+		max-width: 760px;
+		margin-inline: auto;
+		text-align: center;
 	}
 
 	.eyebrow {
@@ -268,6 +270,15 @@
 		font-weight: 800;
 		letter-spacing: 0.08em;
 		text-transform: uppercase;
+	}
+
+	.trust-hero .eyebrow {
+		display: inline-flex;
+		align-items: center;
+		padding: 5px 14px;
+		border: 1px solid rgb(5 163 155 / 30%);
+		border-radius: var(--radius-full);
+		background: var(--aqua-tint);
 	}
 
 	.trust-hero h1 {
@@ -290,6 +301,10 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: 12px;
+	}
+
+	.hero-actions {
+		justify-content: center;
 	}
 
 	.btn-primary,
