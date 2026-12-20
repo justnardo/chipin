@@ -6,7 +6,10 @@
 	 *   initials take over rather than a broken-image icon.
 	 * - `kind="organisation"`: a rounded square, so a church never looks like a
 	 *   person.
-	 * - anonymous (by kind or by a blank/"Anonymous" name): a gold coin.
+	 * - anonymous (by kind or by a blank/"Anonymous" name): a clean minimal
+	 *   person outline icon in ChipIn's calm aqua/neutral palette.
+	 * - `uniform`: locks initials to ChipIn's unified aqua tint so dense lists
+	 *   (like Recent Gifts) read as one calm, cohesive system.
 	 * - `verified`: the gold ring. Only ID-checked hosts get it, which is why the
 	 *   ring is drawn here and never left to a photo someone uploads.
 	 *
@@ -21,6 +24,7 @@
 		kind = 'person',
 		size = 40,
 		verified = false,
+		uniform = false,
 		/**
 		 * Colour of the gap between face and ring, i.e. whatever it sits on. The
 		 * internal properties are prefixed (--av-*) so passing "var(--surface)"
@@ -34,6 +38,7 @@
 		kind?: AvatarKind;
 		size?: number;
 		verified?: boolean;
+		uniform?: boolean;
 		surface?: string;
 		label?: string;
 	} = $props();
@@ -52,7 +57,7 @@
 			? ''
 			: initials(name, kind === 'organisation' && size >= 36 ? 'organisation' : 'person')
 	);
-	let colours = $derived(paletteFor(name));
+	let colours = $derived(uniform ? { bg: '#e6f4f2', fg: '#036d67' } : paletteFor(name));
 	let showPhoto = $derived(!!src && !failed && !anonymous);
 	let ring = $derived(Math.max(2, Math.round(size / 26)));
 </script>
@@ -60,7 +65,7 @@
 <span
 	class="avatar"
 	class:org={kind === 'organisation'}
-	class:coin={anonymous}
+	class:anon={anonymous}
 	class:verified
 	style:--av-size="{size}px"
 	style:--av-ring="{ring}px"
@@ -74,7 +79,10 @@
 	{#if showPhoto}
 		<img src={src ?? ''} alt="" loading="lazy" decoding="async" onerror={() => (failed = true)} />
 	{:else if anonymous}
-		<span class="coin-face"></span>
+		<svg class="anon-icon" viewBox="0 0 24 24" aria-hidden="true">
+			<circle cx="12" cy="8.5" r="3.5" />
+			<path d="M5.5 19.5c.8-3.2 3.3-5 6.5-5s5.7 1.8 6.5 5" />
+		</svg>
 	{:else}
 		<span class="letters">{letters}</span>
 	{/if}
@@ -119,14 +127,19 @@
 		object-fit: cover;
 	}
 
-	.coin {
-		background: radial-gradient(circle at 35% 30%, #ffd66b, var(--gold) 60%, var(--gold-deep));
+	.anon {
+		border: 1px solid rgb(5 163 155 / 16%);
+		background: #eef5f4;
+		color: var(--aqua-deep);
 	}
 
-	.coin-face {
-		width: 50%;
-		height: 50%;
-		border: max(2px, calc(var(--av-size) * 0.05)) solid rgb(122 78 0 / 40%);
-		border-radius: 50%;
+	.anon-icon {
+		width: 52%;
+		height: 52%;
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 1.9;
+		stroke-linecap: round;
+		stroke-linejoin: round;
 	}
 </style>

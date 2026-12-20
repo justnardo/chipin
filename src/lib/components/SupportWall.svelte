@@ -247,7 +247,7 @@
 					</div>
 
 					<div class="byline">
-						<Avatar name={entry.name} size={34} surface="var(--surface)" />
+						<Avatar name={entry.name} size={34} uniform surface="var(--surface)" />
 						<div class="byline-meta">
 							<strong>{isAnonymous(entry.name) ? 'A neighbour' : entry.name}</strong>
 							{#if stamp(entry.createdAt)}
