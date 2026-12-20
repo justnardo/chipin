@@ -751,19 +751,29 @@
 				<MoneyPath />
 			</div>
 
-			<!-- Elevated Local Rails Showcase — 6 Major Bahamian Banks + Coming Soon -->
+			<!-- Direct Local Bank Transfers — Zero Bank Access + 3-Step Verification Flow -->
 			<div class="banks-showcase" aria-labelledby="banks-heading">
 				<div class="banks-panel">
 					<div class="banks-top">
 						<div class="banks-head">
-							<p class="eyebrow">Local rails</p>
-							<h3 id="banks-heading">Works with every major Bahamian bank.</h3>
+							<p class="eyebrow">Direct local bank transfers</p>
+							<h3 id="banks-heading">Donate using your own Bahamian bank account.</h3>
 							<p>
-								Hosts list every account they hold — supporters pick their own bank so transfers
-								avoid cross-bank waits and often land the same day.
+								ChipIn <strong>never accesses, connects to, or touches your bank account</strong>.
+								You send straight from your own banking app — no bank login, no card fees, and no
+								middleman.
 							</p>
 						</div>
-						<div class="rail-speeds" aria-label="Typical settlement times">
+						<div class="rail-speeds" aria-label="Security and settlement times">
+							<span class="speed-pill safe">
+								<svg viewBox="0 0 16 16" aria-hidden="true">
+									<path
+										d="M8 1.5 2.5 3.7v4c0 3.3 2.3 5.8 5.5 6.8 3.2-1 5.5-3.5 5.5-6.8v-4L8 1.5Z"
+									/>
+									<path d="m5.7 8.1 1.6 1.6 3.1-3.4" />
+								</svg>
+								Never accesses your bank
+							</span>
 							<span class="speed-pill fast">
 								<span class="speed-dot" aria-hidden="true"></span>
 								Same bank · Often same day
@@ -775,20 +785,79 @@
 						</div>
 					</div>
 
-					<ul class="bank-logos-grid">
-						{#each banks as bank (bank.id)}
-							<li class="bank-logo-card" title={bank.name}>
-								<div class="logo-box">
-									<img
-										src={asset(`banks/logos/${bank.id}.${bank.logoExt ?? 'svg'}` as AssetPath)}
-										alt={bank.name}
-										loading="lazy"
-									/>
-								</div>
-								<span class="bank-name">{bank.name}</span>
-							</li>
-						{/each}
-					</ul>
+					<ol class="bank-steps" aria-label="How a direct bank transfer updates a campaign">
+						<li class="bank-step">
+							<div class="step-top">
+								<span class="step-num">01</span>
+								<span class="step-icon" aria-hidden="true">
+									<svg viewBox="0 0 20 20">
+										<path
+											d="M3 8.5 10 4l7 4.5M4.5 9.5V15M8.2 9.5V15M11.8 9.5V15M15.5 9.5V15M3 16h14"
+										/>
+									</svg>
+								</span>
+							</div>
+							<h4>Send in your own bank app</h4>
+							<p>
+								Copy the host’s Bahamian bank details on ChipIn and transfer directly from your own
+								account. ChipIn never sees your login or holds the money.
+							</p>
+						</li>
+
+						<li class="bank-step">
+							<div class="step-top">
+								<span class="step-num">02</span>
+								<span class="step-icon" aria-hidden="true">
+									<svg viewBox="0 0 20 20">
+										<rect x="4" y="2.5" width="12" height="15" rx="2" />
+										<path d="M7.5 7.5h5M7.5 11h5M7.5 14h3" />
+									</svg>
+								</span>
+							</div>
+							<h4>Donor shares proof of transfer</h4>
+							<p>
+								Upload your bank receipt or transfer screenshot on ChipIn so the host has your
+								amount, date, and reference number ready to match.
+							</p>
+						</li>
+
+						<li class="bank-step">
+							<div class="step-top">
+								<span class="step-num step-num-gold">03</span>
+								<span class="step-icon step-icon-gold" aria-hidden="true">
+									<svg viewBox="0 0 20 20">
+										<circle cx="10" cy="10" r="7.2" />
+										<path d="m7 10.2 2.1 2.1 4.2-4.5" />
+									</svg>
+								</span>
+							</div>
+							<h4>Host verifies &amp; campaign updates</h4>
+							<p>
+								The host checks their own bank statement and confirms the deposit arrived — only
+								then does the public campaign total update.
+							</p>
+						</li>
+					</ol>
+
+					<div class="banks-list-block">
+						<p class="banks-sublabel">
+							Send from any major Bahamian bank — directly in your own banking app
+						</p>
+						<ul class="bank-logos-grid">
+							{#each banks as bank (bank.id)}
+								<li class="bank-logo-card" title={bank.name}>
+									<div class="logo-box">
+										<img
+											src={asset(`banks/logos/${bank.id}.${bank.logoExt ?? 'svg'}` as AssetPath)}
+											alt={bank.name}
+											loading="lazy"
+										/>
+									</div>
+									<span class="bank-name">{bank.shortName}</span>
+								</li>
+							{/each}
+						</ul>
+					</div>
 
 					<div class="coming-soon-bar">
 						<span class="soon-badge">Coming soon</span>
@@ -1987,7 +2056,7 @@
 		line-height: 1.55;
 	}
 
-	/* Elevated Local Rails Panel — 6 Main Bahamian Banks + Coming Soon */
+	/* Direct Local Bank Transfers — Zero Bank Access + 3-Step Flow + Bank Strip */
 	.banks-showcase {
 		margin-top: var(--space-8);
 		padding-top: var(--space-7);
@@ -2013,7 +2082,7 @@
 	}
 
 	.banks-head {
-		max-width: 52ch;
+		max-width: 56ch;
 	}
 
 	.banks-head h3 {
@@ -2028,6 +2097,11 @@
 		line-height: 1.55;
 	}
 
+	.banks-head p:last-child strong {
+		color: var(--ink);
+		font-weight: 700;
+	}
+
 	.rail-speeds {
 		display: flex;
 		flex-wrap: wrap;
@@ -2037,13 +2111,30 @@
 	.speed-pill {
 		display: inline-flex;
 		align-items: center;
-		gap: 8px;
+		gap: 7px;
 		padding: 7px 14px;
 		border: 1px solid var(--line);
 		border-radius: var(--radius-full);
 		font-size: var(--text-xs);
 		font-weight: 700;
 		white-space: nowrap;
+	}
+
+	.speed-pill.safe {
+		border-color: var(--ink);
+		background: var(--ink);
+		color: var(--paper);
+	}
+
+	.speed-pill.safe svg {
+		width: 14px;
+		height: 14px;
+		flex: none;
+		fill: none;
+		stroke: var(--gold);
+		stroke-width: 1.8;
+		stroke-linecap: round;
+		stroke-linejoin: round;
 	}
 
 	.speed-pill.fast {
@@ -2065,6 +2156,112 @@
 		background: currentColor;
 	}
 
+	/* 3-Step Direct Transfer Flow */
+	.bank-steps {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-3);
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.bank-step {
+		display: grid;
+		align-content: start;
+		gap: 8px;
+		padding: 20px 20px 22px;
+		border: 1px solid var(--line);
+		border-radius: var(--radius-md);
+		background: var(--paper);
+	}
+
+	.step-top {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 10px;
+		margin-bottom: 4px;
+	}
+
+	.step-num {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		padding: 3px 10px;
+		border-radius: var(--radius-full);
+		background: var(--aqua-tint);
+		color: var(--aqua-deep);
+		font-family: var(--font-display);
+		font-size: var(--text-xs);
+		font-weight: 800;
+		letter-spacing: 0.04em;
+	}
+
+	.step-num-gold {
+		background: var(--gold-tint);
+		color: #7c5200;
+	}
+
+	.step-icon {
+		display: inline-flex;
+		width: 34px;
+		height: 34px;
+		align-items: center;
+		justify-content: center;
+		border-radius: 10px;
+		background: var(--surface);
+		border: 1px solid var(--line);
+		color: var(--aqua-deep);
+	}
+
+	.step-icon-gold {
+		color: #9a6700;
+		border-color: rgb(217 151 26 / 35%);
+		background: #fffaf0;
+	}
+
+	.step-icon svg {
+		width: 18px;
+		height: 18px;
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 1.8;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+	}
+
+	.bank-step h4 {
+		margin: 0;
+		font-family: var(--font-display);
+		font-size: var(--text-md);
+		font-weight: 800;
+		letter-spacing: -0.015em;
+		color: var(--ink);
+	}
+
+	.bank-step p {
+		margin: 0;
+		color: var(--ink-60);
+		font-size: var(--text-sm);
+		line-height: 1.55;
+	}
+
+	/* Compact Bank Strip */
+	.banks-list-block {
+		display: grid;
+		gap: var(--space-3);
+	}
+
+	.banks-sublabel {
+		margin: 0;
+		color: var(--ink-60);
+		font-size: 0.74rem;
+		font-weight: 700;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+	}
+
 	.bank-logos-grid {
 		display: grid;
 		grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2079,12 +2276,11 @@
 		flex-direction: column;
 		align-items: center;
 		justify-content: space-between;
-		gap: 12px;
-		padding: 22px 18px 16px;
+		gap: 8px;
+		padding: 14px 12px 12px;
 		border: 1px solid var(--line);
 		border-radius: var(--radius-md);
 		background: #ffffff;
-		box-shadow: var(--shadow-sm);
 		transition:
 			transform var(--dur-fast) var(--ease),
 			border-color var(--dur-fast) var(--ease),
@@ -2093,22 +2289,22 @@
 
 	.bank-logo-card:hover {
 		border-color: var(--aqua);
-		box-shadow: var(--shadow-md);
-		transform: translateY(-2px);
+		box-shadow: var(--shadow-sm);
+		transform: translateY(-1px);
 	}
 
 	.logo-box {
 		display: flex;
 		width: 100%;
-		height: 52px;
+		height: 36px;
 		align-items: center;
 		justify-content: center;
 	}
 
 	.logo-box img {
 		display: block;
-		max-width: 88%;
-		max-height: 46px;
+		max-width: 90%;
+		max-height: 32px;
 		width: auto;
 		height: auto;
 		object-fit: contain;
@@ -2116,10 +2312,10 @@
 
 	.bank-name {
 		color: var(--ink-60);
-		font-size: var(--text-xs);
+		font-size: 0.73rem;
 		font-weight: 600;
 		text-align: center;
-		line-height: 1.3;
+		line-height: 1.25;
 	}
 
 	.coming-soon-bar {
@@ -2155,10 +2351,22 @@
 		font-weight: 600;
 	}
 
-	@media (min-width: 720px) {
+	@media (min-width: 640px) {
 		.bank-logos-grid {
 			grid-template-columns: repeat(3, minmax(0, 1fr));
+		}
+	}
+
+	@media (min-width: 860px) {
+		.bank-steps {
+			grid-template-columns: repeat(3, minmax(0, 1fr));
 			gap: var(--space-4);
+		}
+	}
+
+	@media (min-width: 980px) {
+		.bank-logos-grid {
+			grid-template-columns: repeat(6, minmax(0, 1fr));
 		}
 	}
 
