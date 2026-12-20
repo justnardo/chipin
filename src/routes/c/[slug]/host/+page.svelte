@@ -10,10 +10,12 @@
 	import SupportWall from '#lib/components/SupportWall.svelte';
 	import UpdateFeed from '#lib/components/UpdateFeed.svelte';
 	import HostSignIn from '#lib/components/HostSignIn.svelte';
+	import HostInsightsCard from '#lib/components/HostInsightsCard.svelte';
 	import ScreenshotChecks from '#lib/components/ScreenshotChecks.svelte';
 	import CohostsCard from '#lib/components/CohostsCard.svelte';
 	import TeamPagesCard from '#lib/components/TeamPagesCard.svelte';
 	import WhatsAppToolkit from '#lib/components/WhatsAppToolkit.svelte';
+	import type { HostNudgeTarget } from '#lib/hostNudges.ts';
 	import {
 		campaignAttestedCents,
 		formatBsd,
@@ -23,8 +25,12 @@
 	import {
 		dataMode,
 		hostSignOut,
+		loadCampaignInsights,
 		loadHostCampaign,
+		loadUpdates,
+		recordCampaignSignal,
 		runHostAction,
+		type CampaignInsights,
 		type CampaignView,
 		type ReportView
 	} from '#lib/data/index.ts';
@@ -33,6 +39,8 @@
 
 	let campaign = $state<CampaignView | null>(null);
 	let reports = $state<ReportView[]>([]);
+	let insights = $state<CampaignInsights>({ views: 0, shares: 0 });
+	let updateCount = $state(0);
 	let access = $state<'loading' | 'ok' | 'signed_out' | 'not_yours' | 'missing' | 'error'>(
 		'loading'
 	);
@@ -49,15 +57,37 @@
 			access = result.state;
 			campaign = result.state === 'ok' ? result.campaign : null;
 			reports = result.state === 'ok' ? result.reports : [];
+			if (result.state === 'ok') {
+				void loadCampaignInsights(wanted).then((data) => {
+					if (wanted === slug) insights = data;
+				});
+				void loadUpdates({ slug: wanted, campaignId: result.campaign.id })
+					.then((list) => {
+						if (wanted === slug) updateCount = list.length;
+					})
+					.catch(() => {});
+			}
 		} catch {
 			access = 'error';
 		}
+	}
+
+	function jumpToSection(target: HostNudgeTarget) {
+		if (!browser) return;
+		if (target === 'inbox' && pendingCount > 0) {
+			filter = 'pending';
+		}
+		const id =
+			target === 'inbox' ? 'inbox-heading' : target === 'updates' ? 'host-updates' : 'host-toolkit';
+		document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 	}
 
 	$effect(() => {
 		if (!browser) return;
 		access = 'loading';
 		filter = 'all';
+		insights = { views: 0, shares: 0 };
+		updateCount = 0;
 		void load(slug);
 	});
 
@@ -266,6 +296,17 @@
 				</div>
 			</section>
 
+			<HostInsightsCard
+				views={insights.views}
+				shares={insights.shares}
+				{pendingCount}
+				confirmedCount={confirmedReports.length}
+				{receivedCents}
+				goalCents={campaign.goalCents}
+				{updateCount}
+				onjump={jumpToSection}
+			/>
+
 			<section class="inbox-section" aria-labelledby="inbox-heading">
 				<div class="inbox-head">
 					<div>
@@ -373,7 +414,7 @@
 			</section>
 
 			{#if !live}
-				<section class="share-card" aria-labelledby="quick-share-heading">
+				<section class="share-card" id="host-toolkit" aria-labelledby="quick-share-heading">
 					<div>
 						<p class="eyebrow">Spread the word</p>
 						<h2 id="quick-share-heading">Share your campaign link</h2>
@@ -385,13 +426,20 @@
 						url={resolve('/c/[slug]', { slug: campaign.slug })}
 						message={`${campaign.title}: chip in here`}
 						emphasis
+						onshare={() => {
+							if (!campaign) return;
+							recordCampaignSignal(campaign.slug, 'share');
+							insights = { ...insights, shares: insights.shares + 1 };
+						}}
 					/>
 				</section>
 			{/if}
 
 			<div class="tools">
 				{#if live && campaign.id && (campaign.status === 'active' || campaign.status === 'goal_met')}
-					<WhatsAppToolkit {campaign} />
+					<div id="host-toolkit">
+						<WhatsAppToolkit {campaign} />
+					</div>
 				{/if}
 
 				{#if live && campaign.id}
@@ -413,7 +461,13 @@
 				{/if}
 			</div>
 
-			<UpdateFeed campaignSlug={campaign.slug} campaignId={live ? campaign.id : undefined} isHost />
+			<div id="host-updates">
+				<UpdateFeed
+					campaignSlug={campaign.slug}
+					campaignId={live ? campaign.id : undefined}
+					isHost
+				/>
+			</div>
 			<SupportWall
 				campaignSlug={campaign.slug}
 				campaignId={live ? campaign.id : undefined}

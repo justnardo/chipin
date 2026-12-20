@@ -22,7 +22,8 @@
 		supporters = null,
 		supporterInitials = ['K', 'M', 'R'],
 		shareUrl = '',
-		shareMessage = ''
+		shareMessage = '',
+		onshare
 	}: {
 		photos: GalleryPhoto[];
 		title: string;
@@ -32,6 +33,7 @@
 		supporterInitials?: string[];
 		shareUrl?: string;
 		shareMessage?: string;
+		onshare?: () => void;
 	} = $props();
 
 	type Slide =
@@ -142,6 +144,7 @@
 		if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
 			try {
 				await navigator.share({ title, text, url: fullUrl });
+				onshare?.();
 				return;
 			} catch {
 				// User dismissed or share unavailable — fall back to clipboard.
@@ -149,6 +152,7 @@
 		}
 		try {
 			await navigator.clipboard.writeText(fullUrl);
+			onshare?.();
 			shareCopied = true;
 			setTimeout(() => (shareCopied = false), 2400);
 		} catch {

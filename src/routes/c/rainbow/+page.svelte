@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { browser } from '$app/env';
 	import { resolve } from '$app/paths';
 	import AccountabilityStrip from '#lib/components/AccountabilityStrip.svelte';
 	import Avatar from '#lib/components/Avatar.svelte';
@@ -17,7 +18,16 @@
 	import SupportWall from '#lib/components/SupportWall.svelte';
 	import UpdateFeed from '#lib/components/UpdateFeed.svelte';
 	import VerifiedBadge from '#lib/components/VerifiedBadge.svelte';
+	import { recordCampaignSignal } from '#lib/data/index.ts';
 	import { photoAlt, photoSrc } from '#lib/prototype/photos.ts';
+
+	function trackShare() {
+		recordCampaignSignal('rainbow', 'share');
+	}
+
+	$effect(() => {
+		if (browser) recordCampaignSignal('rainbow', 'view');
+	});
 
 	const campaign = {
 		title: 'Reopen the Rainbow Community Centre',
@@ -120,6 +130,7 @@
 					supporterInitials={['K', 'M', 'R']}
 					shareUrl={resolve('/c/[slug]', { slug: 'rainbow' })}
 					shareMessage={`${campaign.title}: chip in here`}
+					onshare={trackShare}
 				/>
 
 				<div class="host-strip">
@@ -162,6 +173,7 @@
 					chipInHref={resolve('/c/[slug]/chip-in', { slug: 'rainbow' })}
 					shareUrl={resolve('/c/[slug]', { slug: 'rainbow' })}
 					shareMessage={`${campaign.title}: chip in here`}
+					onshare={trackShare}
 				>
 					{#snippet extras()}
 						<a class="host-proto" href={resolve('/c/[slug]/host', { slug: 'rainbow' })}>
@@ -223,6 +235,7 @@
 									layout="inline"
 									url={resolve('/c/[slug]', { slug: 'rainbow' })}
 									message={`${campaign.title}: chip in here`}
+									onshare={trackShare}
 								/>
 							</div>
 						</div>

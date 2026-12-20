@@ -48,7 +48,8 @@
 	"overrides": {
 		"@vercel/analytics": {
 			"@sveltejs/kit": "$@sveltejs/kit"
-		}
+		},
+		"tar": "^8.1.10"
 	},
 	"dependencies": {
 		"@fontsource-variable/bricolage-grotesque": "^5.3.0",

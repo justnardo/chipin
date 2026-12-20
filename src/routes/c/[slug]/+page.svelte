@@ -34,6 +34,7 @@
 		loadCampaignTeamPages,
 		loadPublicCohosts,
 		loadRecentGifts,
+		recordCampaignSignal,
 		type CampaignView,
 		type PublicGift,
 		type TeamMember,
@@ -103,6 +104,10 @@
 	const slug = $derived(page.params.slug ?? '');
 	const profileId = $derived(campaign ? hostProfileId(campaign) : '');
 
+	function trackShare() {
+		if (campaign) recordCampaignSignal(campaign.slug, 'share');
+	}
+
 	$effect(() => {
 		if (!browser) return;
 		const wanted = slug;
@@ -125,6 +130,7 @@
 				campaign = found;
 				receivedCents = found?.attestedCents ?? 0;
 				supporters = found?.reportCount ?? null;
+				if (found) recordCampaignSignal(found.slug, 'view');
 			})
 			.catch(() => {
 				campaign = null;
@@ -232,6 +238,7 @@
 						{supporterInitials}
 						shareUrl={resolve('/c/[slug]', { slug: campaign.slug })}
 						shareMessage={`${campaign.title}: chip in here`}
+						onshare={trackShare}
 					/>
 
 					<div class="host-strip">
@@ -314,6 +321,7 @@
 						chipInHref={resolve('/c/[slug]/chip-in', { slug: campaign.slug })}
 						shareUrl={resolve('/c/[slug]', { slug: campaign.slug })}
 						shareMessage={`${campaign.title}: chip in here`}
+						onshare={trackShare}
 					>
 						{#snippet extras()}
 							{#if live && campaign && campaign.status === 'active'}
@@ -447,6 +455,7 @@
 										layout="inline"
 										url={resolve('/c/[slug]', { slug: campaign.slug })}
 										message={`${campaign.title}: chip in here`}
+										onshare={trackShare}
 									/>
 								</div>
 							</div>
