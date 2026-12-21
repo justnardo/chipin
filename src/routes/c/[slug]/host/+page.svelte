@@ -16,6 +16,7 @@
 	import ScreenshotChecks from '#lib/components/ScreenshotChecks.svelte';
 	import CohostsCard from '#lib/components/CohostsCard.svelte';
 	import TeamPagesCard from '#lib/components/TeamPagesCard.svelte';
+	import VerificationWalkthrough from '#lib/components/VerificationWalkthrough.svelte';
 	import WhatsAppToolkit from '#lib/components/WhatsAppToolkit.svelte';
 	import type { HostNudgeTarget } from '#lib/hostNudges.ts';
 	import {
@@ -334,48 +335,51 @@
 						<h2 id="inbox-heading">Reported transfers</h2>
 					</div>
 
-					{#if reports.length > 0}
-						<div class="filter-pills" role="group" aria-label="Filter reported transfers">
-							<button
-								type="button"
-								class="filter-pill"
-								class:active={filter === 'all'}
-								aria-pressed={filter === 'all'}
-								onclick={() => (filter = 'all')}
-								>All <span class="tabular">{reports.length}</span></button
-							>
-
-							<button
-								type="button"
-								class="filter-pill"
-								class:active={filter === 'pending'}
-								aria-pressed={filter === 'pending'}
-								onclick={() => (filter = 'pending')}
-							>
-								Waiting <span class="tabular">{pendingCount}</span>
-							</button>
-							<button
-								type="button"
-								class="filter-pill"
-								class:active={filter === 'confirmed'}
-								aria-pressed={filter === 'confirmed'}
-								onclick={() => (filter = 'confirmed')}
-							>
-								Confirmed <span class="tabular">{confirmedReports.length}</span>
-							</button>
-							{#if otherReports.length > 0}
+					<div class="inbox-controls">
+						<VerificationWalkthrough />
+						{#if reports.length > 0}
+							<div class="filter-pills" role="group" aria-label="Filter reported transfers">
 								<button
 									type="button"
 									class="filter-pill"
-									class:active={filter === 'other'}
-									aria-pressed={filter === 'other'}
-									onclick={() => (filter = 'other')}
+									class:active={filter === 'all'}
+									aria-pressed={filter === 'all'}
+									onclick={() => (filter = 'all')}
+									>All <span class="tabular">{reports.length}</span></button
 								>
-									Closed / not found <span class="tabular">{otherReports.length}</span>
+
+								<button
+									type="button"
+									class="filter-pill"
+									class:active={filter === 'pending'}
+									aria-pressed={filter === 'pending'}
+									onclick={() => (filter = 'pending')}
+								>
+									Waiting <span class="tabular">{pendingCount}</span>
 								</button>
-							{/if}
-						</div>
-					{/if}
+								<button
+									type="button"
+									class="filter-pill"
+									class:active={filter === 'confirmed'}
+									aria-pressed={filter === 'confirmed'}
+									onclick={() => (filter = 'confirmed')}
+								>
+									Confirmed <span class="tabular">{confirmedReports.length}</span>
+								</button>
+								{#if otherReports.length > 0}
+									<button
+										type="button"
+										class="filter-pill"
+										class:active={filter === 'other'}
+										aria-pressed={filter === 'other'}
+										onclick={() => (filter = 'other')}
+									>
+										Closed / not found <span class="tabular">{otherReports.length}</span>
+									</button>
+								{/if}
+							</div>
+						{/if}
+					</div>
 				</div>
 
 				{#if reports.length === 0}
@@ -735,6 +739,13 @@
 		align-items: flex-end;
 		justify-content: space-between;
 		gap: var(--space-3);
+	}
+
+	.inbox-controls {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 10px;
 	}
 
 	h2 {

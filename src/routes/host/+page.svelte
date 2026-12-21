@@ -8,6 +8,9 @@
 	 */
 	import { browser } from '$app/env';
 	import { resolve } from '$app/paths';
+	import HostAnalyticsPanel, {
+		type AnalyticsCampaignOption
+	} from '#lib/components/HostAnalyticsPanel.svelte';
 	import HostSignIn from '#lib/components/HostSignIn.svelte';
 	import HostProfileCard from '#lib/components/HostProfileCard.svelte';
 	import HostVerification from '#lib/components/HostVerification.svelte';
@@ -161,6 +164,24 @@
 		protoCampaigns = [...sessionItems, rainbowCard];
 	});
 
+	const analyticsCampaigns = $derived<AnalyticsCampaignOption[]>(
+		live
+			? campaigns.map((c) => ({
+					slug: c.slug,
+					title: c.title,
+					receivedCents: Math.round(c.received * 100),
+					goalCents: Math.round(c.goal * 100),
+					statusLabel: statusOf(c).label
+				}))
+			: protoCampaigns.map((c) => ({
+					slug: c.slug,
+					title: c.title,
+					receivedCents: Math.round(c.received * 100),
+					goalCents: Math.round(c.goal * 100),
+					pendingCount: c.pendingCount
+				}))
+	);
+
 	async function signOut() {
 		await hostSignOut();
 		await refreshSession();
@@ -203,6 +224,10 @@
 				<strong>Browser prototype mode:</strong> drafts you start live locally on this device, and you
 				can test the full transfer-confirmation cockpit on Rainbow or any draft below.
 			</div>
+
+			{#if analyticsCampaigns.length > 0}
+				<HostAnalyticsPanel campaigns={analyticsCampaigns} />
+			{/if}
 
 			<ul class="campaign-list">
 				{#each protoCampaigns as c (c.slug)}
@@ -276,6 +301,8 @@
 							<a class="pill-primary" href={resolve('start')}>Start your first ChipIn</a>
 						</section>
 					{:else}
+						<HostAnalyticsPanel campaigns={analyticsCampaigns} />
+
 						<ul class="campaign-list">
 							{#each campaigns as c (c.slug)}
 								<li class="campaign-card">
