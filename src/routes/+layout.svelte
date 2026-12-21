@@ -17,10 +17,9 @@
 		const path = page.url.pathname;
 		if (route) pageview({ route, path });
 
-		// Remove postbuild homepage tags once Svelte owns <svelte:head>; keep the
-		// homepage JSON-LD only while on '/'.
+		// Remove postbuild homepage tags once Svelte owns <svelte:head>; the homepage
+		// component re-renders its own canonical link and JSON-LD script whenever mounted.
 		for (const el of document.head.querySelectorAll('[data-home-aeo]')) {
-			if (el.tagName === 'SCRIPT' && route === '/') continue;
 			el.remove();
 		}
 	});

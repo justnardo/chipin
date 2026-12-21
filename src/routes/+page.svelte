@@ -35,7 +35,7 @@
 	import { photoAlt, photoSrc, type PrototypePhotoId } from '#lib/prototype/photos.ts';
 	import { dataMode, loadListedCampaigns, type CardCampaign } from '#lib/data/index.ts';
 	import faqs from '#lib/faqs.json';
-	import { SITE_URL } from '#lib/seo.ts';
+	import { SITE_URL, buildHomepageStructuredData, jsonLdScript } from '#lib/seo.ts';
 
 	const appIconId = $props.id();
 	const live = dataMode === 'live';
@@ -279,6 +279,7 @@
 	] as const;
 
 	const RING_C = 2 * Math.PI * 58;
+	const homepageStructuredData = buildHomepageStructuredData();
 </script>
 
 <svelte:head>
@@ -288,6 +289,8 @@
 		content="Raise money with your people, straight to your own Bahamian bank. Free fundraising pages for medical bills, funerals, churches, schools and storm relief."
 	/>
 	<link rel="canonical" href={`${SITE_URL}/`} />
+	<!-- eslint-disable-next-line svelte/no-at-html-tags -->
+	{@html jsonLdScript(homepageStructuredData)}
 </svelte:head>
 
 <SiteHeader
