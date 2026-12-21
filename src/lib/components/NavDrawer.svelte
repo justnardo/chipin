@@ -374,9 +374,9 @@
 				</div>
 			{:else}
 				<div class="pair">
-					<a class="sign-in" href={resolve('host')} onclick={close}>Sign in / Sign up</a>
-
 					<a class="start" href={resolve('start')} onclick={close}>Start a ChipIn</a>
+
+					<a class="sign-in" href={resolve('host')} onclick={close}>Sign in / Sign up</a>
 				</div>
 				<p class="fine">Free to start · No account needed to chip in.</p>
 			{/if}
@@ -1019,15 +1019,15 @@
 	.bottom {
 		display: grid;
 		gap: 10px;
-		padding: var(--space-4);
+		padding: var(--space-4) var(--space-4) max(var(--space-4), env(safe-area-inset-bottom));
 		border-top: 1px solid var(--line);
 		background: var(--surface);
 	}
 
 	.pair {
 		display: grid;
-		grid-template-columns: 1fr 1.35fr;
-		gap: 10px;
+		grid-template-columns: 1fr;
+		gap: 8px;
 	}
 
 	.pair.solo {
@@ -1037,14 +1037,17 @@
 	.start,
 	.sign-in {
 		display: inline-flex;
+		width: 100%;
 		min-height: 48px;
 		align-items: center;
 		justify-content: center;
-		padding: 0 var(--space-4);
+		padding: 10px var(--space-4);
 		border-radius: var(--radius-full);
 		font-size: var(--text-sm);
 		font-weight: 700;
+		text-align: center;
 		text-decoration: none;
+		white-space: nowrap;
 		transition:
 			background-color var(--dur-fast) var(--ease),
 			border-color var(--dur-fast) var(--ease);
