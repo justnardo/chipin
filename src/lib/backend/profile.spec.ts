@@ -143,3 +143,68 @@ describe('uploadAvatar', () => {
 		expect(log.at(-1)).toMatch(/^remove:avatars:/);
 	});
 });
+
+describe('social handles', () => {
+	it('turns pasted links and @names into bare handles', () => {
+		expect(profile.cleanHandle('instagram', 'https://www.instagram.com/bainreads/?hl=en')).toBe(
+			'bainreads'
+		);
+		expect(profile.cleanHandle('instagram', '@bainreads')).toBe('bainreads');
+		expect(profile.cleanHandle('tiktok', 'tiktok.com/@bain.reads')).toBe('bain.reads');
+		expect(profile.cleanHandle('facebook', 'https://m.facebook.com/BainTownReads')).toBe(
+			'BainTownReads'
+		);
+		expect(profile.cleanHandle('website', 'bainreads.org')).toBe('https://bainreads.org');
+		expect(profile.cleanHandle('website', 'http://bainreads.org')).toBe('https://bainreads.org');
+		expect(profile.cleanHandle('instagram', '   ')).toBe('');
+	});
+
+	it('builds links only to the network named', () => {
+		expect(profile.socialUrl('tiktok', 'bain.reads')).toBe('https://tiktok.com/@bain.reads');
+		expect(profile.socialUrl('website', 'javascript:alert(1)')).toBe('');
+		expect(profile.socialUrl('instagram', '')).toBe('');
+	});
+
+	it('refuses odd handles and non-https sites', () => {
+		const base = { displayName: 'Keisha', bio: '', kind: 'person' as const };
+		const socials = { instagram: '', facebook: '', tiktok: '', website: '' };
+		expect(profile.checkProfile({ ...base, socials: { ...socials, instagram: 'a b/c' } })).toMatch(
+			/Instagram/
+		);
+		expect(
+			profile.checkProfile({ ...base, socials: { ...socials, website: 'ftp://x.org' } })
+		).toMatch(/https/);
+		expect(profile.checkProfile({ ...base, causeTags: ['a', 'b', 'c', 'd'] })).toMatch(/up to 3/);
+		expect(profile.checkProfile({ ...base, socials })).toBe('');
+	});
+});
+
+describe('badges and activity', () => {
+	it('keeps known badges in a fixed order', () => {
+		const p = profile.mapPublicProfile({
+			id: 'x',
+			display_name: 'Keisha',
+			bio: '',
+			kind: 'person',
+			avatar_path: null,
+			verified: true,
+			badges: [
+				{ id: 'keeps_updated', earned_at: '2026-12-10' },
+				{ id: 'made_up', earned_at: '2026-12-01' },
+				{ id: 'verified', earned_at: '2026-12-02' }
+			]
+		});
+		expect(p.badges.map((b) => b.id)).toEqual(['verified', 'keeps_updated']);
+		expect(p.socials.website).toBe('');
+	});
+
+	it('drops activity it does not understand', () => {
+		const items = profile.mapActivity([
+			{ kind: 'started', at: '2026-12-01', slug: 'a', title: 'A', pct: null, detail: null },
+			{ kind: 'gift', at: '2026-12-02', slug: 'a', title: 'A', pct: null, detail: 'secret' },
+			{ kind: 'verified', at: '2026-12-03', slug: null, title: null, pct: null, detail: null }
+		]);
+		expect(items.map((i) => i.kind)).toEqual(['started', 'verified']);
+		expect(items[1].slug).toBe('');
+	});
+});

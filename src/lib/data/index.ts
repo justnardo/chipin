@@ -815,7 +815,36 @@ export function hostProfileId(c: { hostId?: string; hostName: string }): string 
 export type HostProfilePage = {
 	profile: profile.PublicHostProfile;
 	campaigns: CardCampaign[];
+	activity: profile.ActivityItem[];
 };
+
+export type { ActivityItem, Badge, BadgeId, FollowedHost, Socials } from '#lib/backend/profile.ts';
+export {
+	BADGE_IDS,
+	CAUSE_TAGS_MAX,
+	TAGLINE_MAX,
+	cleanHandle,
+	socialUrl
+} from '#lib/backend/profile.ts';
+
+/**
+ * A prototype profile reads like a real one: its activity and badges come from
+ * the example campaigns, so the page can be previewed without a database.
+ */
+function prototypeActivity(campaigns: CardCampaign[]): profile.ActivityItem[] {
+	const items: profile.ActivityItem[] = [];
+	for (const c of campaigns) {
+		const start = c.createdAt || new Date().toISOString();
+		items.push({ kind: 'started', at: start, slug: c.slug, title: c.title, pct: null, detail: '' });
+		const pct = c.goal > 0 ? (c.received / c.goal) * 100 : 0;
+		for (const m of [25, 50, 75, 100]) {
+			if (pct < m) break;
+			const at = new Date(new Date(start).getTime() + m * 3_600_000 * 6).toISOString();
+			items.push({ kind: 'milestone', at, slug: c.slug, title: c.title, pct: m, detail: '' });
+		}
+	}
+	return items.sort((a, b) => b.at.localeCompare(a.at));
+}
 
 /** The public profile page, or null when there is nothing public to show. */
 export async function loadHostProfile(id: string): Promise<HostProfilePage | null> {
@@ -836,16 +865,59 @@ export async function loadHostProfile(id: string): Promise<HostProfilePage | nul
 				verified: false,
 				memberSince: first.createdAt,
 				raisedCents: campaigns.reduce((sum, c) => sum + c.attestedCents, 0),
-				campaignCount: campaigns.length
+				campaignCount: campaigns.length,
+				goalsReached: campaigns.filter((c) => c.goal > 0 && c.received >= c.goal).length,
+				tagline: '',
+				causeTags: [...new Set(campaigns.map((c) => String(c.category)))].slice(0, 3),
+				socials: { instagram: '', facebook: '', tiktok: '', website: '' },
+				followerCount: 0,
+				badges: [
+					{ id: 'first_campaign', earnedAt: first.createdAt },
+					...(campaigns.some((c) => c.goal > 0 && c.received >= c.goal)
+						? [{ id: 'goal_reached' as const, earnedAt: first.createdAt }]
+						: [])
+				]
 			},
-			campaigns
+			campaigns,
+			activity: prototypeActivity(campaigns)
 		};
 	}
 	const db = supabase();
 	const found = await profile.fetchPublicProfile(db, id);
 	if (!found) return null;
-	const campaigns = (await live.fetchHostPublicCampaigns(db, id)).map(toCard);
-	return { profile: found, campaigns };
+	const [campaigns, activity] = await Promise.all([
+		live.fetchHostPublicCampaigns(db, id).then((list) => list.map(toCard)),
+		profile.fetchActivity(db, id).catch(() => [])
+	]);
+	return { profile: found, campaigns, activity };
+}
+
+/**
+ * Asks ChipIn to email this person when the host starts a new campaign. They
+ * confirm by email first. The prototype only pretends.
+ */
+export async function followHostByEmail(
+	hostId: string,
+	email: string
+): Promise<{ value: profile.FollowResult | null; error: string }> {
+	if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim()))
+		return { value: null, error: 'Enter an email address like name@example.com.' };
+	if (!liveMode) return { value: 'check_email', error: '' };
+	try {
+		return { value: await profile.followHost(supabase(), hostId, email), error: '' };
+	} catch (err) {
+		return { value: null, error: friendlyMessage(err) };
+	}
+}
+
+export async function confirmFollowLink(token: string): Promise<profile.FollowedHost | null> {
+	if (!liveMode || !token) return null;
+	return profile.confirmFollow(supabase(), token);
+}
+
+export async function stopFollowingLink(token: string): Promise<profile.FollowedHost | null> {
+	if (!liveMode || !token) return null;
+	return profile.unfollowHost(supabase(), token);
 }
 
 /** The signed-in host's profile with menu counts; null when signed out or in the prototype. */

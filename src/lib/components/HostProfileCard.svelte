@@ -10,12 +10,17 @@
 	import { resolve } from '$app/paths';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import Field from '#lib/components/Field.svelte';
+	import { CATEGORIES } from '#lib/categories.ts';
 	import {
 		BIO_MAX,
+		CAUSE_TAGS_MAX,
+		TAGLINE_MAX,
+		cleanHandle,
 		removeMyPhoto,
 		saveMyProfile,
 		setMyPhoto,
-		type HostKind
+		type HostKind,
+		type Socials
 	} from '#lib/data/index.ts';
 	import { refreshSession, session } from '#lib/session.svelte.ts';
 
@@ -25,6 +30,14 @@
 	let name = $state('');
 	let bio = $state('');
 	let kind = $state<HostKind>('person');
+	let tagline = $state('');
+	let causeTags = $state<string[]>([]);
+	let socials = $state<Socials>({ instagram: '', facebook: '', tiktok: '', website: '' });
+
+	function toggleCause(id: string) {
+		if (causeTags.includes(id)) causeTags = causeTags.filter((t) => t !== id);
+		else if (causeTags.length < CAUSE_TAGS_MAX) causeTags = [...causeTags, id];
+	}
 	let saving = $state(false);
 	let photoBusy = $state(false);
 	let error = $state('');
@@ -36,6 +49,9 @@
 		name = me.displayName;
 		bio = me.bio;
 		kind = me.kind;
+		tagline = me.tagline;
+		causeTags = [...me.causeTags];
+		socials = { ...me.socials };
 		error = '';
 		notice = '';
 		editing = true;
@@ -45,7 +61,19 @@
 		event.preventDefault();
 		if (saving) return;
 		saving = true;
-		error = await saveMyProfile({ displayName: name, bio, kind });
+		error = await saveMyProfile({
+			displayName: name,
+			bio,
+			kind,
+			tagline,
+			causeTags,
+			socials: {
+				instagram: cleanHandle('instagram', socials.instagram),
+				facebook: cleanHandle('facebook', socials.facebook),
+				tiktok: cleanHandle('tiktok', socials.tiktok),
+				website: cleanHandle('website', socials.website)
+			}
+		});
 		saving = false;
 		if (error) return;
 		await refreshSession();
@@ -174,6 +202,57 @@
 						placeholder="We’re neighbours in Bain Town running a Saturday reading circle for children."
 					></textarea>
 				</Field>
+				<Field
+					label="What you care about"
+					hint={`One line under your name. ${tagline.trim().length} of ${TAGLINE_MAX}`}
+				>
+					<input
+						type="text"
+						bind:value={tagline}
+						maxlength={TAGLINE_MAX}
+						placeholder="Books for every child in Bain Town."
+					/>
+				</Field>
+				<fieldset class="causes">
+					<legend>Your causes <span>(pick up to {CAUSE_TAGS_MAX})</span></legend>
+					<div class="chips">
+						{#each CATEGORIES as c (c.id)}
+							<button
+								type="button"
+								class="chip"
+								class:on={causeTags.includes(c.id)}
+								aria-pressed={causeTags.includes(c.id)}
+								disabled={!causeTags.includes(c.id) && causeTags.length >= CAUSE_TAGS_MAX}
+								onclick={() => toggleCause(c.id)}>{c.label}</button
+							>
+						{/each}
+					</div>
+				</fieldset>
+				<fieldset class="socials">
+					<legend>Where people can find you <span>(optional)</span></legend>
+					<p class="hint">
+						Links help donors check you are who you say. Paste a link or type your name.
+					</p>
+					<div class="social-grid">
+						<Field label="Instagram">
+							<input type="text" bind:value={socials.instagram} placeholder="@yourname" />
+						</Field>
+						<Field label="Facebook page">
+							<input type="text" bind:value={socials.facebook} placeholder="YourPageName" />
+						</Field>
+						<Field label="TikTok">
+							<input type="text" bind:value={socials.tiktok} placeholder="@yourname" />
+						</Field>
+						<Field label="Website">
+							<input
+								type="url"
+								bind:value={socials.website}
+								placeholder="https://example.com"
+								inputmode="url"
+							/>
+						</Field>
+					</div>
+				</fieldset>
 				<div class="edit-actions">
 					<button type="submit" class="primary" disabled={saving}
 						>{saving ? 'Saving…' : 'Save profile'}</button
@@ -256,6 +335,84 @@
 
 	.ok {
 		color: var(--aqua-deep);
+	}
+
+	.causes,
+	.socials {
+		display: grid;
+		gap: var(--space-2);
+		margin: 0;
+		padding: 0;
+		border: 0;
+	}
+
+	.causes legend,
+	.socials legend {
+		margin-bottom: var(--space-2);
+		font-size: var(--text-sm);
+		font-weight: 700;
+	}
+
+	.causes legend span,
+	.socials legend span,
+	.hint {
+		color: var(--ink-60);
+		font-weight: 500;
+	}
+
+	.hint {
+		margin: 0;
+		font-size: var(--text-sm);
+	}
+
+	.chips {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+	}
+
+	.chip {
+		min-height: 38px;
+		padding: 0 14px;
+		border: 1.5px solid var(--line);
+		border-radius: var(--radius-full);
+		color: var(--ink);
+		background: var(--surface);
+		font: inherit;
+		font-size: var(--text-sm);
+		font-weight: 600;
+		cursor: pointer;
+		transition:
+			border-color var(--dur-fast) var(--ease),
+			background-color var(--dur-fast) var(--ease);
+	}
+
+	.chip:hover:not(:disabled) {
+		border-color: var(--aqua-deep);
+		background: var(--aqua-tint);
+	}
+
+	.chip.on {
+		border-color: var(--aqua-deep);
+		color: var(--aqua-deep);
+		background: var(--aqua-tint);
+		font-weight: 800;
+	}
+
+	.chip:disabled {
+		opacity: 0.45;
+		cursor: not-allowed;
+	}
+
+	.social-grid {
+		display: grid;
+		gap: var(--space-3);
+	}
+
+	@media (min-width: 640px) {
+		.social-grid {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
 	}
 
 	.bio {
