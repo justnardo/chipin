@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { browser } from '$app/env';
+	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import AttestationRow from '#lib/components/AttestationRow.svelte';
@@ -11,6 +12,7 @@
 	import UpdateFeed from '#lib/components/UpdateFeed.svelte';
 	import HostSignIn from '#lib/components/HostSignIn.svelte';
 	import HostInsightsCard from '#lib/components/HostInsightsCard.svelte';
+	import ManageCampaignCard from '#lib/components/ManageCampaignCard.svelte';
 	import ScreenshotChecks from '#lib/components/ScreenshotChecks.svelte';
 	import CohostsCard from '#lib/components/CohostsCard.svelte';
 	import TeamPagesCard from '#lib/components/TeamPagesCard.svelte';
@@ -41,9 +43,17 @@
 	let reports = $state<ReportView[]>([]);
 	let insights = $state<CampaignInsights>({ views: 0, shares: 0 });
 	let updateCount = $state(0);
+	let manageEditing = $state(false);
 	let access = $state<'loading' | 'ok' | 'signed_out' | 'not_yours' | 'missing' | 'error'>(
 		'loading'
 	);
+
+	function openManageEdit() {
+		manageEditing = true;
+		document
+			.getElementById('manage-campaign')
+			?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+	}
 
 	type ReportFilter = 'all' | 'pending' | 'confirmed' | 'other';
 	let filter = $state<ReportFilter>('all');
@@ -240,6 +250,11 @@
 				</div>
 
 				<div class="head-actions">
+					{#if campaign.role !== 'cohost' && campaign.status !== 'withdrawn' && campaign.status !== 'closed' && (live || campaign.source === 'session')}
+						<button type="button" class="pill-secondary sm" onclick={openManageEdit}>
+							Edit fundraiser
+						</button>
+					{/if}
 					<a class="pill-secondary sm" href={resolve('/c/[slug]', { slug: campaign.slug })}>
 						View campaign page
 					</a>
@@ -464,6 +479,20 @@
 					/>
 				{/if}
 			</div>
+
+			{#if campaign.role !== 'cohost'}
+				<ManageCampaignCard
+					{campaign}
+					bind:editing={manageEditing}
+					onupdate={(updated) => {
+						campaign = updated;
+					}}
+					onstatuschange={(nextStatus) => {
+						if (campaign) campaign = { ...campaign, status: nextStatus };
+					}}
+					ondelete={() => goto(resolve('host'))}
+				/>
+			{/if}
 
 			<div id="host-updates">
 				<UpdateFeed

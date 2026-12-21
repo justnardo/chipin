@@ -9,6 +9,7 @@
  */
 
 import type { SupabaseClient, User } from '@supabase/supabase-js';
+import type { CampaignCategory, CampaignIsland } from '#lib/prototype/campaigns.ts';
 import type { HostAction } from '#lib/prototype/reports.ts';
 import { PROOF_BUCKET } from './config';
 import { endOfDayInNassau } from '#lib/deadline.ts';
@@ -630,6 +631,52 @@ export async function createCampaign(
 	});
 	await call(db, 'host_submit_campaign', { p_campaign_id: current.id });
 	return { id: current.id, slug: current.slug };
+}
+
+export type CampaignDetailsPatch = {
+	title: string;
+	story: string;
+	category: CampaignCategory;
+	island: CampaignIsland;
+	location: string;
+	hostDisplayName: string;
+	/** Only updated while the campaign is still a draft or rejected (locked once live). */
+	goalCents?: number;
+};
+
+export async function updateCampaignDetails(
+	db: Db,
+	campaignId: string,
+	patch: CampaignDetailsPatch
+): Promise<void> {
+	const fields: Record<string, unknown> = {
+		title: patch.title.trim(),
+		story: patch.story.trim(),
+		category: patch.category,
+		island: patch.island,
+		location: patch.location.trim(),
+		host_display_name: patch.hostDisplayName.trim()
+	};
+	if (patch.goalCents !== undefined) {
+		fields.goal_cents = patch.goalCents;
+	}
+	const { error } = await db.from('campaigns').update(fields).eq('id', campaignId);
+	if (error) throw toChipInError(error);
+}
+
+export type HostStatusTarget = 'paused' | 'withdrawn' | 'closed';
+
+export async function setHostCampaignStatus(
+	db: Db,
+	campaignId: string,
+	to: HostStatusTarget,
+	reason: string
+): Promise<string> {
+	return call<string>(db, 'host_set_campaign_status', {
+		p_campaign_id: campaignId,
+		p_to: to,
+		p_reason: reason.trim()
+	});
 }
 
 export async function fetchMyCampaigns(db: Db, userId: string): Promise<LiveCampaign[]> {
