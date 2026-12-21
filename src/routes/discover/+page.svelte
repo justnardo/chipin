@@ -21,6 +21,8 @@
 		type PrototypeCampaign
 	} from '#lib/prototype/campaigns.ts';
 	import { dataMode, loadListedCampaigns, type CardCampaign } from '#lib/data/index.ts';
+	import { hasExamples, withExamples } from '#lib/examples.ts';
+	import ExampleNotice from '#lib/components/ExampleNotice.svelte';
 	import { campaignAttestedCents, loadReports } from '#lib/prototype/reports.ts';
 
 	/**
@@ -54,6 +56,7 @@
 		hostVerified: boolean;
 		hostVerifiedKind: 'person' | 'organisation';
 		endsAt: string | undefined;
+		example: boolean;
 	};
 
 	function toCard(entry: CardCampaign): Card {
@@ -67,14 +70,16 @@
 			imageAlt: entry.coverAlt,
 			received: entry.received,
 			goal: entry.goal,
-			href: entry.hasPage ? resolve('/c/[slug]', { slug: entry.slug }) : undefined,
+			href:
+				entry.hasPage && !entry.example ? resolve('/c/[slug]', { slug: entry.slug }) : undefined,
 			island: campaignIsland(entry),
 			hostName: entry.hostName,
 			hostAvatar: entry.hostAvatar ?? '',
 			hostKind: entry.hostKind ?? 'person',
 			hostVerified: entry.hostVerified === true,
 			hostVerifiedKind: entry.hostVerifiedKind ?? 'person',
-			endsAt: entry.endsAt
+			endsAt: entry.endsAt,
+			example: entry.example === true
 		};
 	}
 
@@ -87,7 +92,8 @@
 		if (!browser) return;
 
 		loadListedCampaigns()
-			.then((list) => (featured = list.map(toCard)))
+			// Until there are enough real fundraisers, labelled examples fill the page.
+			.then((list) => (featured = (live ? withExamples(list) : list).map(toCard)))
 			.catch(() => (loadError = true))
 			.finally(() => (loaded = true));
 	});
@@ -221,7 +227,9 @@
 	);
 
 	const spotlight = $derived(
-		!hasActiveFilters ? (featured.find((c) => Boolean(c.href)) ?? featured[0] ?? null) : null
+		!hasActiveFilters
+			? (featured.find((c) => Boolean(c.href)) ?? (live ? null : (featured[0] ?? null)))
+			: null
 	);
 
 	const gridItems = $derived(
@@ -516,6 +524,9 @@
 				</div>
 			</div>
 		{:else}
+			{#if live && hasExamples(filtered)}
+				<ExampleNotice />
+			{/if}
 			{#if spotlight}
 				<article class="spotlight-card" aria-label="Featured fundraiser">
 					<div class="spotlight-media">

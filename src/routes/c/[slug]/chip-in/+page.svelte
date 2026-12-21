@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ConsentNote from '#lib/components/ConsentNote.svelte';
 	import { browser } from '$app/env';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
@@ -698,6 +699,7 @@
 							{submitting ? 'Sending…' : 'Send to the host'}
 						</button>
 						<p class="fine">Only the host sees your screenshot and transfer reference.</p>
+						<ConsentNote lead="By sending this you agree to ChipIn’s" />
 					</div>
 				</section>
 			{:else}
