@@ -7,6 +7,7 @@
 	 * Organisation / Church / Group. No passwords to forget or reuse; donors
 	 * never see a host's email.
 	 */
+	import ConsentNote from './ConsentNote.svelte';
 	import Field from '#lib/components/Field.svelte';
 	import { sendHostCode, verifyHostCode } from '#lib/data/index.ts';
 
@@ -201,6 +202,7 @@
 					Email me a 6-digit code →
 				{/if}
 			</button>
+			<ConsentNote />
 		</form>
 	{:else}
 		<p class="lede">

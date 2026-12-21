@@ -25,7 +25,8 @@
 		hostKind = 'person',
 		hostVerified = false,
 		hostVerifiedKind = 'person',
-		endsAt = undefined
+		endsAt = undefined,
+		example = false
 	}: {
 		title: string;
 		category: string;
@@ -43,6 +44,8 @@
 		hostVerifiedKind?: 'person' | 'organisation';
 		/** When giving closes, if the host set an end date. */
 		endsAt?: string;
+		/** A labelled showcase example: no link, no deadline, an "Example" ribbon. */
+		example?: boolean;
 	} = $props();
 
 	const deadline = $derived(deadlineLabel(endsAt));
@@ -57,7 +60,11 @@
 	const percent = $derived(goal > 0 ? Math.min(100, Math.round((received / goal) * 100)) : 0);
 </script>
 
-<article class="card flush">
+<article
+	class="card flush"
+	class:example
+	aria-label={example ? `Example fundraiser: ${title}` : undefined}
+>
 	<div class="image-wrap">
 		<!--
 			The square source keeps the whole height of the original scene; the 4:3
@@ -67,7 +74,9 @@
 		-->
 		<img src={image} alt={imageAlt} loading="lazy" width="832" height="832" />
 		<StatusChip label={categoryLabel(category)} tone="active" />
-		{#if hostVerified}
+		{#if example}
+			<span class="example-tag">Example</span>
+		{:else if hostVerified}
 			<span class="verified" class:org={hostVerifiedKind === 'organisation'}>
 				<svg viewBox="0 0 16 16" aria-hidden="true"
 					><circle cx="8" cy="8" r="7" /><path d="m4.9 8.2 2.1 2.1 4.1-4.3" /></svg
@@ -105,7 +114,9 @@
 				<span><strong>{money.format(received)}</strong> of {money.format(goal)}</span>
 				<span class="pct">{percent}%</span>
 			</p>
-			{#if deadline}
+			{#if example}
+				<p class="example-note">Example only · not accepting gifts</p>
+			{:else if deadline}
 				<p class="deadline" class:ended={deadline === 'Ended'}>
 					<svg viewBox="0 0 24 24" aria-hidden="true"
 						><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></svg
@@ -188,6 +199,39 @@
 		box-shadow: 0 1px 4px rgb(12 27 26 / 14%);
 		font-size: var(--text-xs);
 		font-weight: 700;
+	}
+
+	.example-tag {
+		position: absolute;
+		top: var(--space-3);
+		right: var(--space-3);
+		padding: 5px 12px;
+		border-radius: var(--radius-full);
+		color: var(--surface);
+		background: var(--ink);
+		box-shadow: 0 1px 4px rgb(12 27 26 / 20%);
+		font-size: var(--text-xs);
+		font-weight: 800;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+	}
+
+	.example-note {
+		margin: var(--space-2) 0 0;
+		color: var(--ink-60);
+		font-size: var(--text-xs);
+		font-weight: 700;
+	}
+
+	/* Examples are not links, so they do not lift or zoom like a real card. */
+	.card.example:hover {
+		border-color: var(--line);
+		box-shadow: none;
+		transform: none;
+	}
+
+	.card.example:hover img {
+		transform: none;
 	}
 
 	.verified svg {

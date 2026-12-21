@@ -34,6 +34,8 @@
 	import { catalogueCards } from '#lib/prototype/campaigns.ts';
 	import { photoAlt, photoSrc, type PrototypePhotoId } from '#lib/prototype/photos.ts';
 	import { dataMode, loadListedCampaigns, type CardCampaign } from '#lib/data/index.ts';
+	import { hasExamples, withExamples } from '#lib/examples.ts';
+	import ExampleNotice from '#lib/components/ExampleNotice.svelte';
 	import faqs from '#lib/faqs.json';
 	import { SITE_URL, buildHomepageStructuredData, jsonLdScript } from '#lib/seo.ts';
 
@@ -49,8 +51,9 @@
 		if (!browser || !live) return;
 
 		loadListedCampaigns()
-			.then((list) => (cards = list))
-			.catch(() => (cards = []))
+			// Until there are enough real fundraisers, labelled examples fill the grid.
+			.then((list) => (cards = withExamples(list)))
+			.catch(() => (cards = withExamples([])))
 			.finally(() => (cardsLoaded = true));
 	});
 
@@ -64,11 +67,16 @@
 		activeCategory === 'All' ? cards : cards.filter((c) => c.category === activeCategory)
 	);
 
-	const useSpotlight = $derived(activeCategory === 'All' && filteredCards.length >= 5);
+	const showingExamples = $derived(live && hasExamples(cards));
+	// The spotlight is for a real fundraiser; with examples on screen, a plain grid is honest.
+	const useSpotlight = $derived(
+		activeCategory === 'All' && filteredCards.length >= 5 && !showingExamples
+	);
 	const featured = $derived(useSpotlight ? filteredCards[0] : null);
 	const gridCards = $derived(useSpotlight ? filteredCards.slice(1, 5) : filteredCards.slice(0, 6));
 
 	function hrefFor(entry: CardCampaign): string | undefined {
+		if (entry.example) return undefined;
 		if (live) return resolve('/c/[slug]', { slug: entry.slug });
 		return entry.hasPage ? resolve('c/rainbow') : undefined;
 	}
@@ -500,7 +508,9 @@
 	<section class="section shell" id="campaigns" aria-labelledby="campaigns-heading">
 		<div class="discover-head">
 			<div>
-				<p class="eyebrow">{live ? 'Open right now' : 'Example fundraisers'}</p>
+				<p class="eyebrow">
+					{live && !showingExamples ? 'Open right now' : 'Example fundraisers'}
+				</p>
 				<h2 id="campaigns-heading">Discover fundraisers inspired by your community</h2>
 			</div>
 			<a class="see-all" href={resolve('discover')}>See all fundraisers →</a>
@@ -521,6 +531,10 @@
 					</button>
 				{/each}
 			</div>
+		{/if}
+
+		{#if showingExamples && filteredCards.some((c) => c.example)}
+			<ExampleNotice />
 		{/if}
 
 		{#if !cardsLoaded}
@@ -620,6 +634,7 @@
 							hostVerified={campaign.hostVerified}
 							hostVerifiedKind={campaign.hostVerifiedKind}
 							endsAt={campaign.endsAt}
+							example={campaign.example}
 						/>
 					{/each}
 				</div>
@@ -642,6 +657,7 @@
 						hostVerified={campaign.hostVerified}
 						hostVerifiedKind={campaign.hostVerifiedKind}
 						endsAt={campaign.endsAt}
+						example={campaign.example}
 					/>
 				{/each}
 			</div>

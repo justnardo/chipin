@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ConsentNote from './ConsentNote.svelte';
 	/**
 	 * The host's way to earn the Verified host or Verified organisation badge:
 	 * - Individual host: photo of a government ID + selfie holding it.
@@ -241,6 +242,10 @@
 					{#if error}
 						<p class="error" role="alert">{error}</p>
 					{/if}
+
+					<ConsentNote
+						lead="Your ID and selfie are deleted as soon as we have reviewed them. By sending them you agree to ChipIn’s"
+					/>
 
 					<div class="actions">
 						<button type="button" class="ghost" onclick={() => (formOpen = false)}>Cancel</button>

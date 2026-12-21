@@ -364,6 +364,8 @@ export type CardCampaign = PrototypeCampaign & {
 	hostVerified?: boolean;
 	hostVerifiedKind?: 'person' | 'organisation';
 	role?: 'owner' | 'cohost';
+	/** A made-up showcase card (see #lib/examples.ts): no page, no gifts, always labelled. */
+	example?: boolean;
 };
 
 function toCard(c: LiveCampaign): CardCampaign {
