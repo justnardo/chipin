@@ -424,6 +424,37 @@ export function saveCampaign(
 	return campaign;
 }
 
+export type PrototypeCampaignPatch = Partial<
+	Pick<
+		PrototypeCampaign,
+		'title' | 'story' | 'category' | 'island' | 'location' | 'hostName' | 'goalCents'
+	>
+>;
+
+export function updateSessionCampaign(
+	slug: string,
+	patch: PrototypeCampaignPatch
+): PrototypeCampaign | null {
+	if (slug === RAINBOW_CAMPAIGN.slug) return null;
+	const all = loadSessionCampaigns();
+	const index = all.findIndex((c) => c.slug === slug);
+	if (index === -1) return null;
+	const updated: PrototypeCampaign = { ...all[index], ...patch };
+	all[index] = updated;
+	if (!saveSessionCampaigns(all)) {
+		throw new Error('Your browser ran out of local storage space to save these changes.');
+	}
+	return updated;
+}
+
+export function deleteSessionCampaign(slug: string): boolean {
+	if (slug === RAINBOW_CAMPAIGN.slug) return false;
+	const all = loadSessionCampaigns();
+	const next = all.filter((c) => c.slug !== slug);
+	if (next.length === all.length) return false;
+	return saveSessionCampaigns(next);
+}
+
 /**
  * Cents to whole currency units, at the boundary where money is displayed.
  *

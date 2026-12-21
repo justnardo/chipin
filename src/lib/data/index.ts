@@ -26,8 +26,10 @@ import type { LiveCampaign, ReportView } from '#lib/backend/mappers.ts';
 import {
 	accountTail,
 	catalogueCards,
+	deleteSessionCampaign,
 	getCampaign,
 	saveCampaign,
+	updateSessionCampaign,
 	usableAccounts,
 	type PrototypeCampaign,
 	type ReceivingAccount
@@ -512,6 +514,71 @@ export async function createCampaign(
 	} catch (err) {
 		return { slug: '', reviewPending: true, error: friendlyMessage(err) };
 	}
+}
+
+export type { CampaignDetailsPatch, HostStatusTarget } from '#lib/backend/live.ts';
+
+export async function saveHostCampaignDetails(
+	campaign: CampaignView,
+	patch: live.CampaignDetailsPatch
+): Promise<{ campaign: CampaignView | null; error: string }> {
+	if (!liveMode) {
+		try {
+			const updated = updateSessionCampaign(campaign.slug, {
+				title: patch.title.trim(),
+				story: patch.story.trim(),
+				category: patch.category,
+				island: patch.island,
+				location: patch.location.trim(),
+				hostName: patch.hostDisplayName.trim(),
+				...(patch.goalCents !== undefined ? { goalCents: patch.goalCents } : {})
+			});
+			if (!updated) {
+				return { campaign: null, error: 'Built-in sample fundraisers cannot be edited.' };
+			}
+			return { campaign: fromPrototype(updated), error: '' };
+		} catch (err) {
+			return { campaign: null, error: friendlyMessage(err) };
+		}
+	}
+	if (!campaign.id) return { campaign: null, error: 'Campaign could not be found.' };
+	try {
+		await live.updateCampaignDetails(supabase(), campaign.id, patch);
+		const next: CampaignView = {
+			...campaign,
+			title: patch.title.trim(),
+			story: patch.story.trim(),
+			category: patch.category,
+			island: patch.island,
+			location: patch.location.trim(),
+			hostName: patch.hostDisplayName.trim(),
+			...(patch.goalCents !== undefined ? { goalCents: patch.goalCents } : {})
+		};
+		return { campaign: next, error: '' };
+	} catch (err) {
+		return { campaign: null, error: friendlyMessage(err) };
+	}
+}
+
+export async function changeHostCampaignStatus(
+	campaignId: string,
+	to: live.HostStatusTarget,
+	reason: string
+): Promise<{ status: string; error: string }> {
+	if (!liveMode) {
+		return { status: '', error: 'Status changes are only available on live fundraisers.' };
+	}
+	try {
+		const status = await live.setHostCampaignStatus(supabase(), campaignId, to, reason);
+		return { status, error: '' };
+	} catch (err) {
+		return { status: '', error: friendlyMessage(err) };
+	}
+}
+
+export function removePrototypeCampaign(slug: string): boolean {
+	if (liveMode) return false;
+	return deleteSessionCampaign(slug);
 }
 
 export async function isAdmin(): Promise<boolean> {
