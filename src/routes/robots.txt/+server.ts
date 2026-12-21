@@ -1,4 +1,4 @@
-import { liveMode } from '#lib/backend/config.ts';
+import { PUBLIC_SUPABASE_PUBLISHABLE_KEY, PUBLIC_SUPABASE_URL } from '$app/env/public';
 import type { RequestHandler } from './$types';
 
 const SITE_URL = 'https://www.chipin242.com';
@@ -42,8 +42,12 @@ function buildLiveRobots(): string {
 	);
 }
 
+const isLiveBuild =
+	(PUBLIC_SUPABASE_URL ?? '').trim().length > 0 &&
+	(PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? '').trim().length > 0;
+
 export const GET: RequestHandler = () => {
-	const body = liveMode ? buildLiveRobots() : PROTOTYPE_ROBOTS;
+	const body = isLiveBuild ? buildLiveRobots() : PROTOTYPE_ROBOTS;
 	return new Response(body, {
 		status: 200,
 		headers: {
