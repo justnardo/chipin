@@ -25,7 +25,8 @@
 	let { mode }: { mode: 'confirm' | 'stop' } = $props();
 
 	const token = $derived(page.url.searchParams.get('t') ?? '');
-	let phase = $state<'ready' | 'busy' | 'done' | 'bad'>('ready');
+	/** `bad`: the link was used or expired. `failed`: the request itself failed, so retry. */
+	let phase = $state<'ready' | 'busy' | 'done' | 'bad' | 'failed'>('ready');
 	let host = $state<FollowedHost | null>(null);
 	/** Face, mission and campaigns for the celebration; the page works without them. */
 	let profile = $state<HostProfilePage | null>(null);
@@ -45,7 +46,8 @@
 				profile = await loadHostProfile(host.hostId).catch(() => null);
 			}
 		} catch {
-			phase = 'bad';
+			// Offline or a server error: nothing changed, so never claim it did.
+			phase = 'failed';
 		}
 	}
 </script>
@@ -144,8 +146,21 @@
 					? 'Tap below and ChipIn will email you when this host starts a new campaign.'
 					: 'Tap below and ChipIn will stop emailing you about this host.'}
 			</p>
+			{#if phase === 'failed'}
+				<p class="failed" role="alert">
+					{mode === 'confirm'
+						? 'That didn’t go through, so you’re not following yet. Check your connection and try again.'
+						: 'That didn’t go through, so the emails haven’t stopped yet. Check your connection and try again.'}
+				</p>
+			{/if}
 			<button type="button" class="btn" onclick={go} disabled={phase === 'busy'}>
-				{phase === 'busy' ? 'One moment…' : mode === 'confirm' ? 'Yes, follow' : 'Stop emails'}
+				{phase === 'busy'
+					? 'One moment…'
+					: phase === 'failed'
+						? 'Try again'
+						: mode === 'confirm'
+							? 'Yes, follow'
+							: 'Stop emails'}
 			</button>
 		{/if}
 	</section>
@@ -223,6 +238,12 @@
 
 	.btn:hover:not(:disabled) {
 		background: var(--gold-deep);
+	}
+
+	.failed {
+		color: var(--status-dispute);
+		font-size: var(--text-sm);
+		font-weight: 600;
 	}
 
 	/* ---- The celebration ------------------------------------------------- */
