@@ -34,6 +34,7 @@
 	import { catalogueCards } from '#lib/prototype/campaigns.ts';
 	import { photoAlt, photoSrc, type PrototypePhotoId } from '#lib/prototype/photos.ts';
 	import { dataMode, loadListedCampaigns, type CardCampaign } from '#lib/data/index.ts';
+	import { SITE_URL, jsonLdScript } from '#lib/seo.ts';
 
 	const appIconId = $props.id();
 	const live = dataMode === 'live';
@@ -343,6 +344,59 @@
 	];
 
 	const RING_C = 2 * Math.PI * 58;
+
+	const structuredData = {
+		'@context': 'https://schema.org',
+		'@graph': [
+			{
+				'@type': 'Organization',
+				'@id': `${SITE_URL}/#organization`,
+				name: 'ChipIn',
+				url: `${SITE_URL}/`,
+				logo: `${SITE_URL}/icons/icon-512.png`,
+				email: 'hello@chipin242.com',
+				areaServed: {
+					'@type': 'Country',
+					name: 'The Bahamas'
+				},
+				description:
+					'Non-custodial community fundraising platform for The Bahamas with a 0% platform fee. Supporters transfer directly from their Bahamian bank to the host’s bank account.'
+			},
+			{
+				'@type': 'WebSite',
+				'@id': `${SITE_URL}/#website`,
+				url: `${SITE_URL}/`,
+				name: 'ChipIn',
+				description: 'Direct community fundraising for The Bahamas — 0% platform fee.',
+				publisher: { '@id': `${SITE_URL}/#organization` }
+			},
+			{
+				'@type': 'WebApplication',
+				name: 'ChipIn',
+				url: `${SITE_URL}/`,
+				applicationCategory: 'FinanceApplication',
+				operatingSystem: 'Web, iOS, Android',
+				offers: {
+					'@type': 'Offer',
+					price: '0',
+					priceCurrency: 'BSD'
+				},
+				description:
+					'Start a free community fundraiser in The Bahamas. Supporters send straight from RBC, CIBC, Scotiabank, Fidelity, Bank of The Bahamas, or Commonwealth Bank to the host’s account with 0% platform fee.'
+			},
+			{
+				'@type': 'FAQPage',
+				mainEntity: faqs.map((item) => ({
+					'@type': 'Question',
+					name: item.question,
+					acceptedAnswer: {
+						'@type': 'Answer',
+						text: item.answer
+					}
+				}))
+			}
+		]
+	};
 </script>
 
 <svelte:head>
@@ -351,6 +405,9 @@
 		name="description"
 		content="Raise money with your people, straight to your own Bahamian bank. Free fundraising pages for medical bills, funerals, churches, schools and storm relief."
 	/>
+	<link rel="canonical" href={`${SITE_URL}/`} />
+	<!-- eslint-disable-next-line svelte/no-at-html-tags -->
+	{@html jsonLdScript(structuredData)}
 </svelte:head>
 
 <SiteHeader

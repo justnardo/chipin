@@ -292,6 +292,7 @@
 		name="description"
 		content="Explore Bahamian fundraisers by cause or island, and send money straight from your bank to the host with 0% platform fees."
 	/>
+	<link rel="canonical" href="https://www.chipin242.com/discover" />
 </svelte:head>
 
 <SiteHeader />

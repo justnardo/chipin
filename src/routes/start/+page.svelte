@@ -550,6 +550,7 @@
 		name="description"
 		content="Start a free ChipIn fundraiser in five minutes. Supporters send money straight from their Bahamian bank to yours — 0% platform fees."
 	/>
+	<link rel="canonical" href="https://www.chipin242.com/start" />
 </svelte:head>
 
 {#if !live}

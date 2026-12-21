@@ -50,6 +50,7 @@
 		name="description"
 		content="Learn what ChipIn's Verified host and Verified organisation badges mean, how bank-account name matching works, how IDs are deleted after review, and how community accountability protects donors."
 	/>
+	<link rel="canonical" href="https://www.chipin242.com/trust" />
 </svelte:head>
 
 <SiteHeader />

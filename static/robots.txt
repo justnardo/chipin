@@ -1,11 +1,64 @@
-# Prototype: not for indexing.
-#
-# What this site serves is fictional — invented campaigns, demo receiving accounts,
-# and reports that live only in the visitor's own browser. Indexed on the real
-# domain, someone searching for ChipIn would find a fake campaign asking for bank
-# transfers with nothing to tell them it is not the real thing.
-#
-# Change back to the allow-everything form (`Disallow:` with no path) at launch,
-# once campaigns and receiving details are real and the README build gates close.
+# Public pages are open to search engines and AI answer engines.
+# Private dashboards, forms, and tokenised links stay disallowed.
 User-agent: *
-Disallow: /
+Allow: /
+Disallow: /admin
+Disallow: /host
+Disallow: /join/
+Disallow: /follow/
+Disallow: /c/*/status/
+Disallow: /c/*/host
+Disallow: /c/*/chip-in
+
+# Explicitly welcome AI search and answer engines for public pages.
+User-agent: OAI-SearchBot
+Allow: /
+Disallow: /admin
+Disallow: /host
+Disallow: /join/
+Disallow: /follow/
+Disallow: /c/*/status/
+Disallow: /c/*/host
+Disallow: /c/*/chip-in
+
+User-agent: GPTBot
+Allow: /
+Disallow: /admin
+Disallow: /host
+Disallow: /join/
+Disallow: /follow/
+Disallow: /c/*/status/
+Disallow: /c/*/host
+Disallow: /c/*/chip-in
+
+User-agent: PerplexityBot
+Allow: /
+Disallow: /admin
+Disallow: /host
+Disallow: /join/
+Disallow: /follow/
+Disallow: /c/*/status/
+Disallow: /c/*/host
+Disallow: /c/*/chip-in
+
+User-agent: ClaudeBot
+Allow: /
+Disallow: /admin
+Disallow: /host
+Disallow: /join/
+Disallow: /follow/
+Disallow: /c/*/status/
+Disallow: /c/*/host
+Disallow: /c/*/chip-in
+
+User-agent: Google-Extended
+Allow: /
+Disallow: /admin
+Disallow: /host
+Disallow: /join/
+Disallow: /follow/
+Disallow: /c/*/status/
+Disallow: /c/*/host
+Disallow: /c/*/chip-in
+
+Sitemap: https://www.chipin242.com/sitemap.xml
