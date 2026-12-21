@@ -32,7 +32,7 @@
 {#if offered}
 	{#if variant === 'row'}
 		<button type="button" class="row" {onclick}>
-			<img src={asset('icons/icon-192.png')} alt="" width="40" height="40" />
+			<img src={`${asset('icons/icon-192.png')}?v=2`} alt="" width="40" height="40" />
 
 			<span class="text">
 				<strong>Get the ChipIn app</strong>
@@ -52,7 +52,7 @@
 	onclick={onStepsClick}
 >
 	<div class="sheet">
-		<img class="icon" src={asset('icons/icon-192.png')} alt="" width="64" height="64" />
+		<img class="icon" src={`${asset('icons/icon-192.png')}?v=2`} alt="" width="64" height="64" />
 
 		<h2 id="install-steps-title">Add ChipIn to your home screen</h2>
 		<p class="lede">It opens like an app. No App Store, nothing to pay.</p>

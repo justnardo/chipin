@@ -1012,7 +1012,7 @@
 
 			<article class="tool-card">
 				<div class="tool-visual app-preview" aria-hidden="true">
-					<img src={asset('icons/icon-192.png')} alt="" width="64" height="64" />
+					<img src={`${asset('icons/icon-192.png')}?v=2`} alt="" width="64" height="64" />
 
 					<span>ChipIn</span>
 				</div>
