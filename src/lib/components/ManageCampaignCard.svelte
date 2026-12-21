@@ -136,7 +136,7 @@
 
 		let parsedGoal: number | undefined = undefined;
 		if (canEditGoal) {
-			const cents = dollarsToGoalCents(goalDollars);
+			const cents = dollarsToGoalCents(String(goalDollars ?? ''));
 			if (cents === null) {
 				saveError = 'Enter a goal of at least BSD $100.';
 				return;
@@ -300,9 +300,8 @@
 				{#if canEditGoal}
 					<input
 						id={`${uid}-goal`}
-						type="number"
-						min="100"
-						step="1"
+						type="text"
+						inputmode="numeric"
 						bind:value={goalDollars}
 						required
 					/>
