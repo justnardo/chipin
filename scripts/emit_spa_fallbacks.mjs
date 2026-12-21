@@ -51,27 +51,30 @@ async function exists(path) {
 const SOCIAL_SCRAPERS = ['facebookexternalhit', 'Facebot', 'meta-externalagent', 'WhatsApp'];
 const PRIVATE_PATHS = DISALLOWED_PATHS.filter((p) => p !== '/c/rainbow');
 
+function buildSocialSections() {
+	const socialRules = PRIVATE_PATHS.map((p) => `Disallow: ${p}`).join('\n');
+	return SOCIAL_SCRAPERS.map((agent) => `User-agent: ${agent}\nAllow: /\n${socialRules}`);
+}
+
 function buildPrototypeRobotsTxt() {
 	return (
-		'# Prototype build: keep fictional demo campaigns out of search indexes.\n' +
+		'# Prototype build: keep fictional demo campaigns out of search indexes,\n' +
+		'# while allowing social link preview scrapers when a link is explicitly shared.\n' +
 		'User-agent: *\n' +
-		'Disallow: /\n'
+		'Disallow: /\n\n' +
+		`${buildSocialSections().join('\n\n')}\n`
 	);
 }
 
 function buildLiveRobotsTxt() {
 	const searchRules = DISALLOWED_PATHS.map((p) => `Disallow: ${p}`).join('\n');
-	const socialRules = PRIVATE_PATHS.map((p) => `Disallow: ${p}`).join('\n');
 	const searchSections = ['*', ...AI_CRAWLERS].map(
 		(agent) => `User-agent: ${agent}\nAllow: /\n${searchRules}`
-	);
-	const socialSections = SOCIAL_SCRAPERS.map(
-		(agent) => `User-agent: ${agent}\nAllow: /\n${socialRules}`
 	);
 	return (
 		'# Live build: public pages are open to search engines, AI answer engines, and social preview scrapers.\n' +
 		'# Private dashboards, forms, and tokenised links stay disallowed; /c/rainbow stays out of search indexes.\n' +
-		`${[...searchSections, ...socialSections].join('\n\n')}\n\n` +
+		`${[...searchSections, ...buildSocialSections()].join('\n\n')}\n\n` +
 		`Sitemap: ${SITE_URL}/sitemap.xml\n`
 	);
 }
