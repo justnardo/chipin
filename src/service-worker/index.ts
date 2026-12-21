@@ -34,7 +34,12 @@ const SHELL = toPathname('200.html');
 const PRECACHE = [
 	...immutable.map((file) => toPathname(file.path)),
 	...assets
-		.filter((file) => file.path.startsWith('icons/') || file.path === 'manifest.webmanifest')
+		.filter(
+			(file) =>
+				file.path.startsWith('icons/') ||
+				file.path === 'favicon.ico' ||
+				file.path === 'manifest.webmanifest'
+		)
 		.map((file) => toPathname(file.path)),
 	SHELL
 ];
