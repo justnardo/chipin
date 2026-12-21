@@ -48,7 +48,9 @@ const KINDS = {
 	verification_submitted: { eyebrow: 'Needs review', tone: 'aqua' },
 	verification_flagged: { eyebrow: 'Flagged for you', tone: 'warn' },
 	verification_approved: { eyebrow: 'Verified host', tone: 'gold' },
-	verification_rejected: { eyebrow: 'Try again', tone: 'warn' }
+	verification_rejected: { eyebrow: 'Try again', tone: 'warn' },
+	follow_confirm: { eyebrow: 'Confirm follow', tone: 'aqua' },
+	host_new_campaign: { eyebrow: 'New campaign', tone: 'gold', progress: true, share: true }
 };
 
 const TONES = {
@@ -221,7 +223,11 @@ ${buttons(m, k)}
 <td width="18" valign="top" style="padding-top:3px"><div style="width:10px;height:10px;border-radius:50%;background:${C.gold}"></div></td>
 <td style="font-family:${TEXT};font-size:13px;line-height:1.55;color:${C.muted}">
 <strong style="color:${C.ink}">ChipIn never holds donations.</strong> Money goes straight from donors to hosts, and hosts confirm what they receive. Verification confirms who a host is, not how funds are used.<br><br>
-<a href="${SITE}" class="foot" style="color:${C.muted};text-decoration:underline">chipin242.com</a> &middot; Made in The Bahamas
+<a href="${SITE}" class="foot" style="color:${C.muted};text-decoration:underline">chipin242.com</a> &middot; Made in The Bahamas${
+		safeUrl(d.unsubscribe_url)
+			? `<br><br>You get these because you follow ${esc(d.host_name || 'this host')} on ChipIn. <a href="${esc(safeUrl(d.unsubscribe_url))}" class="foot" style="color:${C.muted};text-decoration:underline">Stop these emails</a>`
+			: ''
+	}
 </td></tr></table>
 </td></tr>
 </table>
@@ -247,5 +253,7 @@ export function renderText(m) {
 		'ChipIn never holds donations. Money goes straight from donors to hosts.',
 		'chipin242.com'
 	);
+	if (safeUrl(d.unsubscribe_url))
+		lines.push('', `Stop these emails: ${safeUrl(d.unsubscribe_url)}`);
 	return lines.join('\n');
 }

@@ -19,6 +19,13 @@ import nodemailer from 'npm:nodemailer@6.9.16';
 import { renderHtml, renderText } from './render.js';
 import { LOGO_PNG_B64 } from './logo.js';
 
+/** The follower unfollow link, only ever on chipin242.com. */
+function unsubscribeUrl(m: Record<string, unknown>): string {
+	const d = (m.data ?? {}) as Record<string, unknown>;
+	const u = typeof d.unsubscribe_url === 'string' ? d.unsubscribe_url : '';
+	return /^https:\/\/(www\.)?chipin242\.com\/follow\/stop\?t=[A-Za-z0-9_-]+$/.test(u) ? u : '';
+}
+
 const BATCH = 20;
 
 Deno.serve(async (req) => {
@@ -62,6 +69,8 @@ Deno.serve(async (req) => {
 				subject: m.subject as string,
 				text: renderText(m),
 				html: renderHtml(m, 'cid:chipin-logo'),
+				// Follower emails carry a one-click way out that mail apps show by the sender.
+				...(unsubscribeUrl(m) ? { list: { unsubscribe: unsubscribeUrl(m) } } : {}),
 				attachments: [
 					{
 						filename: 'chipin.png',
