@@ -1,7 +1,0 @@
-# Prototype default: keep fictional demo campaigns out of search indexes.
-# During postbuild (scripts/emit_spa_fallbacks.mjs), live builds with both
-# PUBLIC_SUPABASE_URL and PUBLIC_SUPABASE_PUBLISHABLE_KEY set replace this file
-# to allow public pages (including AI answer engines) while keeping private,
-# tokenised, and permanent demo routes (/c/rainbow) disallowed.
-User-agent: *
-Disallow: /

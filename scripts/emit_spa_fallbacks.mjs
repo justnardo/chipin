@@ -48,13 +48,30 @@ async function exists(path) {
 	}
 }
 
-function buildLiveRobotsTxt() {
-	const rules = DISALLOWED_PATHS.map((p) => `Disallow: ${p}`).join('\n');
-	const sections = ['*', ...AI_CRAWLERS].map((agent) => `User-agent: ${agent}\nAllow: /\n${rules}`);
+const SOCIAL_SCRAPERS = ['facebookexternalhit', 'Facebot', 'meta-externalagent', 'WhatsApp'];
+const PRIVATE_PATHS = DISALLOWED_PATHS.filter((p) => p !== '/c/rainbow');
+
+function buildPrototypeRobotsTxt() {
 	return (
-		'# Live build: public pages are open to search engines and AI answer engines.\n' +
-		'# Private dashboards, forms, tokenised links, and the permanent demo route (/c/rainbow) stay disallowed.\n' +
-		`${sections.join('\n\n')}\n\n` +
+		'# Prototype build: keep fictional demo campaigns out of search indexes.\n' +
+		'User-agent: *\n' +
+		'Disallow: /\n'
+	);
+}
+
+function buildLiveRobotsTxt() {
+	const searchRules = DISALLOWED_PATHS.map((p) => `Disallow: ${p}`).join('\n');
+	const socialRules = PRIVATE_PATHS.map((p) => `Disallow: ${p}`).join('\n');
+	const searchSections = ['*', ...AI_CRAWLERS].map(
+		(agent) => `User-agent: ${agent}\nAllow: /\n${searchRules}`
+	);
+	const socialSections = SOCIAL_SCRAPERS.map(
+		(agent) => `User-agent: ${agent}\nAllow: /\n${socialRules}`
+	);
+	return (
+		'# Live build: public pages are open to search engines, AI answer engines, and social preview scrapers.\n' +
+		'# Private dashboards, forms, and tokenised links stay disallowed; /c/rainbow stays out of search indexes.\n' +
+		`${[...searchSections, ...socialSections].join('\n\n')}\n\n` +
 		`Sitemap: ${SITE_URL}/sitemap.xml\n`
 	);
 }
@@ -123,8 +140,6 @@ async function buildHomepageHeadTags() {
 	].join('\n\t\t');
 }
 
-const vercelStaticDir = join(rootDir, '.vercel', 'output', 'static');
-
 async function main() {
 	// Only allow crawling on live builds (both Supabase env vars present, matching
 	// src/lib/backend/config.ts via Vite's env resolution). Prototype builds keep Disallow: /.
@@ -138,20 +153,17 @@ async function main() {
 		).trim().length > 0;
 
 	const hasStaticBuild = await exists(buildDir);
-	const hasVercelStatic = await exists(vercelStaticDir);
-
-	if (isLiveBuild) {
-		const robots = buildLiveRobotsTxt();
-		if (hasStaticBuild) await writeFile(join(buildDir, 'robots.txt'), robots);
-		if (hasVercelStatic) await writeFile(join(vercelStaticDir, 'robots.txt'), robots);
-	}
-
 	if (!hasStaticBuild) {
 		console.log(
-			`[spa] skip static fallbacks: no build/ directory (vercelStatic=${hasVercelStatic}, robots=${isLiveBuild ? 'live' : 'prototype'})`
+			`[spa] skip static fallbacks: no build/ directory (robots=${isLiveBuild ? 'live' : 'prototype'} via SvelteKit route)`
 		);
 		return;
 	}
+
+	await writeFile(
+		join(buildDir, 'robots.txt'),
+		isLiveBuild ? buildLiveRobotsTxt() : buildPrototypeRobotsTxt()
+	);
 
 	const source = (
 		await Promise.all(
