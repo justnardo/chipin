@@ -42,8 +42,22 @@ function buildLiveRobots(): string {
 	);
 }
 
+function isLiveServer(): boolean {
+	if (liveMode) return true;
+	const env = typeof process !== 'undefined' && process.env ? process.env : {};
+	const url = (env.PUBLIC_SUPABASE_URL || env.VITE_SUPABASE_URL || '').trim();
+	const key = (
+		env.PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+		env.PUBLIC_SUPABASE_ANON_KEY ||
+		env.VITE_SUPABASE_PUBLISHABLE_KEY ||
+		env.VITE_SUPABASE_ANON_KEY ||
+		''
+	).trim();
+	return url.length > 0 && key.length > 0;
+}
+
 export const GET: RequestHandler = () => {
-	const body = liveMode ? buildLiveRobots() : PROTOTYPE_ROBOTS;
+	const body = isLiveServer() ? buildLiveRobots() : PROTOTYPE_ROBOTS;
 	return new Response(body, {
 		status: 200,
 		headers: {
