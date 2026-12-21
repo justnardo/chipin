@@ -1,64 +1,7 @@
-# Public pages are open to search engines and AI answer engines.
-# Private dashboards, forms, and tokenised links stay disallowed.
+# Prototype default: keep fictional demo campaigns out of search indexes.
+# During postbuild (scripts/emit_spa_fallbacks.mjs), live builds with both
+# PUBLIC_SUPABASE_URL and PUBLIC_SUPABASE_PUBLISHABLE_KEY set replace this file
+# to allow public pages (including AI answer engines) while keeping private,
+# tokenised, and permanent demo routes (/c/rainbow) disallowed.
 User-agent: *
-Allow: /
-Disallow: /admin
-Disallow: /host
-Disallow: /join/
-Disallow: /follow/
-Disallow: /c/*/status/
-Disallow: /c/*/host
-Disallow: /c/*/chip-in
-
-# Explicitly welcome AI search and answer engines for public pages.
-User-agent: OAI-SearchBot
-Allow: /
-Disallow: /admin
-Disallow: /host
-Disallow: /join/
-Disallow: /follow/
-Disallow: /c/*/status/
-Disallow: /c/*/host
-Disallow: /c/*/chip-in
-
-User-agent: GPTBot
-Allow: /
-Disallow: /admin
-Disallow: /host
-Disallow: /join/
-Disallow: /follow/
-Disallow: /c/*/status/
-Disallow: /c/*/host
-Disallow: /c/*/chip-in
-
-User-agent: PerplexityBot
-Allow: /
-Disallow: /admin
-Disallow: /host
-Disallow: /join/
-Disallow: /follow/
-Disallow: /c/*/status/
-Disallow: /c/*/host
-Disallow: /c/*/chip-in
-
-User-agent: ClaudeBot
-Allow: /
-Disallow: /admin
-Disallow: /host
-Disallow: /join/
-Disallow: /follow/
-Disallow: /c/*/status/
-Disallow: /c/*/host
-Disallow: /c/*/chip-in
-
-User-agent: Google-Extended
-Allow: /
-Disallow: /admin
-Disallow: /host
-Disallow: /join/
-Disallow: /follow/
-Disallow: /c/*/status/
-Disallow: /c/*/host
-Disallow: /c/*/chip-in
-
-Sitemap: https://www.chipin242.com/sitemap.xml
+Disallow: /
