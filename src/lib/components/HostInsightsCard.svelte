@@ -29,6 +29,40 @@
 	} = $props();
 
 	const totalGifts = $derived(pendingCount + confirmedCount);
+	const avgGiftCents = $derived(
+		confirmedCount > 0 ? Math.round(receivedCents / confirmedCount) : 0
+	);
+	const funnelMax = $derived(Math.max(1, views, shares, totalGifts, confirmedCount));
+	const funnelBars = $derived([
+		{
+			key: 'views',
+			label: 'Page views',
+			value: views,
+			pct: Math.round((views / funnelMax) * 100),
+			tone: 'teal'
+		},
+		{
+			key: 'shares',
+			label: 'Share clicks',
+			value: shares,
+			pct: Math.round((shares / funnelMax) * 100),
+			tone: 'aqua'
+		},
+		{
+			key: 'reported',
+			label: 'Transfers reported',
+			value: totalGifts,
+			pct: Math.round((totalGifts / funnelMax) * 100),
+			tone: 'gold'
+		},
+		{
+			key: 'confirmed',
+			label: 'Confirmed in bank',
+			value: confirmedCount,
+			pct: Math.round((confirmedCount / funnelMax) * 100),
+			tone: 'deep'
+		}
+	]);
 	const nudge = $derived(
 		pickHostNudge({
 			pendingCount,
@@ -61,8 +95,8 @@
 <section class="insights-card" aria-labelledby="insights-heading">
 	<div class="head">
 		<div>
-			<p class="eyebrow">Campaign insights</p>
-			<h2 id="insights-heading">Momentum &amp; next step</h2>
+			<p class="eyebrow">Campaign analytics</p>
+			<h2 id="insights-heading">Momentum &amp; supporter funnel</h2>
 		</div>
 		<span class="privacy-pill">Privacy-safe · No visitor tracking</span>
 	</div>
@@ -84,6 +118,33 @@
 			<span class="m-sub tabular">
 				{confirmedCount} confirmed{pendingCount > 0 ? ` · ${pendingCount} waiting` : ''}
 			</span>
+		</div>
+	</div>
+
+	<div class="funnel-box">
+		<div class="funnel-top">
+			<span class="funnel-label">Conversion funnel</span>
+			{#if avgGiftCents > 0}
+				<span class="avg-pill tabular">
+					Avg confirmed gift: BSD ${Math.round(avgGiftCents / 100).toLocaleString('en-BS')}
+				</span>
+			{/if}
+		</div>
+		<div class="funnel-bars">
+			{#each funnelBars as bar (bar.key)}
+				<div class="funnel-row">
+					<div class="funnel-meta">
+						<span>{bar.label}</span>
+						<strong class="tabular">{bar.value.toLocaleString('en-BS')}</strong>
+					</div>
+					<div class="funnel-track">
+						<span
+							class={`funnel-fill tone-${bar.tone}`}
+							style={`width: ${bar.value > 0 ? Math.max(8, bar.pct) : 0}%`}
+						></span>
+					</div>
+				</div>
+			{/each}
 		</div>
 	</div>
 
@@ -179,6 +240,99 @@
 	.m-sub {
 		color: var(--ink-60);
 		font-size: var(--text-xs);
+	}
+
+	.funnel-box {
+		display: grid;
+		gap: 12px;
+		padding: 16px 18px;
+		border: 1px solid var(--line);
+		border-radius: var(--radius-md);
+		background: var(--paper);
+	}
+
+	.funnel-top {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+	}
+
+	.funnel-label {
+		color: var(--ink);
+		font-size: var(--text-xs);
+		font-weight: 800;
+		letter-spacing: 0.05em;
+		text-transform: uppercase;
+	}
+
+	.avg-pill {
+		padding: 3px 10px;
+		border: 1px solid var(--line);
+		border-radius: var(--radius-full);
+		background: var(--surface);
+		color: var(--aqua-deep);
+		font-size: 11px;
+		font-weight: 700;
+	}
+
+	.funnel-bars {
+		display: grid;
+		gap: 9px;
+	}
+
+	.funnel-row {
+		display: grid;
+		gap: 4px;
+	}
+
+	.funnel-meta {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 8px;
+		font-size: 12px;
+	}
+
+	.funnel-meta span {
+		color: var(--ink-60);
+		font-weight: 600;
+	}
+
+	.funnel-meta strong {
+		color: var(--ink);
+		font-weight: 800;
+	}
+
+	.funnel-track {
+		height: 8px;
+		border-radius: var(--radius-full);
+		background: var(--line);
+		overflow: hidden;
+	}
+
+	.funnel-fill {
+		display: block;
+		height: 100%;
+		border-radius: inherit;
+		transition: width 360ms var(--ease);
+	}
+
+	.funnel-fill.tone-teal {
+		background: linear-gradient(90deg, #0d9488, #14beb2);
+	}
+
+	.funnel-fill.tone-aqua {
+		background: linear-gradient(90deg, #067a73, #05a39b);
+	}
+
+	.funnel-fill.tone-gold {
+		background: linear-gradient(90deg, #d98f00, #f5b700);
+	}
+
+	.funnel-fill.tone-deep {
+		background: linear-gradient(90deg, #043f3e, #066e68);
 	}
 
 	.nudge {

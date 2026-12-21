@@ -18,19 +18,32 @@
 
 	const checks = $derived(report.checks ?? []);
 	const proof = $derived(
-		(report.proofs ?? []).filter((p) => p.uploadedAt && !p.purgedAt && p.processed).at(-1) ?? null
+		(report.proofs ?? []).filter((p) => p.uploadedAt && !p.purgedAt).at(-1) ?? null
 	);
 	const purged = $derived((report.proofs ?? []).some((p) => p.purgedAt));
 	const warnings = $derived(checks.filter((c) => c.result === 'warn').length);
+	const hasContent = $derived(checks.length > 0 || proof !== null || purged);
 
 	let imageUrl = $state<string | null>(null);
 	let loading = $state(false);
 	let loadError = $state('');
 	let hostRead = $state<ExtractedReceipt | null>(null);
 	let hostReadError = $state('');
+	let zoomOpen = $state(false);
+	let zoomDialog = $state<HTMLDialogElement | null>(null);
 
 	const hostAmount = $derived(hostRead?.amountCents?.value ?? null);
 	const hostAmountMismatch = $derived(hostAmount !== null && hostAmount !== report.reportedCents);
+
+	$effect(() => {
+		const el = zoomDialog;
+		if (!el) return;
+		if (zoomOpen && imageUrl) {
+			if (!el.open) el.showModal();
+		} else if (el.open) {
+			el.close();
+		}
+	});
 
 	async function show() {
 		if (!proof || loading) return;
@@ -53,6 +66,7 @@
 	}
 
 	function hide() {
+		zoomOpen = false;
 		imageUrl = null;
 	}
 
@@ -69,43 +83,59 @@
 	}
 </script>
 
-{#if checks.length > 0}
-	<section class="checks" aria-label="Screenshot checks">
+{#if hasContent}
+	<section class="checks" aria-label="Donor screenshot and checks">
 		<header>
-			<h3>Screenshot checks</h3>
-			<p class="summary" class:warn={warnings > 0}>
-				{#if warnings > 0}
-					{warnings}
-					{warnings === 1 ? 'thing' : 'things'} to look at
-				{:else}
-					Paperwork lines up
-				{/if}
-			</p>
+			<h3>{checks.length > 0 ? 'Screenshot checks' : 'Donor receipt screenshot'}</h3>
+			{#if checks.length > 0}
+				<p class="summary" class:warn={warnings > 0}>
+					{#if warnings > 0}
+						{warnings}
+						{warnings === 1 ? 'thing' : 'things'} to look at
+					{:else}
+						Paperwork lines up
+					{/if}
+				</p>
+			{:else if proof}
+				<p class="summary">Uploaded by donor</p>
+			{/if}
 		</header>
 
-		<ul>
-			{#each checks as check (check.key)}
-				<li class={check.result}>
-					<span class="icon" aria-hidden="true">{icon(check)}</span>
-					<span class="sr-only">{srLabel(check)}:</span>
-					<span class="text">
-						<strong>{check.label}</strong>
-						<span>{check.detail}</span>
-					</span>
-				</li>
-			{/each}
-		</ul>
+		{#if checks.length > 0}
+			<ul>
+				{#each checks as check (check.key)}
+					<li class={check.result}>
+						<span class="icon" aria-hidden="true">{icon(check)}</span>
+						<span class="sr-only">{srLabel(check)}:</span>
+						<span class="text">
+							<strong>{check.label}</strong>
+							<span>{check.detail}</span>
+						</span>
+					</li>
+				{/each}
+			</ul>
+		{/if}
 
 		<p class="caveat">
-			These checks compare what the donor sent. They do not prove money arrived. Check your bank
-			statement before marking anything received.
+			A screenshot helps you match the amount, date, and reference — it does not prove money
+			arrived. Always check your own bank statement before marking a transfer received.
 		</p>
 
 		{#if proof}
 			{#if imageUrl}
 				<figure>
-					<img src={imageUrl} alt="Payment screenshot uploaded by the donor" />
+					<button
+						type="button"
+						class="zoom-trigger"
+						onclick={() => (zoomOpen = true)}
+						aria-label="Open full-size payment screenshot"
+					>
+						<img src={imageUrl} alt="Payment screenshot uploaded by the donor" />
+					</button>
 					<figcaption>
+						<button type="button" class="ghost" onclick={() => (zoomOpen = true)}>
+							View full size
+						</button>
 						<button type="button" class="ghost" onclick={hide}>Hide screenshot</button>
 					</figcaption>
 				</figure>
@@ -125,7 +155,7 @@
 				{/if}
 			{:else}
 				<button type="button" class="ghost" disabled={loading} onclick={show}>
-					{loading ? 'Opening…' : 'View screenshot'}
+					{loading ? 'Opening…' : 'View donor screenshot'}
 				</button>
 			{/if}
 			{#if loadError}<p class="error" role="alert">{loadError}</p>{/if}
@@ -134,6 +164,33 @@
 		{/if}
 	</section>
 {/if}
+
+<dialog
+	bind:this={zoomDialog}
+	class="zoom-dialog"
+	aria-label="Full-size donor payment screenshot"
+	onclick={(e) => {
+		if (e.target === zoomDialog) zoomOpen = false;
+	}}
+	oncancel={() => (zoomOpen = false)}
+>
+	{#if imageUrl}
+		<div class="zoom-sheet">
+			<div class="zoom-top">
+				<strong>Donor payment screenshot</strong>
+				<button type="button" class="ghost" onclick={() => (zoomOpen = false)}>Close</button>
+			</div>
+			<img
+				class="zoom-img"
+				src={imageUrl}
+				alt="Full-size payment screenshot uploaded by the donor"
+			/>
+			<p class="zoom-note">
+				Match this reference, date, and amount against your own bank statement before confirming.
+			</p>
+		</div>
+	{/if}
+</dialog>
 
 <style>
 	.checks {
@@ -234,13 +291,77 @@
 		margin: 0;
 	}
 
+	figcaption {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2);
+	}
+
+	.zoom-trigger {
+		display: inline-block;
+		justify-self: start;
+		padding: 0;
+		border: 0;
+		background: transparent;
+		cursor: zoom-in;
+	}
+
 	img {
+		display: block;
 		max-width: 100%;
 		max-height: 520px;
 		justify-self: start;
 		border: 1px solid var(--line);
 		border-radius: var(--radius-md);
 		object-fit: contain;
+	}
+
+	.zoom-dialog {
+		width: min(760px, calc(100vw - 24px));
+		max-width: none;
+		max-height: min(92dvh, 860px);
+		margin: auto;
+		padding: 0;
+		border: 0;
+		background: transparent;
+	}
+
+	.zoom-dialog::backdrop {
+		background: rgb(12 27 26 / 68%);
+		backdrop-filter: blur(4px);
+	}
+
+	.zoom-sheet {
+		display: grid;
+		gap: 12px;
+		max-height: min(92dvh, 860px);
+		overflow-y: auto;
+		padding: 18px;
+		border: 1px solid var(--line);
+		border-radius: 20px;
+		background: var(--surface);
+		box-shadow: 0 24px 70px rgb(12 27 26 / 40%);
+	}
+
+	.zoom-top {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+	}
+
+	.zoom-img {
+		width: 100%;
+		max-height: 70dvh;
+		justify-self: center;
+		background: var(--paper);
+	}
+
+	.zoom-note {
+		margin: 0;
+		color: var(--ink-60);
+		font-size: var(--text-xs);
+		text-align: center;
 	}
 
 	.muted {
