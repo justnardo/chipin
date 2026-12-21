@@ -32,17 +32,14 @@ const CACHE = `chipin-${version}`;
 const SHELL = toPathname('200.html');
 
 const IMMUTABLE_PRECACHE = immutable.map((file) => toPathname(file.path));
-const MUTABLE_PRECACHE = [
-	...assets
-		.filter(
-			(file) =>
-				file.path.startsWith('icons/') ||
-				file.path === 'favicon.ico' ||
-				file.path === 'manifest.webmanifest'
-		)
-		.map((file) => toPathname(file.path)),
-	SHELL
-];
+const MUTABLE_PRECACHE = assets
+	.filter(
+		(file) =>
+			file.path.startsWith('icons/') ||
+			file.path === 'favicon.ico' ||
+			file.path === 'manifest.webmanifest'
+	)
+	.map((file) => toPathname(file.path));
 const PRECACHE = [...IMMUTABLE_PRECACHE, ...MUTABLE_PRECACHE];
 
 sw.addEventListener('install', (event) => {
@@ -51,9 +48,9 @@ sw.addEventListener('install', (event) => {
 			.open(CACHE)
 			.then(async (cache) => {
 				await cache.addAll(IMMUTABLE_PRECACHE);
-				// Icons, manifest, and the shell keep stable filenames across deploys while
-				// CDN/browser HTTP caches may still hold older copies (max-age=86400). Use
-				// cache: 'reload' so a new service worker never re-caches stale icons.
+				// Icons and manifest keep stable filenames across deploys while CDN/browser
+				// HTTP caches may hold older copies (max-age=86400). Use cache: 'reload' so
+				// a new service worker never re-caches stale icons.
 				await Promise.all(
 					MUTABLE_PRECACHE.map(async (path) => {
 						const res = await fetch(new Request(path, { cache: 'reload' }));
@@ -61,6 +58,13 @@ sw.addEventListener('install', (event) => {
 						await cache.put(path, res);
 					})
 				);
+				// Static builds (GitHub Pages / Netlify) ship 200.html as the offline shell;
+				// Vercel's server adapter does not, returning 404. Cache it only when present
+				// so SW installation and PWA installability never fail on Vercel.
+				const shellRes = await fetch(new Request(SHELL, { cache: 'reload' })).catch(() => null);
+				if (shellRes?.ok) {
+					await cache.put(SHELL, shellRes);
+				}
 			})
 			.then(() => sw.skipWaiting())
 	);
