@@ -17,6 +17,7 @@
 	import { formatBsd } from '#lib/prototype/reports.ts';
 
 	export type AnalyticsCampaignOption = {
+		id?: string;
 		slug: string;
 		title: string;
 		receivedCents: number;
@@ -41,6 +42,7 @@
 	let insights = $state<CampaignInsights>({ views: 0, shares: 0 });
 	let livePending = $state<number | null>(null);
 	let liveConfirmed = $state<number | null>(null);
+	let liveTotal = $state<number | null>(null);
 
 	// Keep selectedSlug valid whenever the campaign list updates.
 	$effect(() => {
@@ -55,22 +57,30 @@
 
 	const selected = $derived(campaigns.find((c) => c.slug === selectedSlug) ?? campaigns[0] ?? null);
 
-	// Fetch fresh insights and report counts whenever the selected campaign changes.
+	// Fetch fresh insights (with campaignId for live mode) and report counts when selection changes.
 	$effect(() => {
 		const slug = selected?.slug;
+		const knownId = selected?.id;
 		if (!slug) return;
 		let cancelled = false;
 		loading = true;
 		livePending = null;
 		liveConfirmed = null;
+		liveTotal = null;
 
-		void Promise.all([
-			loadCampaignInsights(slug).catch(() => ({ views: 0, shares: 0 })),
-			loadHostCampaign(slug).catch(() => null)
-		]).then(([ins, hostRes]) => {
+		void (async () => {
+			const hostRes = await loadHostCampaign(slug).catch(() => null);
+			if (cancelled) return;
+			const campaignId =
+				knownId ?? (hostRes && hostRes.state === 'ok' ? hostRes.campaign.id : undefined);
+			const ins = await loadCampaignInsights(slug, campaignId).catch(() => ({
+				views: 0,
+				shares: 0
+			}));
 			if (cancelled) return;
 			insights = ins;
 			if (hostRes && hostRes.state === 'ok') {
+				liveTotal = hostRes.reports.length;
 				livePending = hostRes.reports.filter(
 					(r) => r.status === 'submitted' || r.status === 'clarification_requested'
 				).length;
@@ -79,7 +89,7 @@
 				).length;
 			}
 			loading = false;
-		});
+		})();
 
 		return () => {
 			cancelled = true;
@@ -88,7 +98,7 @@
 
 	const pendingCount = $derived(livePending ?? selected?.pendingCount ?? 0);
 	const confirmedCount = $derived(liveConfirmed ?? selected?.confirmedCount ?? 0);
-	const totalReported = $derived(pendingCount + confirmedCount);
+	const totalReported = $derived(liveTotal ?? pendingCount + confirmedCount);
 	const goalPct = $derived(
 		selected && selected.goalCents > 0
 			? Math.min(100, Math.round((selected.receivedCents / selected.goalCents) * 100))
