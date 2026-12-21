@@ -122,9 +122,28 @@ async function buildHomepageHeadTags() {
 	].join('\n\t\t');
 }
 
+const vercelStaticDir = join(rootDir, '.vercel', 'output', 'static');
+
 async function main() {
-	if (!(await exists(buildDir))) {
-		console.log('[spa] skip: no static build/ directory');
+	// Only allow crawling on live builds (both Supabase env vars present, matching
+	// src/lib/backend/config.ts). Prototype builds keep Disallow: /.
+	const isLiveBuild =
+		(process.env.PUBLIC_SUPABASE_URL ?? '').trim().length > 0 &&
+		(process.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? '').trim().length > 0;
+
+	const hasStaticBuild = await exists(buildDir);
+	const hasVercelStatic = await exists(vercelStaticDir);
+
+	if (isLiveBuild) {
+		const robots = buildLiveRobotsTxt();
+		if (hasStaticBuild) await writeFile(join(buildDir, 'robots.txt'), robots);
+		if (hasVercelStatic) await writeFile(join(vercelStaticDir, 'robots.txt'), robots);
+	}
+
+	if (!hasStaticBuild) {
+		console.log(
+			`[spa] skip static fallbacks: no build/ directory (vercelStatic=${hasVercelStatic}, robots=${isLiveBuild ? 'live' : 'prototype'})`
+		);
 		return;
 	}
 
@@ -148,21 +167,13 @@ async function main() {
 
 	// Inject homepage AEO metadata directly into build/index.html so non-JS crawlers
 	// receive title, description, canonical, and JSON-LD on the initial HTML response,
-	// without putting a hardcoded "/" canonical onto 200.html or 404.html.
+	// without putting a hardcoded "/" canonical onto 200.html or 404.html (which
+	// _redirects and GitHub Pages serve for deep routes).
 	const indexPath = join(buildDir, 'index.html');
 	const indexHtml = await readFile(indexPath, 'utf8');
 	if (!indexHtml.includes('application/ld+json')) {
 		const headTags = await buildHomepageHeadTags();
 		await writeFile(indexPath, indexHtml.replace('</head>', `\t\t${headTags}\n\t</head>`));
-	}
-
-	// Only allow crawling on live builds (both Supabase env vars present, matching
-	// src/lib/backend/config.ts). Prototype builds keep Disallow: /.
-	const isLiveBuild =
-		(process.env.PUBLIC_SUPABASE_URL ?? '').trim().length > 0 &&
-		(process.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? '').trim().length > 0;
-	if (isLiveBuild) {
-		await writeFile(join(buildDir, 'robots.txt'), buildLiveRobotsTxt());
 	}
 
 	await writeFile(join(buildDir, '.nojekyll'), '');
