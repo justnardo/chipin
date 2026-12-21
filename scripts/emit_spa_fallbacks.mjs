@@ -21,6 +21,7 @@
 import { copyFile, readFile, writeFile, access } from 'node:fs/promises';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { loadEnv } from 'vite';
 
 const rootDir = join(dirname(fileURLToPath(import.meta.url)), '..');
 const buildDir = join(rootDir, 'build');
@@ -126,10 +127,15 @@ const vercelStaticDir = join(rootDir, '.vercel', 'output', 'static');
 
 async function main() {
 	// Only allow crawling on live builds (both Supabase env vars present, matching
-	// src/lib/backend/config.ts). Prototype builds keep Disallow: /.
+	// src/lib/backend/config.ts via Vite's env resolution). Prototype builds keep Disallow: /.
+	const env = loadEnv(process.env.MODE ?? 'production', rootDir, 'PUBLIC_');
 	const isLiveBuild =
-		(process.env.PUBLIC_SUPABASE_URL ?? '').trim().length > 0 &&
-		(process.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? '').trim().length > 0;
+		(env.PUBLIC_SUPABASE_URL ?? process.env.PUBLIC_SUPABASE_URL ?? '').trim().length > 0 &&
+		(
+			env.PUBLIC_SUPABASE_PUBLISHABLE_KEY ??
+			process.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY ??
+			''
+		).trim().length > 0;
 
 	const hasStaticBuild = await exists(buildDir);
 	const hasVercelStatic = await exists(vercelStaticDir);
