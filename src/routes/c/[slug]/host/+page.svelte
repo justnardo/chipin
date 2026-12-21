@@ -50,9 +50,6 @@
 
 	function openManageEdit() {
 		manageEditing = true;
-		document
-			.getElementById('manage-campaign')
-			?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 	}
 
 	type ReportFilter = 'all' | 'pending' | 'confirmed' | 'other';
