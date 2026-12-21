@@ -983,44 +983,61 @@
 			<article class="tool-card">
 				<div class="tool-visual wa-preview" aria-hidden="true">
 					<div class="wa-bubble">
-						<strong>*Rainbow Community Centre*</strong>
-						We’re 66% there — thank you all! BSD $5,240 confirmed of $8,000.<br />
-						Chip in: chipin242.com/c/rainbow
+						<div class="wa-top">
+							<strong>Rainbow Community Centre</strong>
+							<span class="wa-pct">66%</span>
+						</div>
+						<p class="wa-text">
+							Thank you all! BSD $5,240 confirmed of $8,000.
+							<span class="wa-link">chipin242.com/c/rainbow</span>
+						</p>
+						<div class="wa-progress"><span style="width: 66%"></span></div>
 						<span class="wa-time">9:41 ✓✓</span>
 					</div>
 				</div>
-				<h3>WhatsApp kit &amp; Status card</h3>
-				<p>
-					A ready message for every group chat and a Status graphic that updates automatically with
-					your host-confirmed total.
-				</p>
+				<div class="tool-copy">
+					<h3>WhatsApp kit &amp; Status card</h3>
+					<p>
+						A ready message for every group chat and a Status graphic that updates automatically
+						with your host-confirmed total.
+					</p>
+				</div>
 			</article>
 
 			<article class="tool-card">
 				<div class="tool-visual cohost-preview" aria-hidden="true">
-					<span class="chip-face a">NG</span>
-					<span class="chip-face b">AR</span>
-					<span class="chip-face c">SF</span>
-					<span class="chip-face plus">+</span>
+					<div class="face-stack">
+						<span class="chip-face a">NG</span>
+						<span class="chip-face b">AR</span>
+						<span class="chip-face c">SF</span>
+						<span class="chip-face plus">+2</span>
+					</div>
+					<span class="preview-pill">Up to 5 trusted co-hosts</span>
 				</div>
-				<h3>Co-hosts &amp; team pages</h3>
-				<p>
-					Invite up to five trusted helpers to confirm gifts and post updates, or let supporters
-					launch team pages that pay straight to you.
-				</p>
+				<div class="tool-copy">
+					<h3>Co-hosts &amp; team pages</h3>
+					<p>
+						Invite up to five trusted helpers to confirm gifts and post updates, or let supporters
+						launch team pages that pay straight to you.
+					</p>
+				</div>
 			</article>
 
 			<article class="tool-card">
 				<div class="tool-visual app-preview" aria-hidden="true">
-					<img src={`${asset('icons/icon-192.png')}?v=2`} alt="" width="64" height="64" />
-
-					<span>ChipIn</span>
+					<div class="phone-tile">
+						<img src={`${asset('icons/icon-192.png')}?v=3`} alt="" width="56" height="56" />
+						<span>ChipIn</span>
+					</div>
+					<span class="preview-pill">Add to Home Screen · Free</span>
 				</div>
-				<h3>On your home screen</h3>
-				<p>
-					Install ChipIn like an app straight from your browser — free, lightweight for mobile data,
-					and no app store needed.
-				</p>
+				<div class="tool-copy">
+					<h3>On your home screen</h3>
+					<p>
+						Install ChipIn like an app straight from your browser — free, lightweight for mobile
+						data, and no app store needed.
+					</p>
+				</div>
 			</article>
 		</div>
 	</section>
@@ -2559,7 +2576,7 @@
 	.tools-grid {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
-		gap: var(--space-4);
+		gap: var(--space-5);
 	}
 
 	@media (min-width: 820px) {
@@ -2571,64 +2588,134 @@
 	.tool-card {
 		display: flex;
 		flex-direction: column;
-		gap: var(--space-3);
+		gap: var(--space-4);
 		padding: var(--space-5);
 		border: 1px solid var(--line);
 		border-radius: var(--radius-lg);
 		background: var(--surface);
 		box-shadow: var(--shadow-sm);
+		transition:
+			transform 160ms ease,
+			box-shadow 160ms ease,
+			border-color 160ms ease;
+	}
+
+	.tool-card:hover {
+		transform: translateY(-2px);
+		border-color: rgb(5 163 155 / 32%);
+		box-shadow: var(--shadow-md);
 	}
 
 	.tool-visual {
 		display: flex;
-		min-height: 118px;
+		min-height: 168px;
 		align-items: center;
 		justify-content: center;
 		padding: var(--space-4);
+		border: 1px solid rgb(12 27 26 / 6%);
 		border-radius: var(--radius-md);
-		background: var(--paper-2);
+		background: linear-gradient(160deg, var(--paper) 0%, var(--paper-2) 100%);
+	}
+
+	.wa-preview {
+		padding: 14px;
 	}
 
 	.wa-bubble {
+		display: grid;
+		gap: 6px;
 		width: 100%;
-		padding: 10px 12px;
-		border-radius: 12px 12px 12px 4px;
-		background: #dcf8c6;
-		color: #0c1b1a;
-		font-size: 12px;
-		line-height: 1.4;
-		box-shadow: var(--shadow-sm);
+		padding: 12px 14px;
+		border: 1px solid rgb(14 118 110 / 12%);
+		border-radius: 14px 14px 14px 4px;
+		background: #ffffff;
+		color: var(--ink);
+		box-shadow: 0 6px 18px -10px rgb(12 27 26 / 22%);
 	}
 
-	.wa-bubble strong {
+	.wa-top {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+	}
+
+	.wa-top strong {
+		font-family: var(--font-display);
+		font-size: 12.5px;
+		font-weight: 700;
+		color: var(--ink);
+	}
+
+	.wa-pct {
+		padding: 2px 7px;
+		border-radius: var(--radius-full);
+		background: #e4f1e9;
+		color: var(--aqua-deep);
+		font-size: 10.5px;
+		font-weight: 800;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.wa-text {
+		margin: 0;
+		color: var(--ink-60);
+		font-size: 11.5px;
+		line-height: 1.4;
+	}
+
+	.wa-link {
 		display: block;
-		margin-bottom: 2px;
+		margin-top: 2px;
+		color: var(--aqua-deep);
+		font-weight: 600;
+	}
+
+	.wa-progress {
+		height: 5px;
+		border-radius: var(--radius-full);
+		background: var(--line);
+		overflow: hidden;
+	}
+
+	.wa-progress span {
+		display: block;
+		height: 100%;
+		border-radius: inherit;
+		background: linear-gradient(90deg, var(--aqua-deep), var(--aqua));
 	}
 
 	.wa-time {
-		display: block;
-		margin-top: 4px;
-		color: #4b6a58;
+		color: #5b726d;
 		font-size: 10px;
+		font-weight: 600;
 		text-align: right;
 	}
 
-	.cohost-preview {
-		gap: 0;
+	.cohost-preview,
+	.app-preview {
+		flex-direction: column;
+		gap: 12px;
+	}
+
+	.face-stack {
+		display: flex;
+		align-items: center;
+		justify-content: center;
 	}
 
 	.chip-face {
 		display: grid;
-		width: 48px;
-		height: 48px;
+		width: 50px;
+		height: 50px;
 		margin-left: -10px;
 		place-items: center;
-		border: 2.5px solid var(--surface);
+		border: 3px solid var(--surface);
 		border-radius: 50%;
 		font-family: var(--font-display);
 		font-size: var(--text-sm);
 		font-weight: 700;
-		box-shadow: var(--shadow-sm);
+		box-shadow: 0 6px 14px -8px rgb(12 27 26 / 28%);
 	}
 
 	.chip-face:first-child {
@@ -2637,7 +2724,7 @@
 
 	.chip-face.a {
 		background: var(--aqua-deep);
-		color: white;
+		color: #fff;
 	}
 
 	.chip-face.b {
@@ -2652,30 +2739,56 @@
 
 	.chip-face.plus {
 		background: var(--surface);
-		color: var(--ink);
-		border-color: var(--border);
+		color: var(--aqua-deep);
+		border-color: var(--surface);
+		box-shadow:
+			0 0 0 1px var(--line),
+			0 6px 14px -8px rgb(12 27 26 / 22%);
 	}
 
-	.app-preview {
+	.phone-tile {
+		display: flex;
 		flex-direction: column;
-		gap: 8px;
+		align-items: center;
+		gap: 7px;
 	}
 
-	.app-preview img {
-		border-radius: 16px;
-		box-shadow: var(--shadow-md);
+	.phone-tile img {
+		display: block;
+		width: 56px;
+		height: 56px;
+		border-radius: 14px;
+		box-shadow: 0 10px 22px -10px rgb(4 63 62 / 48%);
 	}
 
-	.app-preview span {
+	.phone-tile span {
 		color: var(--ink);
+		font-family: var(--font-display);
 		font-size: var(--text-xs);
 		font-weight: 700;
 	}
 
+	.preview-pill {
+		padding: 4px 10px;
+		border: 1px solid var(--line);
+		border-radius: var(--radius-full);
+		background: var(--surface);
+		color: var(--ink-60);
+		font-size: 11px;
+		font-weight: 600;
+		white-space: nowrap;
+	}
+
+	.tool-copy {
+		display: grid;
+		gap: 6px;
+	}
+
 	.tool-card h3 {
-		margin: var(--space-1) 0 0;
+		margin: 0;
 		color: var(--ink);
 		font-size: var(--text-lg);
+		letter-spacing: -0.015em;
 	}
 
 	.tool-card p {
