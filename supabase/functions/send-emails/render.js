@@ -208,7 +208,7 @@ export function renderHtml(m, logoSrc = 'cid:chipin-logo') {
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${C.paper}">
 <tr><td align="center" class="wrap" style="padding:32px 16px 40px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:580px">
-<tr><td style="padding:0 6px 20px"><a href="${SITE}" style="text-decoration:none"><img src="${logoSrc}" width="116" height="37" alt="ChipIn" style="display:block;border:0;width:116px;height:auto;outline:none"></a></td></tr>
+<tr><td style="padding:0 6px 20px"><a href="${SITE}" style="text-decoration:none"><img src="${logoSrc}" width="136" height="40" alt="ChipIn" style="display:block;border:0;width:136px;height:auto;outline:none"></a></td></tr>
 <tr><td class="card" style="background:#ffffff;border:1px solid ${C.line};border-radius:22px;padding:34px 34px 30px">
 ${eyebrow(m.kind)}
 <h1 class="h1" style="margin:0 0 18px;font-family:${DISPLAY};font-size:28px;line-height:1.18;font-weight:800;letter-spacing:-.02em;color:${C.ink}">${esc(d.headline || m.subject)}</h1>
