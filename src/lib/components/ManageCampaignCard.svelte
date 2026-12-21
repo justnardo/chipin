@@ -87,7 +87,10 @@
 		island = campaignIsland(campaign);
 		location = campaign.location;
 		hostDisplayName = campaign.hostName;
-		goalDollars = String(Math.round(toCurrencyUnits(campaign.goalCents)));
+		goalDollars =
+			campaign.goalCents % 100 === 0
+				? String(toCurrencyUnits(campaign.goalCents))
+				: toCurrencyUnits(campaign.goalCents).toFixed(2);
 		story = campaign.story;
 		saveError = '';
 	}
@@ -301,7 +304,7 @@
 					<input
 						id={`${uid}-goal`}
 						type="text"
-						inputmode="numeric"
+						inputmode="decimal"
 						bind:value={goalDollars}
 						required
 					/>
