@@ -31,8 +31,8 @@ const CACHE = `chipin-${version}`;
  */
 const SHELL = toPathname('200.html');
 
-const PRECACHE = [
-	...immutable.map((file) => toPathname(file.path)),
+const IMMUTABLE_PRECACHE = immutable.map((file) => toPathname(file.path));
+const MUTABLE_PRECACHE = [
 	...assets
 		.filter(
 			(file) =>
@@ -43,12 +43,25 @@ const PRECACHE = [
 		.map((file) => toPathname(file.path)),
 	SHELL
 ];
+const PRECACHE = [...IMMUTABLE_PRECACHE, ...MUTABLE_PRECACHE];
 
 sw.addEventListener('install', (event) => {
 	event.waitUntil(
 		caches
 			.open(CACHE)
-			.then((cache) => cache.addAll(PRECACHE))
+			.then(async (cache) => {
+				await cache.addAll(IMMUTABLE_PRECACHE);
+				// Icons, manifest, and the shell keep stable filenames across deploys while
+				// CDN/browser HTTP caches may still hold older copies (max-age=86400). Use
+				// cache: 'reload' so a new service worker never re-caches stale icons.
+				await Promise.all(
+					MUTABLE_PRECACHE.map(async (path) => {
+						const res = await fetch(new Request(path, { cache: 'reload' }));
+						if (!res.ok) throw new Error(`Failed to precache ${path}: ${res.status}`);
+						await cache.put(path, res);
+					})
+				);
+			})
 			.then(() => sw.skipWaiting())
 	);
 });
@@ -73,9 +86,15 @@ sw.addEventListener('fetch', (event) => {
 	const url = new URL(request.url);
 	if (url.origin !== sw.location.origin) return;
 
-	// The app's own files: the cache has them, and they never change for a version.
-	if (precached.has(url.pathname) && request.mode !== 'navigate') {
-		event.respondWith(caches.match(url.pathname).then((hit) => hit ?? fetch(request)));
+	// The app's own files: serve from the current version's cache when there is no
+	// query-string cache buster (e.g. ?v=3 on icons must reach the network/HTTP cache).
+	if (url.search === '' && precached.has(url.pathname) && request.mode !== 'navigate') {
+		event.respondWith(
+			caches
+				.open(CACHE)
+				.then((cache) => cache.match(url.pathname))
+				.then((hit) => hit ?? fetch(request))
+		);
 		return;
 	}
 
