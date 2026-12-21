@@ -10,6 +10,7 @@
 	 *         never collides with card borders or text.
 	 * Honors `prefers-reduced-motion`.
 	 */
+	const uid = $props.id();
 </script>
 
 <div class="money-flow">
@@ -99,8 +100,40 @@
 	<div class="sidecar on-dark">
 		<div class="sidecar-left">
 			<span class="chipin-tile" aria-hidden="true">
-				<span class="tile-coin"></span>
-				<span class="tile-stem"></span>
+				<svg viewBox="0 0 512 512" width="46" height="46">
+					<defs>
+						<linearGradient id={`${uid}-bg`} x1="0.1" y1="0.05" x2="0.9" y2="0.95">
+							<stop offset="0" stop-color="#0D9488" />
+							<stop offset="0.55" stop-color="#066E68" />
+							<stop offset="1" stop-color="#043F3E" />
+						</linearGradient>
+						<linearGradient id={`${uid}-coin`} x1="0.2" y1="0.15" x2="0.85" y2="0.9">
+							<stop offset="0" stop-color="#FFE27A" />
+							<stop offset="0.5" stop-color="#F5B700" />
+							<stop offset="1" stop-color="#D98F00" />
+						</linearGradient>
+					</defs>
+					<rect width="512" height="512" rx="124" fill={`url(#${uid}-bg)`} />
+					<rect
+						x="6"
+						y="6"
+						width="500"
+						height="500"
+						rx="118"
+						fill="none"
+						stroke="#FFFFFF"
+						stroke-opacity="0.18"
+						stroke-width="6"
+					/>
+					<path
+						d="M 341.71 350.99 A 124 124 0 1 1 341.71 161.01"
+						fill="none"
+						stroke="#FBF7EE"
+						stroke-width="68"
+						stroke-linecap="round"
+					/>
+					<circle cx="362" cy="256" r="46" fill={`url(#${uid}-coin)`} />
+				</svg>
 			</span>
 			<div>
 				<strong>ChipIn stays off the money path</strong>
@@ -503,30 +536,21 @@
 	}
 
 	.chipin-tile {
-		display: flex;
+		display: grid;
 		width: 46px;
 		height: 46px;
 		flex: none;
-		flex-direction: column;
-		align-items: center;
-		justify-content: center;
-		gap: 4px;
-		border-radius: 13px;
-		background: linear-gradient(145deg, #08b3aa, #036d67);
+		place-items: center;
+		border-radius: 12px;
+		box-shadow:
+			0 0 0 1px rgb(255 255 255 / 12%),
+			0 8px 20px -6px rgb(13 148 136 / 55%);
 	}
 
-	.tile-coin {
-		width: 11px;
-		height: 11px;
-		border-radius: 50%;
-		background: var(--gold);
-	}
-
-	.tile-stem {
-		width: 9px;
-		height: 15px;
-		border-radius: 5px;
-		background: var(--paper);
+	.chipin-tile svg {
+		display: block;
+		width: 46px;
+		height: 46px;
 	}
 
 	.sidecar strong {
