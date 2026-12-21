@@ -7,11 +7,11 @@
 	 * Safari has no install button a page can press. On a device that already
 	 * has it, or a browser that cannot install, nothing shows.
 	 */
-	import { asset } from '$app/paths';
 	import { install, installOffered, promptInstall } from '#lib/install.svelte.ts';
 
 	let { variant = 'row' }: { variant?: 'row' | 'link' } = $props();
 
+	const uid = $props.id();
 	const offered = $derived(installOffered());
 	let steps = $state<HTMLDialogElement | null>(null);
 
@@ -29,10 +29,47 @@
 	}
 </script>
 
+{#snippet appIcon(size: number, idPrefix: string, cls: string)}
+	<svg class={cls} viewBox="0 0 512 512" width={size} height={size} aria-hidden="true">
+		<defs>
+			<linearGradient id={`${idPrefix}-bg`} x1="0.1" y1="0.05" x2="0.9" y2="0.95">
+				<stop offset="0" stop-color="#0D9488" />
+				<stop offset="0.55" stop-color="#066E68" />
+				<stop offset="1" stop-color="#043F3E" />
+			</linearGradient>
+			<linearGradient id={`${idPrefix}-coin`} x1="0.2" y1="0.15" x2="0.85" y2="0.9">
+				<stop offset="0" stop-color="#FFE27A" />
+				<stop offset="0.5" stop-color="#F5B700" />
+				<stop offset="1" stop-color="#D98F00" />
+			</linearGradient>
+		</defs>
+		<rect width="512" height="512" rx="124" fill={`url(#${idPrefix}-bg)`} />
+		<rect
+			x="6"
+			y="6"
+			width="500"
+			height="500"
+			rx="118"
+			fill="none"
+			stroke="#FFFFFF"
+			stroke-opacity="0.16"
+			stroke-width="6"
+		/>
+		<path
+			d="M 341.71 350.99 A 124 124 0 1 1 341.71 161.01"
+			fill="none"
+			stroke="#FBF7EE"
+			stroke-width="68"
+			stroke-linecap="round"
+		/>
+		<circle cx="362" cy="256" r="46" fill={`url(#${idPrefix}-coin)`} />
+	</svg>
+{/snippet}
+
 {#if offered}
 	{#if variant === 'row'}
 		<button type="button" class="row" {onclick}>
-			<img src={`${asset('icons/icon-192.png')}?v=3`} alt="" width="44" height="44" />
+			{@render appIcon(44, `${uid}-row`, 'app-icon')}
 
 			<span class="text">
 				<strong>Get the ChipIn app</strong>
@@ -52,7 +89,7 @@
 	onclick={onStepsClick}
 >
 	<div class="sheet">
-		<img class="icon" src={`${asset('icons/icon-192.png')}?v=3`} alt="" width="64" height="64" />
+		{@render appIcon(64, `${uid}-sheet`, 'icon')}
 
 		<h2 id="install-steps-title">Add ChipIn to your home screen</h2>
 		<p class="lede">It opens like an app. No App Store, nothing to pay.</p>
@@ -117,7 +154,8 @@
 		transform: none;
 	}
 
-	.row img {
+	.row .app-icon {
+		display: block;
 		flex: none;
 		border-radius: 12px;
 		box-shadow:
