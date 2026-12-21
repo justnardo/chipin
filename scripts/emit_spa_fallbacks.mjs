@@ -116,7 +116,7 @@ async function buildHomepageHeadTags() {
 	};
 	const json = JSON.stringify(structuredData).replace(/</g, '\\u003c');
 	return [
-		'<title data-home-aeo>ChipIn | Everybody puts something in</title>',
+		'<title>ChipIn | Everybody puts something in</title>',
 		'<meta data-home-aeo name="description" content="Raise money with your people, straight to your own Bahamian bank. Free fundraising pages for medical bills, funerals, churches, schools and storm relief." />',
 		`<link data-home-aeo rel="canonical" href="${SITE_URL}/" />`,
 		`<script data-home-aeo type="application/ld+json">${json}<` + '/script>'
