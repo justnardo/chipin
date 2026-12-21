@@ -39,6 +39,7 @@
 	type Card = {
 		slug: string;
 		title: string;
+		story: string;
 		category: string;
 		location: string;
 		image: string;
@@ -59,6 +60,7 @@
 		return {
 			slug: entry.slug,
 			title: entry.title,
+			story: entry.story ?? '',
 			category: entry.category,
 			location: entry.location,
 			image: entry.coverImage,
@@ -530,27 +532,33 @@
 						</div>
 					</div>
 					<div class="spotlight-body">
-						<p class="spotlight-loc">{spotlight.location}</p>
-						<h2>
-							{#if spotlight.href}
-								<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved above -->
-								<a href={spotlight.href}>{spotlight.title}</a>
-							{:else}
-								{spotlight.title}
+						<div class="spotlight-head">
+							<p class="spotlight-loc">{spotlight.location}</p>
+							<h2>
+								{#if spotlight.href}
+									<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved above -->
+									<a href={spotlight.href}>{spotlight.title}</a>
+								{:else}
+									{spotlight.title}
+								{/if}
+							</h2>
+							{#if spotlight.hostName}
+								<p class="spotlight-host">
+									<Avatar
+										name={spotlight.hostName}
+										src={spotlight.hostAvatar}
+										kind={spotlight.hostKind}
+										size={30}
+										verified={spotlight.hostVerified}
+										surface="var(--surface)"
+									/>
+									<span>Organised by <strong>{spotlight.hostName}</strong></span>
+								</p>
 							{/if}
-						</h2>
-						{#if spotlight.hostName}
-							<p class="spotlight-host">
-								<Avatar
-									name={spotlight.hostName}
-									src={spotlight.hostAvatar}
-									kind={spotlight.hostKind}
-									size={32}
-									verified={spotlight.hostVerified}
-									surface="var(--surface)"
-								/>
-								<span>Organised by <strong>{spotlight.hostName}</strong></span>
-							</p>
+						</div>
+
+						{#if spotlight.story}
+							<p class="spotlight-story">{spotlight.story}</p>
 						{/if}
 
 						<div class="spotlight-progress">
@@ -567,20 +575,22 @@
 								</span>
 								<span class="spotlight-pct">{spotlightPercent}%</span>
 							</div>
-							{#if spotlightDeadline}
-								<p class="spotlight-deadline">{spotlightDeadline}</p>
-							{/if}
 						</div>
 
-						{#if spotlight.href}
-							<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved above -->
-							<a class="spotlight-cta" href={spotlight.href}>
-								View fundraiser
-								<svg viewBox="0 0 20 20" aria-hidden="true">
-									<path d="M4.5 10h11M11 5.5 15.5 10 11 14.5"></path>
-								</svg>
-							</a>
-						{/if}
+						<div class="spotlight-foot">
+							{#if spotlight.href}
+								<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved above -->
+								<a class="spotlight-cta" href={spotlight.href}>
+									View fundraiser
+									<svg viewBox="0 0 20 20" aria-hidden="true">
+										<path d="M4.5 10h11M11 5.5 15.5 10 11 14.5"></path>
+									</svg>
+								</a>
+							{/if}
+							{#if spotlightDeadline}
+								<span class="spotlight-deadline">{spotlightDeadline}</span>
+							{/if}
+						</div>
 					</div>
 				</article>
 			{/if}
@@ -1171,7 +1181,7 @@
 
 	@media (min-width: 860px) {
 		.spotlight-card {
-			grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+			grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
 		}
 	}
 
@@ -1182,19 +1192,24 @@
 		overflow: hidden;
 	}
 
-	@media (min-width: 860px) {
-		.spotlight-media {
-			aspect-ratio: auto;
-			min-height: 340px;
-		}
-	}
-
 	.spotlight-media img {
 		display: block;
 		width: 100%;
 		height: 100%;
 		object-fit: cover;
-		object-position: center 55%;
+		object-position: center 42%;
+	}
+
+	@media (min-width: 860px) {
+		.spotlight-media {
+			aspect-ratio: auto;
+			min-height: 310px;
+		}
+
+		.spotlight-media img {
+			position: absolute;
+			inset: 0;
+		}
 	}
 
 	.spotlight-badges {
@@ -1222,8 +1237,14 @@
 	.spotlight-body {
 		display: flex;
 		flex-direction: column;
-		gap: var(--space-4);
-		padding: clamp(22px, 3.5vw, 34px);
+		justify-content: center;
+		gap: 16px;
+		padding: clamp(20px, 3vw, 30px);
+	}
+
+	.spotlight-head {
+		display: grid;
+		gap: 8px;
 	}
 
 	.spotlight-loc {
@@ -1237,8 +1258,8 @@
 
 	.spotlight-body h2 {
 		margin: 0;
-		font-size: clamp(1.45rem, 2.8vw, 2rem);
-		line-height: 1.14;
+		font-size: clamp(1.38rem, 2.4vw, 1.82rem);
+		line-height: 1.15;
 	}
 
 	.spotlight-body h2 a {
@@ -1254,7 +1275,7 @@
 		display: flex;
 		align-items: center;
 		gap: var(--space-2);
-		margin: 0;
+		margin: 2px 0 0;
 		color: var(--ink-60);
 		font-size: var(--text-sm);
 	}
@@ -1263,11 +1284,25 @@
 		color: var(--ink);
 	}
 
+	.spotlight-story {
+		display: -webkit-box;
+		-webkit-line-clamp: 3;
+		line-clamp: 3;
+		-webkit-box-orient: vertical;
+		overflow: hidden;
+		margin: 0;
+		color: var(--ink-60);
+		font-size: var(--text-sm);
+		line-height: 1.55;
+	}
+
 	.spotlight-progress {
 		display: grid;
 		gap: 8px;
-		margin-top: auto;
-		padding-top: var(--space-2);
+		padding: 13px 15px;
+		border: 1px solid var(--line);
+		border-radius: 14px;
+		background: var(--paper);
 	}
 
 	.spotlight-figures {
@@ -1289,8 +1324,15 @@
 		font-weight: 800;
 	}
 
+	.spotlight-foot {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+	}
+
 	.spotlight-deadline {
-		margin: 0;
 		color: var(--ink-60);
 		font-size: var(--text-xs);
 		font-weight: 600;
@@ -1301,15 +1343,14 @@
 		align-items: center;
 		justify-content: center;
 		gap: 8px;
-		min-height: 48px;
+		min-height: 46px;
 		padding: 0 22px;
 		border-radius: var(--radius-full);
 		background: var(--aqua-deep);
 		color: white;
 		font-weight: 700;
-		font-size: var(--text-base);
+		font-size: var(--text-sm);
 		text-decoration: none;
-		align-self: flex-start;
 		transition: background-color var(--dur-fast) var(--ease);
 	}
 
