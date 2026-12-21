@@ -1026,7 +1026,7 @@
 			<article class="tool-card">
 				<div class="tool-visual app-preview" aria-hidden="true">
 					<div class="phone-tile">
-						<img src={`${asset('icons/icon-192.png')}?v=2`} alt="" width="56" height="56" />
+						<img src={`${asset('icons/icon-192.png')}?v=3`} alt="" width="56" height="56" />
 						<span>ChipIn</span>
 					</div>
 					<span class="preview-pill">Add to Home Screen · Free</span>
