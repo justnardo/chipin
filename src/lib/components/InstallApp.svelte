@@ -32,11 +32,11 @@
 {#if offered}
 	{#if variant === 'row'}
 		<button type="button" class="row" {onclick}>
-			<img src={`${asset('icons/icon-192.png')}?v=2`} alt="" width="40" height="40" />
+			<img src={`${asset('icons/icon-192.png')}?v=3`} alt="" width="44" height="44" />
 
 			<span class="text">
 				<strong>Get the ChipIn app</strong>
-				<span>Free. On your home screen in seconds.</span>
+				<span>Free. Opens like an app, no App Store.</span>
 			</span>
 			<span class="go">{install.ios ? 'How' : 'Install'}</span>
 		</button>
@@ -52,7 +52,7 @@
 	onclick={onStepsClick}
 >
 	<div class="sheet">
-		<img class="icon" src={`${asset('icons/icon-192.png')}?v=2`} alt="" width="64" height="64" />
+		<img class="icon" src={`${asset('icons/icon-192.png')}?v=3`} alt="" width="64" height="64" />
 
 		<h2 id="install-steps-title">Add ChipIn to your home screen</h2>
 		<p class="lede">It opens like an app. No App Store, nothing to pay.</p>
@@ -86,38 +86,50 @@
 
 <style>
 	.row {
+		position: relative;
 		display: flex;
 		width: 100%;
 		align-items: center;
 		gap: 12px;
-		padding: 10px 12px 10px 10px;
-		border: 1.5px dashed var(--line);
-		border-radius: 16px;
+		padding: 12px 12px 12px 12px;
+		border: 1px solid var(--line);
+		border-radius: 18px;
 		color: var(--ink);
-		background: var(--surface);
+		background:
+			radial-gradient(120% 140% at 0% 0%, var(--aqua-tint), transparent 60%), var(--surface);
+		box-shadow: 0 1px 2px rgb(12 27 26 / 6%);
 		font: inherit;
 		text-align: left;
 		cursor: pointer;
 		transition:
 			border-color var(--dur-fast) var(--ease),
-			background-color var(--dur-fast) var(--ease);
+			box-shadow var(--dur-fast) var(--ease),
+			transform var(--dur-fast) var(--ease);
 	}
 
 	.row:hover {
 		border-color: var(--aqua-deep);
-		border-style: solid;
-		background: var(--aqua-tint);
+		box-shadow: 0 6px 18px rgb(12 27 26 / 12%);
+		transform: translateY(-1px);
+	}
+
+	.row:active {
+		transform: none;
 	}
 
 	.row img {
 		flex: none;
-		border-radius: 10px;
+		border-radius: 12px;
+		box-shadow:
+			0 0 0 1px rgb(12 27 26 / 8%),
+			0 4px 10px rgb(12 27 26 / 18%);
 	}
 
 	.text {
 		display: grid;
 		min-width: 0;
 		flex: 1;
+		gap: 2px;
 		line-height: 1.25;
 	}
 
@@ -132,16 +144,22 @@
 
 	.go {
 		flex: none;
-		padding: 6px 12px;
+		padding: 8px 16px;
 		border-radius: var(--radius-full);
 		color: var(--paper);
 		background: var(--ink);
 		font-size: var(--text-sm);
 		font-weight: 700;
+		transition: background-color var(--dur-fast) var(--ease);
 	}
 
 	.row:hover .go {
 		background: var(--aqua-deep);
+	}
+
+	.row:focus-visible {
+		outline: 3px solid var(--aqua-deep);
+		outline-offset: 2px;
 	}
 
 	/* Sized and coloured to sit among the footer's links, on ink. */
