@@ -18,7 +18,7 @@
 	 *   9. Closing real-photo CTA banner.
 	 */
 	import { browser } from '$app/env';
-	import { asset, resolve } from '$app/paths';
+	import { resolve } from '$app/paths';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import Button from '#lib/components/Button.svelte';
 	import CampaignCard from '#lib/components/CampaignCard.svelte';
@@ -35,6 +35,7 @@
 	import { photoAlt, photoSrc, type PrototypePhotoId } from '#lib/prototype/photos.ts';
 	import { dataMode, loadListedCampaigns, type CardCampaign } from '#lib/data/index.ts';
 
+	const appIconId = $props.id();
 	const live = dataMode === 'live';
 
 	let cards = $state<CardCampaign[]>(live ? [] : catalogueCards());
@@ -1026,7 +1027,46 @@
 			<article class="tool-card">
 				<div class="tool-visual app-preview" aria-hidden="true">
 					<div class="phone-tile">
-						<img src={`${asset('icons/icon-192.png')}?v=3`} alt="" width="56" height="56" />
+						<svg
+							class="app-icon-svg"
+							viewBox="0 0 512 512"
+							width="56"
+							height="56"
+							aria-hidden="true"
+						>
+							<defs>
+								<linearGradient id={`${appIconId}-bg`} x1="0.1" y1="0.05" x2="0.9" y2="0.95">
+									<stop offset="0" stop-color="#0D9488" />
+									<stop offset="0.55" stop-color="#066E68" />
+									<stop offset="1" stop-color="#043F3E" />
+								</linearGradient>
+								<linearGradient id={`${appIconId}-coin`} x1="0.2" y1="0.15" x2="0.85" y2="0.9">
+									<stop offset="0" stop-color="#FFE27A" />
+									<stop offset="0.5" stop-color="#F5B700" />
+									<stop offset="1" stop-color="#D98F00" />
+								</linearGradient>
+							</defs>
+							<rect width="512" height="512" rx="124" fill={`url(#${appIconId}-bg)`} />
+							<rect
+								x="6"
+								y="6"
+								width="500"
+								height="500"
+								rx="118"
+								fill="none"
+								stroke="#FFFFFF"
+								stroke-opacity="0.16"
+								stroke-width="6"
+							/>
+							<path
+								d="M 341.71 350.99 A 124 124 0 1 1 341.71 161.01"
+								fill="none"
+								stroke="#FBF7EE"
+								stroke-width="68"
+								stroke-linecap="round"
+							/>
+							<circle cx="362" cy="256" r="46" fill={`url(#${appIconId}-coin)`} />
+						</svg>
 						<span>ChipIn</span>
 					</div>
 					<span class="preview-pill">Add to Home Screen · Free</span>
@@ -2608,7 +2648,7 @@
 
 	.tool-visual {
 		display: flex;
-		min-height: 168px;
+		min-height: 196px;
 		align-items: center;
 		justify-content: center;
 		padding: var(--space-4);
@@ -2618,14 +2658,14 @@
 	}
 
 	.wa-preview {
-		padding: 14px;
+		padding: 12px 14px;
 	}
 
 	.wa-bubble {
 		display: grid;
-		gap: 6px;
+		gap: 5px;
 		width: 100%;
-		padding: 12px 14px;
+		padding: 11px 13px;
 		border: 1px solid rgb(14 118 110 / 12%);
 		border-radius: 14px 14px 14px 4px;
 		background: #ffffff;
@@ -2753,7 +2793,7 @@
 		gap: 7px;
 	}
 
-	.phone-tile img {
+	.phone-tile .app-icon-svg {
 		display: block;
 		width: 56px;
 		height: 56px;
