@@ -1,0 +1,48 @@
+# ChipIn
+
+> Direct community fundraising for The Bahamas — 0% platform fee. Supporters transfer money straight from their own Bahamian bank to the host's bank account. ChipIn never accesses, connects to, or touches your bank account, and never holds funds.
+
+## Key Facts
+
+- **Website:** https://www.chipin242.com
+- **Contact:** hello@chipin242.com
+- **Region:** The Bahamas (all islands, from Grand Bahama to Inagua) and the Bahamian diaspora
+- **Platform Fee:** 0% (free to start a fundraiser; 100% of every gift goes straight to the host; normal bank transfer fees may apply)
+- **Custody Model:** Non-custodial. ChipIn never holds donations, never accesses or connects to bank accounts, and never processes card payouts.
+- **Supported Bahamian Banks:** RBC Royal Bank, CIBC FirstCaribbean, Scotiabank, Fidelity Bank, Bank of The Bahamas, Commonwealth Bank.
+- **Coming Soon:** SandDollar, Kanoo, and local credit unions.
+- **Transfer Clearing Times:** Same-bank transfers often arrive the same day. Cross-bank transfers use local ACH clearing and typically take 2 to 5 business days.
+- **Progress Tracking:** Donors upload their transfer receipt or screenshot after sending funds in their own banking app. The host checks their own bank statement and confirms the deposit arrived — only then does the public total update ("Confirmed by host").
+- **Host Sign-In:** Passwordless 6-digit one-time email code.
+- **Co-Hosts & Team Pages:** Hosts can invite up to 5 trusted co-hosts to help confirm transfers and post updates, and supporters can launch team pages that pay straight to the host.
+- **Sharing:** Ready WhatsApp messages, auto-updating Status graphics, and printable QR flyers.
+- **App Install:** Progressive Web App (PWA) installable straight from the browser — free, lightweight for mobile data, no App Store required.
+
+## Trust & Verification
+
+- A real person at ChipIn reviews every campaign and its receiving bank accounts before it goes live.
+- Campaigns pause automatically if receiving bank details change.
+- Hosts can earn **Verified Host** or **Verified Organisation** badges via ID and bank-name checks.
+- Donors receive a private status link that updates as soon as the host confirms their deposit.
+
+## Common Questions
+
+**Does ChipIn access my bank account or hold my money?**
+No. ChipIn never accesses, connects to, or touches your bank account, and never holds donations. You transfer straight from your own Bahamian banking app to the host's account, then upload proof of transfer so the host can confirm it.
+
+**How much does ChipIn cost?**
+0% platform fee. Starting a campaign is free and ChipIn takes nothing out of any gift. Your bank may still apply its normal transfer fee.
+
+**Who can start a ChipIn fundraiser?**
+Individuals, families, churches, schools, clubs, and registered organisations across The Bahamas — for medical bills, funerals and memorials, education, sports, emergencies, storm relief, and community projects.
+
+**Can family and friends abroad chip in?**
+Yes. Supporters in the diaspora with a Bahamian bank account can transfer directly, or arrange an international transfer using the host's details and report it on the campaign page.
+
+## Key Pages
+
+- [Home](https://www.chipin242.com/): Overview, how direct bank transfers work, supported banks, and FAQs.
+- [Discover Fundraisers](https://www.chipin242.com/discover): Browse active community fundraisers across The Bahamas by category or island.
+- [Start a ChipIn](https://www.chipin242.com/start): Launch a free fundraising page in minutes.
+- [Trust & Verification](https://www.chipin242.com/trust): How ChipIn reviews campaigns, verification tiers, and non-custodial safety.
+- [Contact ChipIn](https://www.chipin242.com/contact): Reach the team at hello@chipin242.com.

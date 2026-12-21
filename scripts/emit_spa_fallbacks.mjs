@@ -18,12 +18,26 @@
  * underscore — which would silently delete SvelteKit's entire `_app/` bundle.
  */
 
-import { copyFile, writeFile, access } from 'node:fs/promises';
+import { copyFile, readFile, writeFile, access } from 'node:fs/promises';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { loadEnv } from 'vite';
 
-const buildDir = join(dirname(fileURLToPath(import.meta.url)), '..', 'build');
+const rootDir = join(dirname(fileURLToPath(import.meta.url)), '..');
+const buildDir = join(rootDir, 'build');
 const FALLBACKS = ['200.html', '404.html', 'index.html'];
+const SITE_URL = 'https://www.chipin242.com';
+const DISALLOWED_PATHS = [
+	'/admin',
+	'/host',
+	'/join/',
+	'/follow/',
+	'/c/rainbow',
+	'/c/*/status/',
+	'/c/*/host',
+	'/c/*/chip-in'
+];
+const AI_CRAWLERS = ['OAI-SearchBot', 'GPTBot', 'PerplexityBot', 'ClaudeBot', 'Google-Extended'];
 
 async function exists(path) {
 	try {
@@ -34,9 +48,108 @@ async function exists(path) {
 	}
 }
 
+function buildLiveRobotsTxt() {
+	const rules = DISALLOWED_PATHS.map((p) => `Disallow: ${p}`).join('\n');
+	const sections = ['*', ...AI_CRAWLERS].map((agent) => `User-agent: ${agent}\nAllow: /\n${rules}`);
+	return (
+		'# Live build: public pages are open to search engines and AI answer engines.\n' +
+		'# Private dashboards, forms, tokenised links, and the permanent demo route (/c/rainbow) stay disallowed.\n' +
+		`${sections.join('\n\n')}\n\n` +
+		`Sitemap: ${SITE_URL}/sitemap.xml\n`
+	);
+}
+
+async function buildHomepageHeadTags() {
+	const rawFaqs = await readFile(join(rootDir, 'src', 'lib', 'faqs.json'), 'utf8');
+	const faqs = JSON.parse(rawFaqs);
+	const structuredData = {
+		'@context': 'https://schema.org',
+		'@graph': [
+			{
+				'@type': 'Organization',
+				'@id': `${SITE_URL}/#organization`,
+				name: 'ChipIn',
+				url: `${SITE_URL}/`,
+				logo: `${SITE_URL}/icons/icon-512.png`,
+				email: 'hello@chipin242.com',
+				areaServed: {
+					'@type': 'Country',
+					name: 'The Bahamas'
+				},
+				description:
+					'Non-custodial community fundraising platform for The Bahamas with a 0% platform fee. Supporters transfer directly from their Bahamian bank to the host’s bank account.'
+			},
+			{
+				'@type': 'WebSite',
+				'@id': `${SITE_URL}/#website`,
+				url: `${SITE_URL}/`,
+				name: 'ChipIn',
+				description: 'Direct community fundraising for The Bahamas — 0% platform fee.',
+				publisher: { '@id': `${SITE_URL}/#organization` }
+			},
+			{
+				'@type': 'WebApplication',
+				name: 'ChipIn',
+				url: `${SITE_URL}/`,
+				applicationCategory: 'FinanceApplication',
+				operatingSystem: 'Web, iOS, Android',
+				offers: {
+					'@type': 'Offer',
+					price: '0',
+					priceCurrency: 'BSD'
+				},
+				description:
+					'Start a free community fundraiser in The Bahamas. Supporters send straight from RBC, CIBC, Scotiabank, Fidelity, Bank of The Bahamas, or Commonwealth Bank to the host’s account with 0% platform fee.'
+			},
+			{
+				'@type': 'FAQPage',
+				mainEntity: faqs.map((item) => ({
+					'@type': 'Question',
+					name: item.question,
+					acceptedAnswer: {
+						'@type': 'Answer',
+						text: item.answer
+					}
+				}))
+			}
+		]
+	};
+	const json = JSON.stringify(structuredData).replace(/</g, '\\u003c');
+	return [
+		'<title>ChipIn | Everybody puts something in</title>',
+		'<meta data-home-aeo name="description" content="Raise money with your people, straight to your own Bahamian bank. Free fundraising pages for medical bills, funerals, churches, schools and storm relief." />',
+		`<link data-home-aeo rel="canonical" href="${SITE_URL}/" />`,
+		`<script data-home-aeo type="application/ld+json">${json}<` + '/script>'
+	].join('\n\t\t');
+}
+
+const vercelStaticDir = join(rootDir, '.vercel', 'output', 'static');
+
 async function main() {
-	if (!(await exists(buildDir))) {
-		console.log('[spa] skip: no static build/ directory');
+	// Only allow crawling on live builds (both Supabase env vars present, matching
+	// src/lib/backend/config.ts via Vite's env resolution). Prototype builds keep Disallow: /.
+	const env = loadEnv(process.env.MODE ?? 'production', rootDir, 'PUBLIC_');
+	const isLiveBuild =
+		(env.PUBLIC_SUPABASE_URL ?? process.env.PUBLIC_SUPABASE_URL ?? '').trim().length > 0 &&
+		(
+			env.PUBLIC_SUPABASE_PUBLISHABLE_KEY ??
+			process.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY ??
+			''
+		).trim().length > 0;
+
+	const hasStaticBuild = await exists(buildDir);
+	const hasVercelStatic = await exists(vercelStaticDir);
+
+	if (isLiveBuild) {
+		const robots = buildLiveRobotsTxt();
+		if (hasStaticBuild) await writeFile(join(buildDir, 'robots.txt'), robots);
+		if (hasVercelStatic) await writeFile(join(vercelStaticDir, 'robots.txt'), robots);
+	}
+
+	if (!hasStaticBuild) {
+		console.log(
+			`[spa] skip static fallbacks: no build/ directory (vercelStatic=${hasVercelStatic}, robots=${isLiveBuild ? 'live' : 'prototype'})`
+		);
 		return;
 	}
 
@@ -58,8 +171,21 @@ async function main() {
 		written.push(name);
 	}
 
+	// Inject homepage AEO metadata directly into build/index.html so non-JS crawlers
+	// receive title, description, canonical, and JSON-LD on the initial HTML response,
+	// without putting a hardcoded "/" canonical onto 200.html or 404.html (which
+	// _redirects and GitHub Pages serve for deep routes).
+	const indexPath = join(buildDir, 'index.html');
+	const indexHtml = await readFile(indexPath, 'utf8');
+	if (!indexHtml.includes('application/ld+json')) {
+		const headTags = await buildHomepageHeadTags();
+		await writeFile(indexPath, indexHtml.replace('</head>', `\t\t${headTags}\n\t</head>`));
+	}
+
 	await writeFile(join(buildDir, '.nojekyll'), '');
-	console.log(`[spa] shell ${source} -> ${written.join(', ')} (+ .nojekyll)`);
+	console.log(
+		`[spa] shell ${source} -> ${written.join(', ')} (+ .nojekyll, robots=${isLiveBuild ? 'live' : 'prototype'}, index.html JSON-LD)`
+	);
 }
 
 main().catch((error) => {

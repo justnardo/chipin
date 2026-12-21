@@ -84,6 +84,7 @@
 		name="description"
 		content="Reach the ChipIn team at hello@chipin242.com — or leave your WhatsApp number so we can reply on WhatsApp — for help starting a fundraiser, transfer questions, or trust & safety."
 	/>
+	<link rel="canonical" href="https://www.chipin242.com/contact" />
 </svelte:head>
 
 <SiteHeader />

@@ -34,6 +34,8 @@
 	import { catalogueCards } from '#lib/prototype/campaigns.ts';
 	import { photoAlt, photoSrc, type PrototypePhotoId } from '#lib/prototype/photos.ts';
 	import { dataMode, loadListedCampaigns, type CardCampaign } from '#lib/data/index.ts';
+	import faqs from '#lib/faqs.json';
+	import { SITE_URL, buildHomepageStructuredData, jsonLdScript } from '#lib/seo.ts';
 
 	const appIconId = $props.id();
 	const live = dataMode === 'live';
@@ -276,73 +278,8 @@
 		}
 	] as const;
 
-	const faqs = [
-		{
-			id: 'holds',
-			category: 'Giving',
-			question: 'Does ChipIn access my bank account or hold my money?',
-			answer:
-				'No. ChipIn never accesses, connects to, or touches your bank account, and never holds donations. You transfer money straight from your own Bahamian banking app to the host’s account, then upload your proof of transfer on ChipIn so the host can confirm it.'
-		},
-		{
-			id: 'how-updates',
-			category: 'Giving',
-			question: 'How does a bank transfer update the campaign total?',
-			answer:
-				'After sending your transfer in your own banking app (RBC, CIBC, Scotiabank, Fidelity, Bank of The Bahamas, or Commonwealth Bank), upload your receipt or transfer screenshot on ChipIn. The host checks their own bank statement and confirms the deposit arrived — only then does the public campaign progress update.'
-		},
-		{
-			id: 'timing',
-			category: 'Giving',
-			question: 'How long does my transfer take to show up?',
-			answer:
-				'Same-bank transfers often arrive the same day. Cross-bank transfers between two different Bahamian banks use local ACH clearing and typically take 2 to 5 business days. Your private status link updates as soon as the host confirms your deposit landed.'
-		},
-		{
-			id: 'cost',
-			category: 'Giving',
-			question: 'What does it cost to chip in or start a campaign?',
-			answer:
-				'0% platform fee. Starting a campaign is free and ChipIn takes nothing out of any gift — 100% of what you send goes straight to the host. Your bank may still apply its normal transfer fee.'
-		},
-		{
-			id: 'who-can-start',
-			category: 'Hosting',
-			question: 'Who can start a ChipIn fundraiser?',
-			answer:
-				'Individuals, families, churches, schools, clubs, and registered organisations across The Bahamas — from Grand Bahama to Inagua. Hosts can list every Bahamian bank account they receive on so supporters can send from the same bank whenever possible.'
-		},
-		{
-			id: 'host-manage',
-			category: 'Hosting',
-			question: 'How do I confirm transfers and manage my fundraiser?',
-			answer:
-				'Sign in to your Host Dashboard anytime using a one-time 6-digit email code (no password to remember). You can review reported transfers and receipts, confirm gifts once they appear on your bank statement, post progress updates, download printable QR flyers, and invite co-hosts to help.'
-		},
-		{
-			id: 'genuine',
-			category: 'Trust & Safety',
-			question: 'How do I know a campaign is genuine?',
-			answer:
-				'A real person at ChipIn reviews every campaign and its receiving bank accounts before it goes live, and pauses a campaign automatically if bank details change. Hosts can also earn a Verified Host or Verified Organisation badge through an ID and bank-name check. Always give to people and causes you can verify, and never send money to an account shared outside the campaign page.'
-		},
-		{
-			id: 'confirmed',
-			category: 'Trust & Safety',
-			question: 'What does “Confirmed by host” mean?',
-			answer:
-				'It means the host checked their own bank statement and confirmed that your transfer arrived. Because ChipIn never logs into anyone’s bank account, the progress bar honestly reflects the host’s confirmed record.'
-		},
-		{
-			id: 'abroad',
-			category: 'Giving',
-			question: 'Can family and friends abroad chip in too?',
-			answer:
-				'Yes. Supporters in the diaspora with a Bahamian bank account can transfer directly, or arrange an international transfer using the host’s details and report it on the campaign page. Digital wallets like SandDollar and Kanoo and local credit unions are coming soon.'
-		}
-	];
-
 	const RING_C = 2 * Math.PI * 58;
+	const homepageStructuredData = buildHomepageStructuredData();
 </script>
 
 <svelte:head>
@@ -351,6 +288,9 @@
 		name="description"
 		content="Raise money with your people, straight to your own Bahamian bank. Free fundraising pages for medical bills, funerals, churches, schools and storm relief."
 	/>
+	<link rel="canonical" href={`${SITE_URL}/`} />
+	<!-- eslint-disable-next-line svelte/no-at-html-tags -->
+	{@html jsonLdScript(homepageStructuredData)}
 </svelte:head>
 
 <SiteHeader

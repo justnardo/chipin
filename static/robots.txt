@@ -1,11 +1,7 @@
-# Prototype: not for indexing.
-#
-# What this site serves is fictional — invented campaigns, demo receiving accounts,
-# and reports that live only in the visitor's own browser. Indexed on the real
-# domain, someone searching for ChipIn would find a fake campaign asking for bank
-# transfers with nothing to tell them it is not the real thing.
-#
-# Change back to the allow-everything form (`Disallow:` with no path) at launch,
-# once campaigns and receiving details are real and the README build gates close.
+# Prototype default: keep fictional demo campaigns out of search indexes.
+# During postbuild (scripts/emit_spa_fallbacks.mjs), live builds with both
+# PUBLIC_SUPABASE_URL and PUBLIC_SUPABASE_PUBLISHABLE_KEY set replace this file
+# to allow public pages (including AI answer engines) while keeping private,
+# tokenised, and permanent demo routes (/c/rainbow) disallowed.
 User-agent: *
 Disallow: /
