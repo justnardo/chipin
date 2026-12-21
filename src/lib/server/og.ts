@@ -299,11 +299,17 @@ async function fetchHostOg(hostId: string, origin: string, fetchFn: typeof fetch
 
 		const name = row.display_name.trim();
 		const blurb = excerpt(row.tagline || row.bio, 150);
+		const rawAvatarPath = typeof row.avatar_path === 'string' ? row.avatar_path.trim() : '';
+		const avatarImage = rawAvatarPath
+			? /^https?:\/\//i.test(rawAvatarPath)
+				? rawAvatarPath
+				: `${supabaseUrl}/storage/v1/object/public/avatars/${rawAvatarPath.replace(/^\/+/, '')}`
+			: row.avatar_url;
 		return {
 			url: canonicalUrl,
 			title: `${name} | ChipIn`,
 			description: blurb || `Follow ${name}'s fundraisers on ChipIn — 0% platform fee.`,
-			image: toAbsoluteImageUrl(row.avatar_url, origin),
+			image: toAbsoluteImageUrl(avatarImage, origin),
 			imageAlt: name
 		};
 	} catch {

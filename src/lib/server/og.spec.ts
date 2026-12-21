@@ -99,4 +99,41 @@ describe('social crawler OG previews', () => {
 			else process.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY = prevKey;
 		}
 	});
+
+	it('resolves host avatar_path to the public Supabase avatars bucket URL on /h/:id', async () => {
+		const prevUrl = process.env.PUBLIC_SUPABASE_URL;
+		const prevKey = process.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+		process.env.PUBLIC_SUPABASE_URL = 'https://example.supabase.co';
+		process.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_test';
+
+		const mockFetch = vi.fn().mockResolvedValue(
+			new Response(
+				JSON.stringify({
+					display_name: 'Nassau Youth Collective',
+					tagline: 'After-school mentoring across New Providence',
+					avatar_path: 'host-123/avatar.jpg'
+				}),
+				{ status: 200, headers: { 'Content-Type': 'application/json' } }
+			)
+		);
+
+		try {
+			const req = new Request('https://www.chipin242.com/h/123e4567-e89b-12d3-a456-426614174000', {
+				headers: { 'user-agent': 'WhatsApp/2.23.20.0' }
+			});
+			const res = await renderSocialPreview(req, new URL(req.url), mockFetch as typeof fetch);
+			expect(res).not.toBeNull();
+			const html = await res!.text();
+			expect(html).toContain('Nassau Youth Collective | ChipIn');
+			expect(html).toContain('After-school mentoring across New Providence');
+			expect(html).toContain(
+				'https://example.supabase.co/storage/v1/object/public/avatars/host-123/avatar.jpg'
+			);
+		} finally {
+			if (prevUrl === undefined) delete process.env.PUBLIC_SUPABASE_URL;
+			else process.env.PUBLIC_SUPABASE_URL = prevUrl;
+			if (prevKey === undefined) delete process.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+			else process.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY = prevKey;
+		}
+	});
 });
