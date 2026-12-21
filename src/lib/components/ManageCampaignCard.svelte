@@ -1103,12 +1103,15 @@
 	.confirm-dialog {
 		width: min(440px, calc(100vw - 24px));
 		max-width: none;
+		max-height: min(90dvh, 620px);
 		margin: auto;
 	}
 
 	.confirm-sheet {
 		display: grid;
 		gap: 12px;
+		max-height: min(90dvh, 620px);
+		overflow-y: auto;
 		padding: 24px 22px 22px;
 		border: 1px solid var(--line);
 		border-radius: 22px;
