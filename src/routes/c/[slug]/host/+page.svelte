@@ -413,6 +413,11 @@
 								<AttestationRow
 									{report}
 									{live}
+									campaignTitle={campaign.title}
+									campaignUrl={browser
+										? `${window.location.origin}${resolve('/c/[slug]', { slug: campaign.slug })}`
+										: `https://www.chipin242.com${resolve('/c/[slug]', { slug: campaign.slug })}`}
+									donorName={report.donorName ?? ''}
 									recipientBankId={report.recipientBankId ||
 										campaign.receivingAccounts[0]?.bankId ||
 										'other'}
