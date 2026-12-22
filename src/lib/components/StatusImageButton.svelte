@@ -23,6 +23,7 @@
 	let note = $state('');
 	let preview = $state('');
 	let lastBlob = $state<Blob | null>(null);
+	let lastSignature = $state('');
 
 	async function generate(action: 'share' | 'download' | 'preview') {
 		if (busy) return;
@@ -30,10 +31,17 @@
 		note = '';
 		try {
 			const data = input();
-			const blob = await makeStatusImage(data);
-			if (preview) URL.revokeObjectURL(preview);
-			preview = URL.createObjectURL(blob);
-			lastBlob = blob;
+			const sig = JSON.stringify(data);
+			const blob =
+				action === 'download' && lastBlob && lastSignature === sig
+					? lastBlob
+					: await makeStatusImage(data);
+			if (blob !== lastBlob) {
+				if (preview) URL.revokeObjectURL(preview);
+				preview = URL.createObjectURL(blob);
+				lastBlob = blob;
+				lastSignature = sig;
+			}
 
 			if (action === 'preview') {
 				note = 'Ready! Share directly to WhatsApp Status or Instagram Story, or save the PNG.';
@@ -59,22 +67,6 @@
 		} finally {
 			busy = false;
 		}
-	}
-
-	function downloadSaved() {
-		if (!lastBlob) {
-			void generate('download');
-			return;
-		}
-		const url = URL.createObjectURL(lastBlob);
-		const a = document.createElement('a');
-		a.href = url;
-		a.download = fileName;
-		document.body.appendChild(a);
-		a.click();
-		a.remove();
-		setTimeout(() => URL.revokeObjectURL(url), 2000);
-		note = 'Saved PNG to your device.';
 	}
 
 	$effect(() => () => {
@@ -113,19 +105,17 @@
 						>
 						{busy ? 'Creating card…' : label}
 					</button>
-					<button type="button" class="ghost" onclick={downloadSaved} disabled={busy}>
+					<button type="button" class="ghost" onclick={() => generate('download')} disabled={busy}>
 						Download PNG
 					</button>
-					{#if !preview}
-						<button
-							type="button"
-							class="text-preview"
-							onclick={() => generate('preview')}
-							disabled={busy}
-						>
-							Preview card
-						</button>
-					{/if}
+					<button
+						type="button"
+						class="text-preview"
+						onclick={() => generate('preview')}
+						disabled={busy}
+					>
+						{preview ? 'Refresh preview' : 'Preview card'}
+					</button>
 				</div>
 				<p class="specs">9:16 vertical · Live progress bar · Scannable QR code</p>
 			</div>

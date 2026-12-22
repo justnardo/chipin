@@ -37,6 +37,18 @@
 	let revealed = $state(false);
 	let copyTimer: ReturnType<typeof setTimeout> | undefined;
 
+	const receivingSignature = $derived(
+		`${receiving.bankId}|${receiving.accountNumber}|${receiving.handle}|${receiving.branch}|${memo}`
+	);
+
+	$effect(() => {
+		void receivingSignature;
+		copiedField = '';
+		copiedKeys = [];
+		bankSentChecked = false;
+		clearTimeout(copyTimer);
+	});
+
 	type Field = { key: string; label: string; value: string; sensitive: boolean; mono: boolean };
 
 	const fields = $derived<Field[]>(
