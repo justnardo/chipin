@@ -4,7 +4,7 @@
 
 export const CONTACT_EMAIL = 'hello@chipin242.com' as const;
 
-export type ContactTopicId = 'starting' | 'donation' | 'safety' | 'partners' | 'other';
+export type ContactTopicId = 'starting' | 'donation' | 'safety' | 'partners' | 'feedback' | 'other';
 
 export type ContactTopic = {
 	id: ContactTopicId;
@@ -44,9 +44,16 @@ export const CONTACT_TOPICS: readonly ContactTopic[] = [
 		subjectPrefix: 'Organisation enquiry'
 	},
 	{
+		id: 'feedback',
+		label: 'Suggestion / Feedback',
+		hint: 'Share a feature idea, missing local bank, or way we can improve ChipIn.',
+		email: CONTACT_EMAIL,
+		subjectPrefix: 'ChipIn suggestion'
+	},
+	{
 		id: 'other',
 		label: 'Something else',
-		hint: 'Feedback, ideas, or general questions about ChipIn.',
+		hint: 'General questions about ChipIn.',
 		email: CONTACT_EMAIL,
 		subjectPrefix: 'ChipIn enquiry'
 	}
@@ -61,6 +68,10 @@ export type ContactSubmission = {
 	campaignRef: string;
 	message: string;
 };
+
+export function isContactTopicId(value: string | null | undefined): value is ContactTopicId {
+	return CONTACT_TOPICS.some((t) => t.id === value);
+}
 
 export function getContactTopic(id: ContactTopicId): ContactTopic {
 	return CONTACT_TOPICS.find((t) => t.id === id) ?? CONTACT_TOPICS[0];

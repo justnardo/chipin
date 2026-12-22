@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { browser } from '$app/env';
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import Field from '#lib/components/Field.svelte';
 	import SiteFooter from '#lib/components/SiteFooter.svelte';
 	import SiteHeader from '#lib/components/SiteHeader.svelte';
@@ -11,6 +12,7 @@
 		CONTACT_EMAIL,
 		CONTACT_TOPICS,
 		getContactTopic,
+		isContactTopicId,
 		validateContactForm,
 		type ContactTopicId
 	} from '#lib/contact.ts';
@@ -26,6 +28,13 @@
 	let error = $state('');
 	let prepared = $state(false);
 	let copiedKey = $state<string | null>(null);
+
+	$effect(() => {
+		const requested = page.url.searchParams.get('topic');
+		if (isContactTopicId(requested)) {
+			topic = requested;
+		}
+	});
 
 	const activeTopic = $derived(getContactTopic(topic));
 	const submission = $derived({
