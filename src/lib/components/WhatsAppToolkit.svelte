@@ -97,13 +97,17 @@
 	</div>
 
 	<div class="block">
-		<h3>A picture for your Status</h3>
-		<p class="hint">Today’s total on a phone-sized image. Post a fresh one as gifts come in.</p>
+		<h3>WhatsApp Status &amp; IG Story card</h3>
+		<p class="hint">
+			A 9:16 vertical progress card with your cover photo, live total, and scannable QR code. Post a
+			fresh one as milestones roll in.
+		</p>
 		<StatusImageButton
-			fileName={`chipin-${campaign.slug}.png`}
+			fileName={`chipin-${campaign.slug}-story.png`}
 			input={() => ({
 				title: campaign.title,
 				hostName: campaign.hostName,
+				location: campaign.location,
 				coverImage: campaign.coverImage,
 				raisedCents: campaign.attestedCents,
 				goalCents: campaign.goalCents,

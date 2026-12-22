@@ -31,9 +31,23 @@
 	const window_ = $derived(rail ? settlementWindow(rail) : null);
 
 	let copiedField = $state('');
+	let copiedKeys = $state<string[]>([]);
+	let bankSentChecked = $state(false);
 	let senderOpen = $state(false);
 	let revealed = $state(false);
 	let copyTimer: ReturnType<typeof setTimeout> | undefined;
+
+	const receivingSignature = $derived(
+		`${receiving.bankId}|${receiving.accountNumber}|${receiving.handle}|${receiving.branch}|${memo}`
+	);
+
+	$effect(() => {
+		void receivingSignature;
+		copiedField = '';
+		copiedKeys = [];
+		bankSentChecked = false;
+		clearTimeout(copyTimer);
+	});
 
 	type Field = { key: string; label: string; value: string; sensitive: boolean; mono: boolean };
 
@@ -80,6 +94,47 @@
 		].filter((f) => f.value.trim().length > 0)
 	);
 
+	const primaryCopyField = $derived(
+		fields.find((f) => f.key === 'accountNumber' || f.key === 'handle') ?? fields[0] ?? null
+	);
+	const memoField = $derived(fields.find((f) => f.key === 'memo') ?? null);
+
+	const accountCopied = $derived(
+		Boolean(primaryCopyField && copiedKeys.includes(primaryCopyField.key))
+	);
+	const memoCopied = $derived(Boolean(memoField && copiedKeys.includes(memoField.key)));
+
+	const guideSteps = $derived([
+		...(primaryCopyField
+			? [
+					{
+						id: 'copy-account',
+						label: primaryCopyField.key === 'handle' ? 'Copy handle' : 'Copy account',
+						done: accountCopied,
+						action: () => void copy(primaryCopyField)
+					}
+				]
+			: []),
+		...(memoField
+			? [
+					{
+						id: 'copy-memo',
+						label: 'Copy memo',
+						done: memoCopied,
+						action: () => void copy(memoField)
+					}
+				]
+			: []),
+		{
+			id: 'send-bank',
+			label: 'Send in bank app & screenshot',
+			done: bankSentChecked,
+			action: () => (bankSentChecked = !bankSentChecked)
+		}
+	]);
+
+	const completedGuideSteps = $derived(guideSteps.filter((s) => s.done).length);
+
 	/**
 	 * Names whatever is actually masked, so the toggle never offers to reveal an
 	 * account number on a wallet campaign that only has a handle.
@@ -102,6 +157,9 @@
 		try {
 			await navigator.clipboard.writeText(field.value.trim());
 			copiedField = field.key;
+			if (!copiedKeys.includes(field.key)) {
+				copiedKeys = [...copiedKeys, field.key];
+			}
 			clearTimeout(copyTimer);
 			copyTimer = setTimeout(() => (copiedField = ''), 1800);
 		} catch {
@@ -140,11 +198,47 @@
 		page and are not in link previews.
 	</p>
 
+	{#if guideSteps.length > 0}
+		<div class="guide-flow" aria-label="Quick bank transfer checklist">
+			<div class="guide-head">
+				<span class="guide-title">Quick transfer checklist</span>
+				<span class="guide-count" class:all-done={completedGuideSteps === guideSteps.length}>
+					{completedGuideSteps} of {guideSteps.length} done
+				</span>
+			</div>
+			<div class="guide-steps">
+				{#each guideSteps as step, idx (step.id)}
+					<button
+						type="button"
+						class="guide-chip"
+						class:done={step.done}
+						aria-pressed={step.done}
+						onclick={step.action}
+					>
+						<span class="guide-num" aria-hidden="true">
+							{#if step.done}
+								✓
+							{:else}
+								{idx + 1}
+							{/if}
+						</span>
+						<span>{step.label}</span>
+					</button>
+				{/each}
+			</div>
+		</div>
+	{/if}
+
 	<ol class="fields">
 		{#each fields as field (field.key)}
-			<li>
+			<li class:used={copiedKeys.includes(field.key)}>
 				<div class="field-text">
-					<span class="field-label">{field.label}</span>
+					<span class="field-label">
+						{field.label}
+						{#if copiedKeys.includes(field.key) && copiedField !== field.key}
+							<span class="field-done">· copied</span>
+						{/if}
+					</span>
 					<span class="field-value" class:mono={field.mono}>
 						{field.sensitive && !revealed ? mask(field.value) : field.value}
 					</span>
@@ -155,7 +249,7 @@
 					class:copied={copiedField === field.key}
 					onclick={() => copy(field)}
 				>
-					{copiedField === field.key ? 'Copied' : 'Copy'}
+					{copiedField === field.key ? 'Copied ✓' : 'Copy'}
 					<span class="sr-only">{field.label}</span>
 				</button>
 			</li>
@@ -276,8 +370,102 @@
 		line-height: 1.5;
 	}
 
+	.guide-flow {
+		display: grid;
+		gap: var(--space-3);
+		margin-top: var(--space-4);
+		padding: var(--space-4);
+		border: 1px solid var(--line);
+		border-radius: var(--radius-md);
+		background: linear-gradient(180deg, var(--surface) 0%, var(--paper) 100%);
+	}
+
+	.guide-head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-2);
+	}
+
+	.guide-title {
+		color: var(--ink);
+		font-size: var(--text-xs);
+		font-weight: 800;
+		letter-spacing: 0.05em;
+		text-transform: uppercase;
+	}
+
+	.guide-count {
+		padding: 3px 10px;
+		border-radius: var(--radius-full);
+		background: var(--paper-2);
+		color: var(--ink-60);
+		font-size: var(--text-xs);
+		font-weight: 700;
+	}
+
+	.guide-count.all-done {
+		background: var(--aqua-tint);
+		color: var(--aqua-deep);
+	}
+
+	.guide-steps {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2);
+	}
+
+	.guide-chip {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		min-height: 38px;
+		padding: 6px 14px 6px 8px;
+		border: 1px solid var(--border);
+		border-radius: var(--radius-full);
+		background: var(--surface);
+		color: var(--ink);
+		font-family: var(--font-body);
+		font-size: var(--text-xs);
+		font-weight: 700;
+		cursor: pointer;
+		transition:
+			border-color var(--dur-fast) var(--ease),
+			background-color var(--dur-fast) var(--ease),
+			color var(--dur-fast) var(--ease);
+	}
+
+	.guide-chip:hover {
+		border-color: var(--aqua);
+		background: var(--aqua-tint);
+		color: var(--aqua-deep);
+	}
+
+	.guide-chip.done {
+		border-color: var(--aqua-deep);
+		background: var(--aqua-tint);
+		color: var(--aqua-deep);
+	}
+
+	.guide-num {
+		display: grid;
+		place-items: center;
+		width: 22px;
+		height: 22px;
+		border-radius: var(--radius-full);
+		background: var(--paper-2);
+		color: var(--ink-60);
+		font-size: 0.72rem;
+		font-weight: 800;
+	}
+
+	.guide-chip.done .guide-num {
+		background: var(--aqua-deep);
+		color: white;
+	}
+
 	.fields {
-		margin: var(--space-5) 0 0;
+		margin: var(--space-4) 0 0;
 		padding: 0;
 		list-style: none;
 		display: grid;
@@ -293,6 +481,19 @@
 		border: 1px solid var(--line);
 		border-radius: var(--radius-md);
 		background: var(--paper);
+		transition:
+			border-color var(--dur-fast) var(--ease),
+			background-color var(--dur-fast) var(--ease);
+	}
+
+	.fields li.used {
+		border-color: #b8dfda;
+		background: #f5fbfa;
+	}
+
+	.field-done {
+		color: var(--aqua-deep);
+		font-weight: 700;
 	}
 
 	.field-text {

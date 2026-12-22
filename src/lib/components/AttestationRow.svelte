@@ -20,10 +20,15 @@
 		type PrototypeReport
 	} from '#lib/prototype/reports.ts';
 
+	import { whatsappHref } from '#lib/share.ts';
+
 	let {
 		report,
 		statusHref,
 		recipientBankId = 'other',
+		campaignTitle = '',
+		campaignUrl = '',
+		donorName = '',
 		live = false,
 		onattest
 	}: {
@@ -31,6 +36,9 @@
 		/** Donor status link. Empty in live mode: hosts never hold donor tokens. */
 		statusHref: string;
 		recipientBankId?: string;
+		campaignTitle?: string;
+		campaignUrl?: string;
+		donorName?: string;
 		/** Live backend: "not found" can only be reopened by a ChipIn reviewer. */
 		live?: boolean;
 		/**
@@ -39,6 +47,11 @@
 		 */
 		onattest: (action: HostAction, key: string) => string | Promise<string>;
 	} = $props();
+
+	let justConfirmed = $state(false);
+	let editingThankYou = $state(false);
+	let customThankYou = $state('');
+	let thankYouCopied = $state(false);
 
 	/** True while a command is with the server; blocks a second tap from doubling it. */
 	let busy = $state(false);
@@ -195,6 +208,46 @@
 			return;
 		}
 		error = await send({ kind: 'record', amountCents: cents, method });
+		if (!error) justConfirmed = true;
+	}
+
+	const defaultThankYou = $derived.by(() => {
+		const greeting = donorName.trim()
+			? `Thank you so much, ${donorName.trim()},`
+			: 'Thank you so much';
+		const titlePart = campaignTitle.trim() ? ` toward "${campaignTitle.trim()}"` : '';
+		const amountPart = matched > 0 ? ` for chipping in ${formatBsd(matched)}` : ' for chipping in';
+		const linkPart = campaignUrl.trim()
+			? ` You can follow our progress here: ${campaignUrl.trim()}`
+			: '';
+		return `${greeting}${amountPart}${titlePart}! I just confirmed your transfer on ChipIn and updated the campaign total.${linkPart}`;
+	});
+
+	const thankYouText = $derived(
+		editingThankYou && customThankYou.trim() ? customThankYou.trim() : defaultThankYou
+	);
+
+	const donorEmail = $derived.by(() => {
+		const raw = (report.contact ?? '').trim();
+		return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(raw) ? raw : '';
+	});
+
+	const emailThankYouHref = $derived.by(() => {
+		const subject = campaignTitle.trim()
+			? `Thank you for supporting ${campaignTitle.trim()}!`
+			: 'Thank you for chipping in!';
+		const to = donorEmail ? encodeURIComponent(donorEmail) : '';
+		return `mailto:${to}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(thankYouText)}`;
+	});
+
+	async function copyThankYou() {
+		try {
+			await navigator.clipboard.writeText(thankYouText);
+			thankYouCopied = true;
+			setTimeout(() => (thankYouCopied = false), 2000);
+		} catch {
+			thankYouCopied = false;
+		}
 	}
 
 	async function notFound() {
@@ -564,6 +617,75 @@
 				ChipIn changed its own record only — it cannot reverse a bank transfer.
 			</p>
 		{/if}
+	{/if}
+
+	{#if matched > 0 && (report.status === 'marked_received' || report.status === 'partially_matched')}
+		<section class="thank-you" class:fresh={justConfirmed} aria-label="Thank the donor">
+			<div class="ty-head">
+				<span class="ty-icon" aria-hidden="true">
+					<svg
+						viewBox="0 0 24 24"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="2"
+						stroke-linecap="round"
+						stroke-linejoin="round"
+					>
+						<path
+							d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"
+						/>
+					</svg>
+				</span>
+				<div class="ty-title-wrap">
+					<p class="ty-title">
+						{justConfirmed ? 'Transfer confirmed! Send a quick thank-you' : 'Thank this supporter'}
+					</p>
+					<p class="ty-sub">
+						A personal note lets {donorName.trim() || 'your supporter'} know their gift landed safely
+						and often inspires another share.
+					</p>
+				</div>
+				<button
+					type="button"
+					class="ty-edit-toggle"
+					onclick={() => {
+						if (!editingThankYou) customThankYou = defaultThankYou;
+						editingThankYou = !editingThankYou;
+					}}
+				>
+					{editingThankYou ? 'Use default' : 'Customise'}
+				</button>
+			</div>
+
+			{#if editingThankYou}
+				<textarea
+					class="ty-textarea"
+					rows="3"
+					bind:value={customThankYou}
+					aria-label="Custom thank-you message"></textarea>
+			{:else}
+				<p class="ty-preview">“{thankYouText}”</p>
+			{/if}
+
+			<div class="ty-actions">
+				<!-- eslint-disable svelte/no-navigation-without-resolve -- external WhatsApp & mailto links -->
+				<a
+					class="ty-btn wa"
+					href={whatsappHref(thankYouText, '')}
+					target="_blank"
+					rel="noopener noreferrer"
+				>
+					Send on WhatsApp
+				</a>
+				<a class="ty-btn" href={emailThankYouHref}>
+					{donorEmail ? 'Email donor' : 'Send via Email'}
+				</a>
+				<!-- eslint-enable svelte/no-navigation-without-resolve -->
+				<button type="button" class="ty-btn" class:copied={thankYouCopied} onclick={copyThankYou}>
+					{thankYouCopied ? 'Copied!' : 'Copy note'}
+				</button>
+			</div>
+		</section>
 	{/if}
 
 	<details class="history">
@@ -1060,5 +1182,156 @@
 		.action-btn {
 			width: 100%;
 		}
+	}
+
+	.thank-you {
+		display: grid;
+		gap: var(--space-3);
+		margin-top: var(--space-4);
+		padding: var(--space-4);
+		border: 1px solid #cce7e3;
+		border-radius: var(--radius-md);
+		background: linear-gradient(135deg, #f0fbf9 0%, #fdf8ec 100%);
+	}
+
+	.thank-you.fresh {
+		border-color: var(--aqua);
+		box-shadow: 0 0 0 3px rgb(5 163 155 / 0.12);
+	}
+
+	.ty-head {
+		display: flex;
+		align-items: flex-start;
+		gap: var(--space-3);
+	}
+
+	.ty-icon {
+		display: grid;
+		place-items: center;
+		flex: none;
+		width: 34px;
+		height: 34px;
+		border-radius: var(--radius-full);
+		background: var(--aqua-deep);
+		color: white;
+	}
+
+	.ty-icon svg {
+		width: 17px;
+		height: 17px;
+	}
+
+	.ty-title-wrap {
+		display: grid;
+		gap: 2px;
+		flex: 1 1 auto;
+		min-width: 0;
+	}
+
+	.ty-title {
+		margin: 0;
+		color: var(--ink);
+		font-size: var(--text-sm);
+		font-weight: 800;
+	}
+
+	.ty-sub {
+		margin: 0;
+		color: var(--ink-60);
+		font-size: var(--text-xs);
+		line-height: 1.45;
+	}
+
+	.ty-edit-toggle {
+		flex: none;
+		padding: 4px 10px;
+		border: 1px solid var(--border);
+		border-radius: var(--radius-full);
+		background: var(--surface);
+		color: var(--aqua-deep);
+		font-size: var(--text-xs);
+		font-weight: 700;
+		cursor: pointer;
+	}
+
+	.ty-edit-toggle:hover {
+		border-color: var(--aqua);
+		background: var(--aqua-tint);
+	}
+
+	.ty-preview {
+		margin: 0;
+		padding: var(--space-3);
+		border-radius: var(--radius-sm);
+		background: rgb(255 253 250 / 0.85);
+		border: 1px solid var(--line);
+		color: var(--ink);
+		font-size: var(--text-xs);
+		line-height: 1.5;
+		font-style: italic;
+	}
+
+	.ty-textarea {
+		width: 100%;
+		padding: var(--space-3);
+		border: 1px solid var(--border-strong);
+		border-radius: var(--radius-sm);
+		background: var(--surface);
+		color: var(--ink);
+		font-family: var(--font-body);
+		font-size: var(--text-xs);
+		line-height: 1.5;
+		resize: vertical;
+	}
+
+	.ty-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2);
+	}
+
+	.ty-btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		min-height: 36px;
+		padding: 0 14px;
+		border: 1px solid var(--border-strong);
+		border-radius: var(--radius-full);
+		background: var(--surface);
+		color: var(--ink);
+		font-family: var(--font-body);
+		font-size: var(--text-xs);
+		font-weight: 700;
+		text-decoration: none;
+		cursor: pointer;
+		transition:
+			background-color var(--dur-fast) var(--ease),
+			border-color var(--dur-fast) var(--ease),
+			color var(--dur-fast) var(--ease);
+	}
+
+	.ty-btn:hover {
+		border-color: var(--aqua-deep);
+		background: var(--aqua-tint);
+		color: var(--aqua-deep);
+	}
+
+	.ty-btn.wa {
+		border-color: #16804a;
+		background: #16804a;
+		color: white;
+	}
+
+	.ty-btn.wa:hover {
+		border-color: #11663a;
+		background: #11663a;
+		color: white;
+	}
+
+	.ty-btn.copied {
+		border-color: var(--aqua-deep);
+		background: var(--aqua-deep);
+		color: white;
 	}
 </style>
