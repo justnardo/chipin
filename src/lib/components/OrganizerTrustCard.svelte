@@ -106,7 +106,7 @@
 		<div class="cohost-strip" aria-label="Campaign co-hosts">
 			<span class="cohost-label">Co-hosts helping verify transfers</span>
 			<div class="cohost-pills">
-				{#each cohostNames as name (name)}
+				{#each cohostNames as name, idx (idx)}
 					<span class="cohost-pill">{name}</span>
 				{/each}
 			</div>

@@ -22,40 +22,40 @@
 		onreview?: () => void;
 	} = $props();
 
-	let digestEnabled = $state(true);
+	let alertsEnabled = $state(true);
 	let savedNote = $state('');
 
 	$effect(() => {
 		if (!browser) return;
 		try {
 			const raw = localStorage.getItem(DIGEST_KEY);
-			if (raw === '0') digestEnabled = false;
-			else if (raw === '1') digestEnabled = true;
+			if (raw === '0') alertsEnabled = false;
+			else if (raw === '1') alertsEnabled = true;
 		} catch {
 			// Storage unavailable; keep default.
 		}
 	});
 
-	function toggleDigest() {
-		digestEnabled = !digestEnabled;
+	function toggleAlerts() {
+		alertsEnabled = !alertsEnabled;
 		if (browser) {
 			try {
-				localStorage.setItem(DIGEST_KEY, digestEnabled ? '1' : '0');
+				localStorage.setItem(DIGEST_KEY, alertsEnabled ? '1' : '0');
 			} catch {
 				// Ignore storage errors.
 			}
 		}
-		savedNote = digestEnabled
-			? 'Daily 8:00 AM digest enabled — we’ll nudge you whenever transfers are waiting.'
-			: 'Daily digest paused — you’ll still see waiting transfers right here.';
+		savedNote = alertsEnabled
+			? 'Overdue transfer alerts enabled on this device.'
+			: 'Overdue banner hidden on this device — waiting transfers still stay in your queue.';
 		setTimeout(() => {
 			savedNote = '';
 		}, 3500);
 	}
 </script>
 
-<section class="nudge-stack" aria-label="Transfer reminders and daily digest">
-	{#if overdueCount > 0}
+<section class="nudge-stack" aria-label="Overdue transfer alerts">
+	{#if overdueCount > 0 && alertsEnabled}
 		<div class="overdue-banner" role="status">
 			<div class="overdue-left">
 				<span class="pulse-dot" aria-hidden="true"></span>
@@ -99,19 +99,20 @@
 			</span>
 			<div>
 				<p class="digest-title">
-					Daily Host Digest
-					<span class="digest-pill" class:on={digestEnabled}>
-						{digestEnabled ? 'On · 8:00 AM' : 'Paused'}
+					Overdue transfer alerts
+					<span class="digest-pill" class:on={alertsEnabled}>
+						{alertsEnabled ? 'On · This device' : 'Muted'}
 					</span>
 				</p>
 				<p class="digest-sub">
 					{#if savedNote}
 						{savedNote}
 					{:else if pendingCount > 0}
-						You have {pendingCount} waiting {pendingCount === 1 ? 'transfer' : 'transfers'} right now.
-						We’ll send one clean morning summary whenever transfers need your check.
+						{pendingCount} waiting {pendingCount === 1 ? 'transfer' : 'transfers'} right now. Highlights
+						any transfer past its bank clearing window; live campaigns also email reminders automatically.
 					{:else}
-						Get a single morning email when new or overdue transfers are waiting — never spammy.
+						Highlights transfers past their Bahamian bank clearing window on this dashboard. Live
+						campaigns also send automatic email reminders for waiting gifts.
 					{/if}
 				</p>
 			</div>
@@ -120,11 +121,11 @@
 		<button
 			type="button"
 			class="switch"
-			class:checked={digestEnabled}
+			class:checked={alertsEnabled}
 			role="switch"
-			aria-checked={digestEnabled}
-			aria-label="Toggle Daily Host Digest"
-			onclick={toggleDigest}
+			aria-checked={alertsEnabled}
+			aria-label="Toggle overdue transfer alerts on this device"
+			onclick={toggleAlerts}
 		>
 			<span class="thumb" aria-hidden="true"></span>
 		</button>

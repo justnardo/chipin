@@ -23,3 +23,6 @@ begin
 			check (beneficiary_relation is null or char_length(trim(beneficiary_relation)) <= 80);
 	end if;
 end $$;
+
+grant insert (beneficiary_name, beneficiary_relation) on public.campaigns to authenticated;
+grant update (beneficiary_name, beneficiary_relation) on public.campaigns to authenticated;
