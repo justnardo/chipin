@@ -60,11 +60,7 @@
 	const percent = $derived(goal > 0 ? Math.min(100, Math.round((received / goal) * 100)) : 0);
 </script>
 
-<article
-	class="card flush"
-	class:example
-	aria-label={example ? `Example fundraiser: ${title}` : undefined}
->
+<article class="card flush" class:example aria-label={title}>
 	<div class="image-wrap">
 		<!--
 			The square source keeps the whole height of the original scene; the 4:3

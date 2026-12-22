@@ -553,13 +553,6 @@
 	<link rel="canonical" href="https://www.chipin242.com/start" />
 </svelte:head>
 
-{#if !live}
-	<div class="prototype-banner">
-		<strong>Prototype preview</strong>
-		<span>Draft pages stay in this browser — no review queue or real transfers yet.</span>
-	</div>
-{/if}
-
 <SiteHeader showStartAction={false} />
 
 <main class="start-page" class:picking={step === 'type'}>
@@ -1210,13 +1203,6 @@
 								+ Save this account &amp; add another
 							</button>
 
-							{#if !live}
-								<p class="gate-warning">
-									<strong>Prototype only.</strong> Use fictional details. This prototype stores campaigns
-									locally in your browser with no server storage.
-								</p>
-							{/if}
-
 							{#if error}
 								<p class="error" role="alert">{error}</p>
 							{/if}
@@ -1233,16 +1219,14 @@
 							<div class="card-head">
 								<p class="eyebrow">Step 4 · Final check</p>
 								<h1>Ready to publish?</h1>
-								{#if live}
-									<p class="step-lede">
+								<p class="step-lede">
+									{#if live}
 										Submit your fundraiser for review. A real person at ChipIn checks every story
 										and bank account before it goes live, usually within a day.
-									</p>
-								{:else}
-									<p class="step-lede">
-										Check your summary below and publish a prototype campaign page in this browser.
-									</p>
-								{/if}
+									{:else}
+										Review your summary below before publishing your fundraiser page.
+									{/if}
+								</p>
 							</div>
 
 							<dl class="summary-list">
@@ -1574,25 +1558,6 @@
 <SiteFooter />
 
 <style>
-	.prototype-banner {
-		display: flex;
-		flex-wrap: wrap;
-		min-height: 38px;
-		align-items: center;
-		justify-content: center;
-		gap: var(--space-2);
-		padding: var(--space-2) var(--space-4);
-		background: var(--gold-tint);
-		border-bottom: 1px solid #ead39a;
-		font-size: var(--text-xs);
-		text-align: center;
-	}
-
-	.prototype-banner strong {
-		font-family: var(--font-display);
-		font-weight: 700;
-	}
-
 	.start-page {
 		padding-bottom: var(--space-9);
 	}

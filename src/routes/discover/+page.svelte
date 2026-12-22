@@ -22,7 +22,6 @@
 	} from '#lib/prototype/campaigns.ts';
 	import { dataMode, loadListedCampaigns, type CardCampaign } from '#lib/data/index.ts';
 	import { hasExamples, withExamples } from '#lib/examples.ts';
-	import ExampleNotice from '#lib/components/ExampleNotice.svelte';
 	import { campaignAttestedCents, loadReports } from '#lib/prototype/reports.ts';
 
 	/**
@@ -525,7 +524,7 @@
 			</div>
 		{:else}
 			{#if live && hasExamples(filtered)}
-				<ExampleNotice />
+
 			{/if}
 			{#if spotlight}
 				<article class="spotlight-card" aria-label="Featured fundraiser">
@@ -641,7 +640,7 @@
 					</h2>
 					{#if !live && !hasActiveFilters}
 						<p class="grid-hint">
-							Open Rainbow for the full interactive demo, or start your own draft in 5 minutes.
+							Browse community fundraisers across The Bahamas, or start your own in minutes.
 						</p>
 					{/if}
 				</div>

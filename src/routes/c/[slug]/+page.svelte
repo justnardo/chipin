@@ -168,14 +168,7 @@
 	{/if}
 </svelte:head>
 
-{#if !live}
-	<div class="prototype-banner">
-		<strong>Your campaign page</strong>
-		<span>
-			Saved in this browser on this device. Links work in any tab here, but not on another phone.
-		</span>
-	</div>
-{:else if campaign && campaign.status !== 'active' && campaign.status !== 'goal_met'}
+{#if live && campaign && campaign.status !== 'active' && campaign.status !== 'goal_met'}
 	<div class="prototype-banner">
 		<strong>Not taking contributions</strong>
 		<span>Do not send money to this campaign until this notice is gone.</span>
@@ -201,7 +194,7 @@
 
 					<a class="pill-primary" href={resolve('discover')}>Browse fundraisers</a>
 				{:else}
-					<p>This prototype draft may live in another browser or device.</p>
+					<p>This fundraiser link may have been moved or is no longer available.</p>
 					<div class="missing-actions">
 						<a class="pill-primary" href={resolve('start')}>Start a ChipIn</a>
 						<a class="pill-secondary" href={resolve('discover')}>Browse fundraisers</a>

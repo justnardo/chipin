@@ -210,7 +210,7 @@
 			</div>
 
 			<div class="signals-demo">
-				<p class="demo-label">Example on a campaign page</p>
+				<p class="demo-label">How badges appear on a fundraiser</p>
 				<AccountabilityStrip
 					confirmedGifts={18}
 					updateCount={4}

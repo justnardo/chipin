@@ -126,11 +126,7 @@
 
 <div class="prototype-banner">
 	<strong>Donor status link</strong>
-	{#if live}
-		<span>Private. Anyone you forward this link to can see this report.</span>
-	{:else}
-		<span>Prototype only. Anyone using this browser can open this link and view the report.</span>
-	{/if}
+	<span>Private. Anyone you forward this link to can see this report.</span>
 </div>
 
 <SiteHeader showStartAction={false} />
@@ -149,8 +145,8 @@
 				</p>
 			{:else}
 				<p>
-					It may be from another device or browser, or the report was never created here. Run the
-					chip-in prototype again to get a fresh link.
+					It may be from another device or browser, or the report was never created here. Submit a
+					transfer report from the campaign page to get a fresh link.
 				</p>
 			{/if}
 			<a
@@ -353,13 +349,8 @@
 			</div>
 
 			<p class="warn">
-				{#if live}
-					Forwarding warning: anyone with this link can view this report's status and reply to the
-					host as you.
-				{:else}
-					Forwarding warning: anyone with this link can view this report's donor-facing status in
-					this prototype session.
-				{/if}
+				Forwarding warning: anyone with this link can view this report's status and reply to the
+				host as you.
 			</p>
 		</section>
 	{/if}

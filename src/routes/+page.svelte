@@ -35,7 +35,6 @@
 	import { photoAlt, photoSrc, type PrototypePhotoId } from '#lib/prototype/photos.ts';
 	import { dataMode, loadListedCampaigns, type CardCampaign } from '#lib/data/index.ts';
 	import { hasExamples, withExamples } from '#lib/examples.ts';
-	import ExampleNotice from '#lib/components/ExampleNotice.svelte';
 	import faqs from '#lib/faqs.json';
 	import { SITE_URL, buildHomepageStructuredData, jsonLdScript } from '#lib/seo.ts';
 
@@ -508,9 +507,7 @@
 	<section class="section shell" id="campaigns" aria-labelledby="campaigns-heading">
 		<div class="discover-head">
 			<div>
-				<p class="eyebrow">
-					{live && !showingExamples ? 'Open right now' : 'Example fundraisers'}
-				</p>
+				<p class="eyebrow">Community fundraisers</p>
 				<h2 id="campaigns-heading">Discover fundraisers inspired by your community</h2>
 			</div>
 			<a class="see-all" href={resolve('discover')}>See all fundraisers →</a>
@@ -534,7 +531,7 @@
 		{/if}
 
 		{#if showingExamples && filteredCards.some((c) => c.example)}
-			<ExampleNotice />
+
 		{/if}
 
 		{#if !cardsLoaded}

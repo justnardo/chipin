@@ -502,13 +502,15 @@
 		flex-direction: column;
 		align-items: center;
 		justify-content: center;
-		gap: 14px;
-		padding: 18px 20px 50px;
+		gap: 12px;
+		padding: 16px 20px 52px;
 	}
 
 	.share-preview-card {
-		display: grid;
-		width: min(100%, 270px);
+		display: flex;
+		flex-direction: column;
+		flex: none;
+		width: min(100%, 284px);
 		overflow: hidden;
 		border-radius: 18px;
 		background: var(--surface);
@@ -517,7 +519,10 @@
 	}
 
 	.share-thumb {
-		aspect-ratio: 16 / 10;
+		position: relative;
+		flex: none;
+		width: 100%;
+		height: 144px;
 		overflow: hidden;
 		background: var(--paper-2);
 	}
@@ -527,20 +532,25 @@
 		width: 100%;
 		height: 100%;
 		object-fit: cover;
+		object-position: center 40%;
 	}
 
 	.share-preview-body {
-		display: grid;
-		gap: 8px;
-		padding: 12px 14px 14px;
+		display: flex;
+		flex-direction: column;
+		flex: none;
+		gap: 7px;
+		padding: 12px 14px 13px;
+		background: var(--surface);
 	}
 
 	.share-preview-title {
 		margin: 0;
+		color: var(--ink);
 		font-family: var(--font-display);
-		font-size: 0.96rem;
+		font-size: 0.95rem;
 		font-weight: 800;
-		line-height: 1.25;
+		line-height: 1.24;
 		display: -webkit-box;
 		-webkit-line-clamp: 2;
 		line-clamp: 2;
@@ -552,21 +562,28 @@
 		display: inline-flex;
 		align-items: center;
 		gap: 8px;
+		min-width: 0;
 		color: var(--ink-60);
 		font-size: var(--text-xs);
 		font-weight: 600;
 	}
 
+	.share-preview-host span:last-child {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
 	.host-dot {
 		display: grid;
-		width: 24px;
-		height: 24px;
+		width: 22px;
+		height: 22px;
 		flex: none;
 		place-items: center;
 		border-radius: 50%;
 		background: var(--paper-2);
 		color: var(--ink);
-		font-size: 0.72rem;
+		font-size: 0.7rem;
 		font-weight: 800;
 	}
 
@@ -682,11 +699,30 @@
 
 	@media (max-width: 560px) {
 		.gallery {
-			aspect-ratio: 4 / 3;
+			aspect-ratio: 6 / 5;
+			min-height: 292px;
+		}
+
+		.share-backdrop {
+			gap: 10px;
+			padding: 14px 16px 48px;
 		}
 
 		.share-preview-card {
-			width: min(100%, 220px);
+			width: min(100%, 242px);
+		}
+
+		.share-thumb {
+			height: 110px;
+		}
+
+		.share-preview-body {
+			gap: 5px;
+			padding: 10px 12px 11px;
+		}
+
+		.share-preview-title {
+			font-size: 0.88rem;
 		}
 	}
 

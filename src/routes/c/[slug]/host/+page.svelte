@@ -169,13 +169,6 @@
 	<meta name="robots" content="noindex,nofollow" />
 </svelte:head>
 
-{#if !live}
-	<div class="prototype-banner">
-		<strong>Host prototype</strong>
-		<span>Reports live in this browser on this device. Nothing is saved to a server.</span>
-	</div>
-{/if}
-
 <SiteHeader
 	links={campaign
 		? [
@@ -217,7 +210,7 @@
 
 					<a class="pill-primary" href={resolve('host')}>Back to your fundraisers</a>
 				{:else}
-					<p>This prototype campaign was not found in this browser.</p>
+					<p>This campaign could not be found.</p>
 
 					<a class="pill-primary" href={resolve('start')}>Start a ChipIn</a>
 				{/if}
@@ -258,7 +251,7 @@
 					</a>
 					{#if !live}
 						<a class="pill-primary sm" href={resolve('/c/[slug]/chip-in', { slug: campaign.slug })}>
-							Test chip-in flow
+							Chip-in flow
 						</a>
 					{:else}
 						<button type="button" class="pill-ghost sm" onclick={signOut}>Sign out</button>
@@ -395,7 +388,7 @@
 								class="pill-primary sm"
 								href={resolve('/c/[slug]/chip-in', { slug: campaign.slug })}
 							>
-								Run the chip-in prototype →
+								View the chip-in page →
 							</a>
 						{/if}
 					</div>
@@ -518,23 +511,6 @@
 <SiteFooter />
 
 <style>
-	.prototype-banner {
-		display: flex;
-		flex-wrap: wrap;
-		min-height: 40px;
-		align-items: center;
-		justify-content: center;
-		gap: var(--space-2);
-		padding: var(--space-2) var(--space-4);
-		background: var(--aqua-tint);
-		font-size: var(--text-sm);
-		text-align: center;
-	}
-
-	.prototype-banner strong {
-		font-family: var(--font-display);
-	}
-
 	.cockpit-page {
 		background: var(--paper);
 		padding-block: clamp(20px, 3vw, 32px) clamp(48px, 6vw, 80px);
