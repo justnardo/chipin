@@ -49,12 +49,13 @@
 
 		<aside class="visual-col" aria-label="ChipIn community showcase">
 			<div class="photo-card">
-				<img src={heroPhoto} alt={heroAlt} class="photo" width="1248" height="832" />
-				<div class="scrim" aria-hidden="true"></div>
-
-				<div class="top-pill">
-					<span class="gold-dot" aria-hidden="true"></span>
-					<span>Built for The Bahamas · 0% platform fee</span>
+				<div class="photo-stage">
+					<img src={heroPhoto} alt={heroAlt} class="photo" width="1248" height="832" />
+					<div class="scrim" aria-hidden="true"></div>
+					<div class="top-pill">
+						<span class="gold-dot" aria-hidden="true"></span>
+						<span>Built for The Bahamas · 0% platform fee</span>
+					</div>
 				</div>
 
 				<div class="visual-bottom">
@@ -105,19 +106,19 @@
 			radial-gradient(ellipse 65% 70% at 15% 0%, rgb(5 163 155 / 10%), transparent 68%),
 			radial-gradient(ellipse 50% 60% at 88% 100%, rgb(242 176 30 / 9%), transparent 65%),
 			var(--paper);
-		padding-block: clamp(28px, 4.5vw, 56px) clamp(44px, 6vw, 76px);
+		padding-block: clamp(24px, 4vw, 52px) clamp(40px, 6vw, 72px);
 	}
 
 	.auth-grid {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
-		gap: clamp(28px, 4vw, 48px);
+		gap: clamp(24px, 4vw, 48px);
 		align-items: stretch;
 	}
 
-	@media (min-width: 920px) {
+	@media (min-width: 960px) {
 		.auth-grid {
-			grid-template-columns: minmax(0, 0.96fr) minmax(0, 1.04fr);
+			grid-template-columns: minmax(0, 0.94fr) minmax(0, 1.06fr);
 			align-items: center;
 		}
 	}
@@ -147,7 +148,7 @@
 	h1 {
 		margin: 0;
 		color: var(--ink);
-		font-size: clamp(1.9rem, 3.3vw, 2.6rem);
+		font-size: clamp(1.85rem, 3.2vw, 2.55rem);
 		line-height: 1.08;
 		letter-spacing: -0.025em;
 	}
@@ -196,33 +197,37 @@
 		background: var(--aqua);
 	}
 
-	/* ---- Right-half editorial photo card ---- */
+	/* ---- Right-half editorial card (clean split on mobile/tablet, editorial stack on desktop) ---- */
 	.visual-col {
 		display: flex;
-		height: 100%;
+		width: 100%;
 	}
 
 	.photo-card {
-		position: relative;
 		display: flex;
 		flex-direction: column;
-		justify-content: space-between;
 		width: 100%;
-		min-height: clamp(440px, 58vw, 620px);
 		overflow: hidden;
-		border: 1px solid rgb(12 27 26 / 0.1);
-		border-radius: 28px;
-		background: #0a2423;
-		box-shadow: 0 28px 60px -26px rgb(12 27 26 / 0.38);
+		border: 1px solid rgb(12 27 26 / 0.12);
+		border-radius: 26px;
+		background: #0a2524;
+		box-shadow: 0 26px 56px -26px rgb(12 27 26 / 0.34);
+	}
+
+	.photo-stage {
+		position: relative;
+		width: 100%;
+		aspect-ratio: 16 / 10;
+		overflow: hidden;
+		background: #0e2e2d;
 	}
 
 	.photo {
-		position: absolute;
-		inset: 0;
+		display: block;
 		width: 100%;
 		height: 100%;
 		object-fit: cover;
-		object-position: center 32%;
+		object-position: center 28%;
 	}
 
 	.scrim {
@@ -230,33 +235,34 @@
 		inset: 0;
 		background: linear-gradient(
 			180deg,
-			rgb(9 27 26 / 0.34) 0%,
-			rgb(9 27 26 / 0.14) 36%,
-			rgb(9 27 26 / 0.72) 68%,
-			rgb(7 24 23 / 0.96) 100%
+			rgb(9 27 26 / 0.28) 0%,
+			rgb(9 27 26 / 0.04) 45%,
+			rgb(10 37 36 / 0.25) 100%
 		);
 	}
 
 	.top-pill {
-		position: relative;
+		position: absolute;
+		top: 16px;
+		left: 16px;
 		z-index: 1;
 		display: inline-flex;
 		align-items: center;
-		align-self: flex-start;
 		gap: 8px;
-		margin: clamp(18px, 2.5vw, 26px);
-		padding: 8px 16px;
-		border: 1px solid rgb(255 253 250 / 0.25);
+		max-width: calc(100% - 32px);
+		padding: 7px 14px;
+		border: 1px solid rgb(255 253 250 / 0.26);
 		border-radius: var(--radius-full);
-		background: rgb(9 27 26 / 0.62);
+		background: rgb(9 27 26 / 0.68);
 		backdrop-filter: blur(10px);
 		color: #fbf7ee;
 		font-size: var(--text-xs);
 		font-weight: 700;
-		letter-spacing: 0.02em;
+		letter-spacing: 0.015em;
 	}
 
 	.gold-dot {
+		flex: none;
 		width: 8px;
 		height: 8px;
 		border-radius: 50%;
@@ -265,21 +271,19 @@
 	}
 
 	.visual-bottom {
-		position: relative;
-		z-index: 1;
 		display: grid;
 		gap: var(--space-4);
-		padding: clamp(22px, 3vw, 32px);
+		padding: clamp(20px, 3vw, 30px);
+		background: linear-gradient(180deg, #0b2928 0%, #071d1c 100%);
 	}
 
 	.visual-quote {
 		margin: 0;
-		max-width: 24ch;
 		color: #fffdfa;
 		font-family: var(--font-display);
-		font-size: clamp(1.45rem, 2.3vw, 1.95rem);
+		font-size: clamp(1.3rem, 2.2vw, 1.75rem);
 		font-weight: 800;
-		line-height: 1.15;
+		line-height: 1.18;
 		letter-spacing: -0.02em;
 	}
 
@@ -297,16 +301,16 @@
 		align-items: center;
 		gap: 6px;
 		padding: 6px 12px;
-		border: 1px solid rgb(255 253 250 / 0.2);
+		border: 1px solid rgb(255 253 250 / 0.16);
 		border-radius: var(--radius-full);
-		background: rgb(255 253 250 / 0.12);
-		backdrop-filter: blur(8px);
+		background: rgb(255 253 250 / 0.08);
 		color: #fbf7ee;
 		font-size: var(--text-xs);
 		font-weight: 700;
 	}
 
 	.feature-pills svg {
+		flex: none;
 		width: 14px;
 		height: 14px;
 		fill: none;
@@ -317,44 +321,52 @@
 	}
 
 	.stat-strip {
-		display: flex;
+		display: grid;
+		grid-template-columns: 1fr auto 1fr auto 1fr;
 		align-items: center;
-		justify-content: space-between;
-		gap: var(--space-3);
-		padding: 14px 18px;
-		border: 1px solid rgb(255 253 250 / 0.18);
-		border-radius: 18px;
-		background: rgb(9 27 26 / 0.62);
-		backdrop-filter: blur(12px);
+		gap: var(--space-2);
+		padding: 14px 16px;
+		border: 1px solid rgb(255 253 250 / 0.14);
+		border-radius: 16px;
+		background: rgb(255 253 250 / 0.06);
 	}
 
 	.stat {
 		display: grid;
 		gap: 2px;
+		justify-items: center;
+		text-align: center;
 		min-width: 0;
 	}
 
 	.stat strong {
 		color: var(--gold);
 		font-family: var(--font-display);
-		font-size: clamp(1.05rem, 1.8vw, 1.3rem);
+		font-size: clamp(1rem, 1.8vw, 1.25rem);
 		font-weight: 800;
 		line-height: 1.1;
 	}
 
 	.stat span {
-		color: rgb(251 247 238 / 0.8);
-		font-size: 0.72rem;
+		color: rgb(251 247 238 / 0.78);
+		font-size: 0.7rem;
 		font-weight: 600;
+		line-height: 1.25;
 	}
 
 	.stat-divider {
 		width: 1px;
-		height: 30px;
-		background: rgb(255 253 250 / 0.18);
+		height: 28px;
+		background: rgb(255 253 250 / 0.16);
 	}
 
-	@media (max-width: 919px) {
+	@media (min-width: 960px) {
+		.photo-stage {
+			aspect-ratio: 16 / 11;
+		}
+	}
+
+	@media (max-width: 959px) {
 		.auth-col {
 			justify-items: stretch;
 		}
@@ -364,8 +376,25 @@
 		}
 
 		.photo-card {
-			min-height: 390px;
 			border-radius: 22px;
+		}
+	}
+
+	@media (max-width: 460px) {
+		.top-pill {
+			top: 12px;
+			left: 12px;
+			padding: 6px 12px;
+			font-size: 0.7rem;
+		}
+
+		.visual-bottom {
+			padding: 18px;
+			gap: var(--space-3);
+		}
+
+		.stat-strip {
+			padding: 12px 10px;
 		}
 	}
 </style>
