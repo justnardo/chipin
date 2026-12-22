@@ -16,9 +16,10 @@
 	import ScreenshotChecks from '#lib/components/ScreenshotChecks.svelte';
 	import CohostsCard from '#lib/components/CohostsCard.svelte';
 	import TeamPagesCard from '#lib/components/TeamPagesCard.svelte';
+	import OverdueNudgeBanner from '#lib/components/OverdueNudgeBanner.svelte';
 	import VerificationWalkthrough from '#lib/components/VerificationWalkthrough.svelte';
 	import WhatsAppToolkit from '#lib/components/WhatsAppToolkit.svelte';
-	import type { HostNudgeTarget } from '#lib/hostNudges.ts';
+	import { countOverduePending, type HostNudgeTarget } from '#lib/hostNudges.ts';
 	import {
 		campaignAttestedCents,
 		formatBsd,
@@ -133,6 +134,9 @@
 		reports.filter((r) => r.status === 'marked_not_found' || r.status === 'confirmation_voided')
 	);
 	const pendingCount = $derived(pendingReports.length);
+	const overdueStats = $derived(
+		countOverduePending(reports, campaign?.receivingAccounts[0]?.bankId || 'other')
+	);
 
 	const visibleReports = $derived(
 		filter === 'pending'
@@ -308,10 +312,18 @@
 				</div>
 			</section>
 
+			<OverdueNudgeBanner
+				overdueCount={overdueStats.count}
+				overdueCents={overdueStats.cents}
+				{pendingCount}
+				onreview={() => jumpToSection('inbox')}
+			/>
+
 			<HostInsightsCard
 				views={insights.views}
 				shares={insights.shares}
 				{pendingCount}
+				overdueCount={overdueStats.count}
 				confirmedCount={confirmedReports.length}
 				{receivedCents}
 				goalCents={campaign.goalCents}

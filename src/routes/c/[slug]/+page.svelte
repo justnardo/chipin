@@ -469,6 +469,8 @@
 						location={campaign.location}
 						profileHref={profileId ? resolve('/h/[id]', { id: profileId }) : ''}
 						cohostNames={cohosts.map((c) => c.displayName)}
+						beneficiaryName={campaign.beneficiaryName ?? ''}
+						beneficiaryRelation={campaign.beneficiaryRelation ?? ''}
 					/>
 
 					<UpdateFeed campaignSlug={campaign.slug} campaignId={live ? campaign.id : undefined} />

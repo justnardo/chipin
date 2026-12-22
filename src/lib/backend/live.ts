@@ -640,6 +640,10 @@ export type CampaignDetailsPatch = {
 	island: CampaignIsland;
 	location: string;
 	hostDisplayName: string;
+	/** Optional beneficiary name when raising funds on someone else's behalf. */
+	beneficiaryName?: string;
+	/** Optional relationship to the beneficiary. */
+	beneficiaryRelation?: string;
 	/** Only updated while the campaign is still a draft or rejected (locked once live). */
 	goalCents?: number;
 };
@@ -657,6 +661,12 @@ export async function updateCampaignDetails(
 		location: patch.location.trim(),
 		host_display_name: patch.hostDisplayName.trim()
 	};
+	if (patch.beneficiaryName !== undefined) {
+		fields.beneficiary_name = patch.beneficiaryName.trim() || null;
+	}
+	if (patch.beneficiaryRelation !== undefined) {
+		fields.beneficiary_relation = patch.beneficiaryRelation.trim() || null;
+	}
 	if (patch.goalCents !== undefined) {
 		fields.goal_cents = patch.goalCents;
 	}

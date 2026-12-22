@@ -39,6 +39,8 @@ export type CampaignRow = {
 	island: CampaignIsland;
 	location: string;
 	host_display_name: string;
+	beneficiary_name?: string | null;
+	beneficiary_relation?: string | null;
 	cover_image: string;
 	cover_image_wide: string;
 	cover_alt: string;
@@ -241,6 +243,8 @@ export function mapCampaign(row: CampaignRow, accounts: ReceivingAccount[] = [])
 		island: row.island,
 		location: row.location,
 		hostName: row.host_display_name,
+		beneficiaryName: row.beneficiary_name?.trim() || undefined,
+		beneficiaryRelation: row.beneficiary_relation?.trim() || undefined,
 		hostId: row.host_id,
 		hostAvatar: avatarUrl(row.host_avatar_path),
 		hostKind: row.host_kind === 'organisation' ? 'organisation' : 'person',

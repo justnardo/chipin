@@ -15,10 +15,12 @@
 	import HostProfileCard from '#lib/components/HostProfileCard.svelte';
 	import HostVerification from '#lib/components/HostVerification.svelte';
 	import NotificationList from '#lib/components/NotificationList.svelte';
+	import OverdueNudgeBanner from '#lib/components/OverdueNudgeBanner.svelte';
 	import ProgressCoinBar from '#lib/components/ProgressCoinBar.svelte';
 	import SiteFooter from '#lib/components/SiteFooter.svelte';
 	import SiteHeader from '#lib/components/SiteHeader.svelte';
 	import StatusChip from '#lib/components/StatusChip.svelte';
+	import { countOverduePending } from '#lib/hostNudges.ts';
 	import {
 		dataMode,
 		hostSignOut,
@@ -121,14 +123,21 @@
 		}
 	}
 
+	let totalOverdue = $state({ count: 0, cents: 0 });
+
 	$effect(() => {
 		if (!browser) return;
 		if (live) {
 			void load();
 			return;
 		}
+		let overdueCount = 0;
+		let overdueCents = 0;
 		const sessionItems = listSessionCampaigns().map((c) => {
 			const reports = loadReports(c.slug);
+			const ov = countOverduePending(reports, c.receivingAccounts[0]?.bankId || 'other');
+			overdueCount += ov.count;
+			overdueCents += ov.cents;
 			return {
 				slug: c.slug,
 				title: c.title,
@@ -146,6 +155,14 @@
 		});
 
 		const rainbowReports = loadReports(RAINBOW_CAMPAIGN.slug);
+		const rainbowOv = countOverduePending(
+			rainbowReports,
+			RAINBOW_CAMPAIGN.receivingAccounts[0]?.bankId || 'other'
+		);
+		overdueCount += rainbowOv.count;
+		overdueCents += rainbowOv.cents;
+		totalOverdue = { count: overdueCount, cents: overdueCents };
+
 		const rainbowCard: ProtoCampaignCard = {
 			slug: RAINBOW_CAMPAIGN.slug,
 			title: RAINBOW_CAMPAIGN.title,
@@ -163,6 +180,8 @@
 
 		protoCampaigns = [...sessionItems, rainbowCard];
 	});
+
+	const totalPendingProto = $derived(protoCampaigns.reduce((s, c) => s + c.pendingCount, 0));
 
 	const analyticsCampaigns = $derived<AnalyticsCampaignOption[]>(
 		live
@@ -220,6 +239,12 @@
 
 	<div class="shell content">
 		{#if !live}
+			<OverdueNudgeBanner
+				overdueCount={totalOverdue.count}
+				overdueCents={totalOverdue.cents}
+				pendingCount={totalPendingProto}
+			/>
+
 			{#if analyticsCampaigns.length > 0}
 				<HostAnalyticsPanel campaigns={analyticsCampaigns} />
 			{/if}
@@ -296,6 +321,8 @@
 							<a class="pill-primary" href={resolve('start')}>Start your first ChipIn</a>
 						</section>
 					{:else}
+						<OverdueNudgeBanner />
+
 						<HostAnalyticsPanel campaigns={analyticsCampaigns} />
 
 						<ul class="campaign-list">

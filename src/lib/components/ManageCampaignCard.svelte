@@ -72,6 +72,8 @@
 	let island = $state<CampaignIsland>('np');
 	let location = $state('');
 	let hostDisplayName = $state('');
+	let beneficiaryName = $state('');
+	let beneficiaryRelation = $state('');
 	let goalDollars = $state('');
 	let story = $state('');
 
@@ -95,6 +97,8 @@
 		island = campaignIsland(campaign);
 		location = campaign.location;
 		hostDisplayName = campaign.hostName;
+		beneficiaryName = campaign.beneficiaryName ?? '';
+		beneficiaryRelation = campaign.beneficiaryRelation ?? '';
 		goalDollars = formatEditableGoal(campaign.goalCents);
 		story = campaign.story;
 		saveError = '';
@@ -192,6 +196,11 @@
 			parsedGoal = cents;
 		}
 
+		const nextBenName = beneficiaryName.trim();
+		const nextBenRel = beneficiaryRelation.trim();
+		const prevBenName = (campaign.beneficiaryName ?? '').trim();
+		const prevBenRel = (campaign.beneficiaryRelation ?? '').trim();
+
 		saving = true;
 		const res = await saveHostCampaignDetails(campaign, {
 			title,
@@ -200,6 +209,8 @@
 			island,
 			location: location.trim() || CAMPAIGN_ISLANDS[island],
 			hostDisplayName,
+			...(nextBenName !== prevBenName ? { beneficiaryName: nextBenName } : {}),
+			...(nextBenRel !== prevBenRel ? { beneficiaryRelation: nextBenRel } : {}),
 			...(parsedGoal !== undefined ? { goalCents: parsedGoal } : {})
 		});
 		saving = false;
@@ -500,6 +511,36 @@
 						{/if}
 					</div>
 				</div>
+			</fieldset>
+
+			<fieldset class="group-box">
+				<legend>Beneficiary (optional)</legend>
+				<div class="field-grid">
+					<div class="field">
+						<label for={`${uid}-ben-name`}>Who are funds raised for?</label>
+						<input
+							id={`${uid}-ben-name`}
+							type="text"
+							bind:value={beneficiaryName}
+							maxlength="120"
+							placeholder="e.g. Mrs. Elaine Rolle or Fox Hill Youth Choir"
+						/>
+					</div>
+					<div class="field">
+						<label for={`${uid}-ben-rel`}>Relationship or role</label>
+						<input
+							id={`${uid}-ben-rel`}
+							type="text"
+							bind:value={beneficiaryRelation}
+							maxlength="80"
+							placeholder="e.g. Mother, Church building fund, Neighbour"
+						/>
+					</div>
+				</div>
+				<span class="hint">
+					Shown on your public fundraiser card so supporters immediately know who receives the
+					funds.
+				</span>
 			</fieldset>
 
 			<fieldset class="group-box">

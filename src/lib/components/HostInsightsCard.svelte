@@ -10,6 +10,7 @@
 		views,
 		shares,
 		pendingCount,
+		overdueCount = 0,
 		confirmedCount,
 		receivedCents,
 		goalCents,
@@ -20,6 +21,7 @@
 		views: number;
 		shares: number;
 		pendingCount: number;
+		overdueCount?: number;
 		confirmedCount: number;
 		receivedCents: number;
 		goalCents: number;
@@ -66,6 +68,7 @@
 	const nudge = $derived(
 		pickHostNudge({
 			pendingCount,
+			overdueCount,
 			confirmedCount,
 			receivedCents,
 			goalCents,

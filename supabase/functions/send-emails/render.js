@@ -50,7 +50,13 @@ const KINDS = {
 	verification_approved: { eyebrow: 'Verified host', tone: 'gold' },
 	verification_rejected: { eyebrow: 'Try again', tone: 'warn' },
 	follow_confirm: { eyebrow: 'Confirm follow', tone: 'aqua' },
-	host_new_campaign: { eyebrow: 'New campaign', tone: 'gold', progress: true, share: true }
+	host_new_campaign: { eyebrow: 'New campaign', tone: 'gold', progress: true, share: true },
+	host_daily_digest: {
+		eyebrow: 'Daily digest',
+		tone: 'warn',
+		amountLabel: 'waiting',
+		progress: true
+	}
 };
 
 const TONES = {
