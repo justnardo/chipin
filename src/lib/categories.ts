@@ -228,7 +228,7 @@ export const CATEGORIES: readonly CategoryInfo[] = [
 		id: 'Faith',
 		label: 'Faith',
 		examples: 'Church roofs, missions, ministries',
-		titleIdea: 'Repair the roof at St. Agnes after the storm',
+		titleIdea: 'Help restore our community hall after storm damage',
 		prompts: [
 			'Which church or ministry is this for?',
 			'What exactly will the money fund?',
