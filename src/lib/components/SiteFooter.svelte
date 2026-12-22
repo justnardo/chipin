@@ -41,8 +41,8 @@
 					<BrandMark tone="onDark" />
 				</a>
 				<p>
-					Direct community fundraising for The Bahamas — neighbours chip in straight from their own
-					bank to the host, with 0% platform fee.
+					Raise money together in The Bahamas — supporters transfer straight from their own bank to
+					the host, with 0% platform fee.
 				</p>
 			</div>
 

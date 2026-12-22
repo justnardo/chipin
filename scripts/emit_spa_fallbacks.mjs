@@ -104,7 +104,8 @@ async function buildHomepageHeadTags() {
 				'@id': `${SITE_URL}/#website`,
 				url: `${SITE_URL}/`,
 				name: 'ChipIn',
-				description: 'Direct community fundraising for The Bahamas — 0% platform fee.',
+				description:
+					'Raise money together in The Bahamas with direct bank transfers — 0% platform fee.',
 				publisher: { '@id': `${SITE_URL}/#organization` }
 			},
 			{

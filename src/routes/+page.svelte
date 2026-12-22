@@ -344,7 +344,7 @@
 			</div>
 
 			<div class="hero-center">
-				<p class="eyebrow">The Bahamas · Direct community fundraising</p>
+				<p class="eyebrow">The Bahamas · 0% platform fee</p>
 				<h1 id="hero-heading">
 					Everybody puts something <span class="in"
 						>ı<span class="coin" aria-hidden="true"></span>n</span
