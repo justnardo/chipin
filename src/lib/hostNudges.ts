@@ -4,6 +4,8 @@
  * Pure logic so it can be unit-tested without a browser or database.
  */
 
+import { isOverdue, resolveRail } from '#lib/prototype/banks.ts';
+
 export type HostNudgeTarget = 'inbox' | 'updates' | 'toolkit';
 export type HostNudgeTone = 'urgent' | 'celebrate' | 'gold' | 'aqua';
 
@@ -18,6 +20,8 @@ export type HostNudge = {
 
 export type HostNudgeInput = {
 	pendingCount: number;
+	overdueCount?: number;
+	overdueCents?: number;
 	confirmedCount: number;
 	receivedCents: number;
 	goalCents: number;
@@ -27,7 +31,59 @@ export type HostNudgeInput = {
 	toolkitAvailable?: boolean;
 };
 
+export type OverdueCheckReport = {
+	status: string;
+	reportedCents: number;
+	transferDate?: string;
+	senderBankId?: string;
+	recipientBankId?: string;
+};
+
+/**
+ * Counts pending reports whose bank transfer date has passed the expected
+ * clearing window (same-bank, ACH, or wallet), returning both count and total
+ * reported cents waiting.
+ */
+export function countOverduePending(
+	reports: readonly OverdueCheckReport[],
+	defaultRecipientBankId = 'other',
+	now = new Date()
+): { count: number; cents: number } {
+	let count = 0;
+	let cents = 0;
+	for (const r of reports) {
+		if (r.status !== 'submitted' && r.status !== 'clarification_requested') continue;
+		if (!r.transferDate) continue;
+		const sent = new Date(`${r.transferDate}T00:00:00`);
+		if (Number.isNaN(sent.getTime())) continue;
+		const rail = resolveRail(
+			r.senderBankId || 'other',
+			r.recipientBankId || defaultRecipientBankId || 'other'
+		);
+		if (isOverdue(rail, sent, now)) {
+			count += 1;
+			cents += r.reportedCents;
+		}
+	}
+	return { count, cents };
+}
+
 export function pickHostNudge(input: HostNudgeInput): HostNudge {
+	if ((input.overdueCount ?? 0) > 0) {
+		const n = input.overdueCount ?? 0;
+		return {
+			tone: 'urgent',
+			badge: 'Overdue check',
+			headline:
+				n === 1
+					? '1 transfer has passed its bank clearing window.'
+					: `${n} transfers have passed their bank clearing window.`,
+			body: 'Check your bank statement and mark what arrived so your public progress stays accurate and donors are never left wondering.',
+			ctaLabel: 'Review overdue transfers',
+			target: 'inbox'
+		};
+	}
+
 	if (input.pendingCount > 0) {
 		const n = input.pendingCount;
 		return {

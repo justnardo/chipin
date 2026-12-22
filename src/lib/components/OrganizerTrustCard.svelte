@@ -19,7 +19,9 @@
 		bankMatched = false,
 		location,
 		profileHref = '',
-		cohostNames = []
+		cohostNames = [],
+		beneficiaryName = '',
+		beneficiaryRelation = ''
 	}: {
 		hostName: string;
 		hostAvatar?: string;
@@ -30,12 +32,14 @@
 		location: string;
 		profileHref?: string;
 		cohostNames?: string[];
+		beneficiaryName?: string;
+		beneficiaryRelation?: string;
 	} = $props();
 </script>
 
 <section class="org-card" aria-labelledby="organizer-heading">
 	<div class="head">
-		<p class="eyebrow">Organiser</p>
+		<p class="eyebrow">Organiser &amp; transparency</p>
 		<h2 id="organizer-heading">Who is behind this fundraiser</h2>
 	</div>
 
@@ -59,11 +63,6 @@
 			</p>
 			<p class="person-sub">
 				Organiser · {location}
-				{#if cohostNames.length > 0}
-					<span class="cohosts">
-						· Co-hosted with {cohostNames.join(', ').replace(/, ([^,]*)$/, ' and $1')}
-					</span>
-				{/if}
 			</p>
 		</div>
 
@@ -73,6 +72,46 @@
 			</div>
 		{/if}
 	</div>
+
+	{#if beneficiaryName.trim()}
+		<div class="beneficiary-row">
+			<span class="ben-icon" aria-hidden="true">
+				<svg
+					viewBox="0 0 24 24"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="2"
+					stroke-linecap="round"
+					stroke-linejoin="round"
+				>
+					<path
+						d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"
+					/>
+				</svg>
+			</span>
+			<div class="ben-meta">
+				<p class="ben-label">Beneficiary</p>
+				<p class="ben-name">
+					<strong>{beneficiaryName.trim()}</strong>
+					{#if beneficiaryRelation.trim()}
+						<span class="ben-rel">· {beneficiaryRelation.trim()}</span>
+					{/if}
+				</p>
+			</div>
+			<span class="ben-tag">Funds raised for</span>
+		</div>
+	{/if}
+
+	{#if cohostNames.length > 0}
+		<div class="cohost-strip" aria-label="Campaign co-hosts">
+			<span class="cohost-label">Co-hosts helping verify transfers</span>
+			<div class="cohost-pills">
+				{#each cohostNames as name, idx (idx)}
+					<span class="cohost-pill">{name}</span>
+				{/each}
+			</div>
+		</div>
+	{/if}
 
 	<p class="trust-note">
 		Transfers go straight from your Bahamian bank to the organiser’s {bankMatched
@@ -161,12 +200,106 @@
 		line-height: 1.45;
 	}
 
-	.cohosts {
-		color: var(--ink-60);
-	}
-
 	.badge-wrap {
 		flex: none;
+	}
+
+	.beneficiary-row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 12px;
+		padding: 14px 18px;
+		border: 1px solid #ead8ad;
+		border-radius: var(--radius-md);
+		background: linear-gradient(135deg, #fffaf0 0%, #f5fbfa 100%);
+	}
+
+	.ben-icon {
+		display: grid;
+		place-items: center;
+		flex: none;
+		width: 40px;
+		height: 40px;
+		border-radius: var(--radius-full);
+		background: var(--gold-tint);
+		color: #9a6400;
+	}
+
+	.ben-icon svg {
+		width: 19px;
+		height: 19px;
+	}
+
+	.ben-meta {
+		display: grid;
+		gap: 2px;
+		flex: 1 1 180px;
+		min-width: 0;
+	}
+
+	.ben-label {
+		margin: 0;
+		color: #8a5b00;
+		font-size: 0.72rem;
+		font-weight: 800;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+	}
+
+	.ben-name {
+		margin: 0;
+		color: var(--ink);
+		font-size: var(--text-sm);
+		line-height: 1.35;
+	}
+
+	.ben-rel {
+		color: var(--ink-60);
+		font-weight: 600;
+	}
+
+	.ben-tag {
+		flex: none;
+		padding: 4px 11px;
+		border-radius: var(--radius-full);
+		background: var(--gold-tint);
+		color: #7c5200;
+		font-size: var(--text-xs);
+		font-weight: 700;
+	}
+
+	.cohost-strip {
+		display: grid;
+		gap: 8px;
+		padding: 12px 16px;
+		border: 1px dashed var(--border);
+		border-radius: var(--radius-md);
+		background: var(--paper);
+	}
+
+	.cohost-label {
+		color: var(--ink-60);
+		font-size: var(--text-xs);
+		font-weight: 700;
+	}
+
+	.cohost-pills {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+	}
+
+	.cohost-pill {
+		display: inline-flex;
+		align-items: center;
+		padding: 4px 12px;
+		border: 1px solid #cce7e3;
+		border-radius: var(--radius-full);
+		background: var(--aqua-tint);
+		color: var(--aqua-deep);
+		font-size: var(--text-xs);
+		font-weight: 700;
 	}
 
 	.trust-note {

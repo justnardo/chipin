@@ -531,10 +531,16 @@ export async function saveHostCampaignDetails(
 				island: patch.island,
 				location: patch.location.trim(),
 				hostName: patch.hostDisplayName.trim(),
+				...(patch.beneficiaryName !== undefined
+					? { beneficiaryName: patch.beneficiaryName.trim() || undefined }
+					: {}),
+				...(patch.beneficiaryRelation !== undefined
+					? { beneficiaryRelation: patch.beneficiaryRelation.trim() || undefined }
+					: {}),
 				...(patch.goalCents !== undefined ? { goalCents: patch.goalCents } : {})
 			});
 			if (!updated) {
-				return { campaign: null, error: 'Built-in sample fundraisers cannot be edited.' };
+				return { campaign: null, error: 'Built-in fundraisers cannot be edited.' };
 			}
 			return { campaign: fromPrototype(updated), error: '' };
 		} catch (err) {
@@ -552,6 +558,12 @@ export async function saveHostCampaignDetails(
 			island: patch.island,
 			location: patch.location.trim(),
 			hostName: patch.hostDisplayName.trim(),
+			...(patch.beneficiaryName !== undefined
+				? { beneficiaryName: patch.beneficiaryName.trim() || undefined }
+				: {}),
+			...(patch.beneficiaryRelation !== undefined
+				? { beneficiaryRelation: patch.beneficiaryRelation.trim() || undefined }
+				: {}),
 			...(patch.goalCents !== undefined ? { goalCents: patch.goalCents } : {})
 		};
 		return { campaign: next, error: '' };

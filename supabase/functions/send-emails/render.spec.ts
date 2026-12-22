@@ -55,6 +55,22 @@ describe('send-emails renderer', () => {
 			cta_url: 'https://chipin242.com/host'
 		});
 		expect(withdrawn).toContain('Campaign withdrawn');
+
+		const digest = renderHtml({
+			kind: 'host_daily_digest',
+			subject: '2 transfers waiting for your confirmation',
+			text_body: 'Check your bank statement and mark what arrived.',
+			cta_label: 'Review waiting transfers',
+			cta_url: 'https://chipin242.com/c/rainbow/host',
+			data: {
+				amount_cents: 35_000,
+				campaign_title: 'Reopen the Rainbow Community Centre',
+				raised_cents: 524_000,
+				goal_cents: 800_000
+			}
+		});
+		expect(digest).toContain('Daily digest');
+		expect(digest).toContain('$350.00');
 	});
 
 	it('drops unsafe or lookalike external CTA URLs', () => {

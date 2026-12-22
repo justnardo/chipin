@@ -15,15 +15,18 @@
 	import HostProfileCard from '#lib/components/HostProfileCard.svelte';
 	import HostVerification from '#lib/components/HostVerification.svelte';
 	import NotificationList from '#lib/components/NotificationList.svelte';
+	import OverdueNudgeBanner from '#lib/components/OverdueNudgeBanner.svelte';
 	import ProgressCoinBar from '#lib/components/ProgressCoinBar.svelte';
 	import SiteFooter from '#lib/components/SiteFooter.svelte';
 	import SiteHeader from '#lib/components/SiteHeader.svelte';
 	import StatusChip from '#lib/components/StatusChip.svelte';
+	import { countOverduePending } from '#lib/hostNudges.ts';
 	import {
 		dataMode,
 		hostSignOut,
 		hostUser,
 		isAdmin,
+		loadHostCampaign,
 		loadMyCampaigns,
 		loadMyTeamPages,
 		type CardCampaign
@@ -52,6 +55,8 @@
 	let protoCampaigns = $state<ProtoCampaignCard[]>([]);
 	let myPages = $state<Awaited<ReturnType<typeof loadMyTeamPages>>>([]);
 	let reviewer = $state(false);
+	let liveOverdue = $state({ count: 0, cents: 0 });
+	let livePendingCount = $state(0);
 
 	type Tone = 'active' | 'received' | 'pending' | 'paused' | 'disputed' | 'closed';
 
@@ -103,6 +108,31 @@
 		return goal > 0 ? Math.min(100, Math.round((received / goal) * 100)) : 0;
 	}
 
+	async function loadLiveReportStats(list: CardCampaign[]) {
+		const checkable = list.filter((c) => isPublic(c));
+		if (checkable.length === 0) {
+			liveOverdue = { count: 0, cents: 0 };
+			livePendingCount = 0;
+			return;
+		}
+		const results = await Promise.allSettled(checkable.map((c) => loadHostCampaign(c.slug)));
+		let overdueCount = 0;
+		let overdueCents = 0;
+		let pending = 0;
+		for (const res of results) {
+			if (res.status !== 'fulfilled' || res.value.state !== 'ok') continue;
+			const { campaign, reports } = res.value;
+			pending += reports.filter(
+				(r) => r.status === 'submitted' || r.status === 'clarification_requested'
+			).length;
+			const ov = countOverduePending(reports, campaign.receivingAccounts[0]?.bankId || 'other');
+			overdueCount += ov.count;
+			overdueCents += ov.cents;
+		}
+		liveOverdue = { count: overdueCount, cents: overdueCents };
+		livePendingCount = pending;
+	}
+
 	async function load() {
 		try {
 			const user = await hostUser();
@@ -113,6 +143,7 @@
 			const [mine, admin] = await Promise.all([loadMyCampaigns(), isAdmin()]);
 			campaigns = mine;
 			void loadMyTeamPages().then((p) => (myPages = p));
+			void loadLiveReportStats(mine);
 			reviewer = admin;
 			view = 'ready';
 			void refreshSession();
@@ -121,14 +152,21 @@
 		}
 	}
 
+	let totalOverdue = $state({ count: 0, cents: 0 });
+
 	$effect(() => {
 		if (!browser) return;
 		if (live) {
 			void load();
 			return;
 		}
+		let overdueCount = 0;
+		let overdueCents = 0;
 		const sessionItems = listSessionCampaigns().map((c) => {
 			const reports = loadReports(c.slug);
+			const ov = countOverduePending(reports, c.receivingAccounts[0]?.bankId || 'other');
+			overdueCount += ov.count;
+			overdueCents += ov.cents;
 			return {
 				slug: c.slug,
 				title: c.title,
@@ -146,6 +184,14 @@
 		});
 
 		const rainbowReports = loadReports(RAINBOW_CAMPAIGN.slug);
+		const rainbowOv = countOverduePending(
+			rainbowReports,
+			RAINBOW_CAMPAIGN.receivingAccounts[0]?.bankId || 'other'
+		);
+		overdueCount += rainbowOv.count;
+		overdueCents += rainbowOv.cents;
+		totalOverdue = { count: overdueCount, cents: overdueCents };
+
 		const rainbowCard: ProtoCampaignCard = {
 			slug: RAINBOW_CAMPAIGN.slug,
 			title: RAINBOW_CAMPAIGN.title,
@@ -163,6 +209,8 @@
 
 		protoCampaigns = [...sessionItems, rainbowCard];
 	});
+
+	const totalPendingProto = $derived(protoCampaigns.reduce((s, c) => s + c.pendingCount, 0));
 
 	const analyticsCampaigns = $derived<AnalyticsCampaignOption[]>(
 		live
@@ -220,6 +268,12 @@
 
 	<div class="shell content">
 		{#if !live}
+			<OverdueNudgeBanner
+				overdueCount={totalOverdue.count}
+				overdueCents={totalOverdue.cents}
+				pendingCount={totalPendingProto}
+			/>
+
 			{#if analyticsCampaigns.length > 0}
 				<HostAnalyticsPanel campaigns={analyticsCampaigns} />
 			{/if}
@@ -296,6 +350,12 @@
 							<a class="pill-primary" href={resolve('start')}>Start your first ChipIn</a>
 						</section>
 					{:else}
+						<OverdueNudgeBanner
+							overdueCount={liveOverdue.count}
+							overdueCents={liveOverdue.cents}
+							pendingCount={livePendingCount}
+						/>
+
 						<HostAnalyticsPanel campaigns={analyticsCampaigns} />
 
 						<ul class="campaign-list">

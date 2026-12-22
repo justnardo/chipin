@@ -68,6 +68,10 @@ export type PrototypeCampaign = {
 	 */
 	island?: CampaignIsland;
 	hostName: string;
+	/** Optional beneficiary when raising funds on someone else's behalf. */
+	beneficiaryName?: string;
+	/** Optional relationship to beneficiary (e.g. Mother, Church building fund). */
+	beneficiaryRelation?: string;
 	/** The host's account id. Live campaigns only; it links to /h/<id>. */
 	hostId?: string;
 	/** Public URL of the host's photo, when they added one. */
