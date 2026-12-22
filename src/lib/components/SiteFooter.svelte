@@ -76,6 +76,8 @@
 				<a href={resolve('start')}>Start a ChipIn</a>
 				<a href={resolve(live ? 'host' : 'c/rainbow/host')}>Sign in / Host dashboard</a>
 				<a href={resolve('contact')}>Contact us</a>
+				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved via resolve('contact') -->
+				<a href={`${resolve('contact')}?topic=feedback`}>Share feedback</a>
 				<a href={resolve('terms')}>Terms of Use</a>
 				<a href={resolve('privacy')}>Privacy Policy</a>
 				<a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>

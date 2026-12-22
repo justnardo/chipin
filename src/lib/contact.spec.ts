@@ -5,6 +5,7 @@ import {
 	buildContactSubject,
 	CONTACT_EMAIL,
 	getContactTopic,
+	isContactTopicId,
 	validateContactForm,
 	type ContactSubmission
 } from './contact';
@@ -25,7 +26,10 @@ describe('contact helpers', () => {
 		expect(getContactTopic('partners').email).toBe(CONTACT_EMAIL);
 		expect(getContactTopic('donation').email).toBe(CONTACT_EMAIL);
 		expect(getContactTopic('safety').email).toBe(CONTACT_EMAIL);
+		expect(getContactTopic('feedback').email).toBe(CONTACT_EMAIL);
 		expect(getContactTopic('other').email).toBe(CONTACT_EMAIL);
+		expect(isContactTopicId('feedback')).toBe(true);
+		expect(isContactTopicId('unknown')).toBe(false);
 	});
 
 	it('validates name, email, and message length', () => {
