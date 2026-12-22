@@ -83,11 +83,6 @@
 	<meta name="twitter:image" content={photoSrc('friends', 'wide')} />
 </svelte:head>
 
-<div class="prototype-banner">
-	<strong>Example fundraiser</strong>
-	<span>Interactive walkthrough of a live ChipIn page — no real money is sent.</span>
-</div>
-
 <SiteHeader
 	links={[
 		{ label: 'How it works', href: '#how-it-works' },
@@ -177,7 +172,7 @@
 				>
 					{#snippet extras()}
 						<a class="host-proto" href={resolve('/c/[slug]/host', { slug: 'rainbow' })}>
-							Open host tools (prototype) →
+							Open host dashboard →
 						</a>
 					{/snippet}
 				</CampaignMoneyCard>
@@ -280,7 +275,7 @@
 					<RecentGifts
 						gifts={recentChips}
 						total={campaign.supporters}
-						note="Names shown here are examples for the interactive demo. Donors can always choose to stay anonymous."
+						note="Donors can choose to show their name or stay anonymous."
 					/>
 				</div>
 
@@ -371,23 +366,6 @@
 <SiteFooter stickyBarClearance />
 
 <style>
-	.prototype-banner {
-		display: flex;
-		flex-wrap: wrap;
-		min-height: 40px;
-		align-items: center;
-		justify-content: center;
-		gap: var(--space-2);
-		padding: var(--space-2) var(--space-4);
-		background: var(--gold-tint);
-		font-size: var(--text-sm);
-		text-align: center;
-	}
-
-	.prototype-banner strong {
-		font-family: var(--font-display);
-	}
-
 	.campaign-page {
 		background: var(--paper);
 		padding-block: clamp(20px, 3vw, 32px) clamp(40px, 5vw, 64px);

@@ -220,11 +220,6 @@
 
 	<div class="shell content">
 		{#if !live}
-			<div class="proto-note">
-				<strong>Browser prototype mode:</strong> drafts you start live locally on this device, and you
-				can test the full transfer-confirmation cockpit on Rainbow or any draft below.
-			</div>
-
 			{#if analyticsCampaigns.length > 0}
 				<HostAnalyticsPanel campaigns={analyticsCampaigns} />
 			{/if}
@@ -237,7 +232,7 @@
 							<div class="card-title-block">
 								<div class="card-badges">
 									<StatusChip
-										label={c.isDemo ? 'Example fundraiser' : 'Saved in browser'}
+										label={c.isDemo ? 'Live' : 'Draft'}
 										tone={c.isDemo ? 'active' : 'pending'}
 									/>
 									<span class="meta-tag">{categoryLabel(c.category)} · {c.location}</span>
@@ -269,7 +264,7 @@
 								Campaign page
 							</a>
 							<a class="pill-ghost sm" href={resolve('/c/[slug]/chip-in', { slug: c.slug })}>
-								Try chip-in flow
+								Chip-in flow
 							</a>
 						</div>
 					</li>
@@ -450,16 +445,6 @@
 		grid-template-columns: minmax(0, 1fr);
 		gap: var(--space-5);
 		padding-top: clamp(24px, 3.5vw, 36px);
-	}
-
-	.proto-note {
-		padding: var(--space-3) var(--space-4);
-		border-left: 3px solid var(--gold);
-		border-radius: 0 var(--radius-md) var(--radius-md) 0;
-		background: var(--gold-tint);
-		color: #3d3522;
-		font-size: var(--text-sm);
-		line-height: 1.5;
 	}
 
 	.live-grid {

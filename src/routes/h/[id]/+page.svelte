@@ -442,7 +442,6 @@
 				Badges and activity come from what this host has done on ChipIn, never from payment. A
 				verified badge means ChipIn checked who this host is, not how money is used. Give to people
 				and causes you trust.
-				{#if !live}Prototype hosts and totals are fictional.{/if}
 			</p>
 		</div>
 	{/if}

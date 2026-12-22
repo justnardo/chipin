@@ -62,8 +62,8 @@
 <main class="shell page">
 	<section class="card">
 		{#if dataMode !== 'live'}
-			<h1>Not in the prototype</h1>
-			<p>Following hosts works on the live site.</p>
+			<h1>Follow links are unavailable right now</h1>
+			<p>Host follow emails will be active once live notifications are enabled.</p>
 		{:else if !token}
 			<h1>This link is incomplete</h1>
 			<p>Open the link straight from the email ChipIn sent you.</p>

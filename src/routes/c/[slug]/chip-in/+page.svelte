@@ -356,13 +356,6 @@
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-{#if !live}
-	<div class="prototype-banner">
-		<strong>Product prototype</strong>
-		<span>Interactive walkthrough — no real bank transfer is made here.</span>
-	</div>
-{/if}
-
 <!--
 	A focused flow, like a checkout: no site menu or footer to wander into, a
 	clean campaign header + numbered stepper, and one clear action at the bottom.
@@ -802,8 +795,9 @@
 							{/if}
 						{:else}
 							<p>
-								In live mode this is emailed or texted; in this prototype it stays in your browser.
-								Report <code>{submittedId}</code>.
+								Save or bookmark this link to check your confirmation status anytime. Report <code
+									>{submittedId}</code
+								>.
 							</p>
 						{/if}
 						{#if statusHref}
@@ -840,7 +834,7 @@
 							<a class="text-link" href={campaignHref}>Back to the campaign</a>
 							{#if !live}
 								<a class="text-link" href={resolve('/c/[slug]/host', { slug: campaign.slug })}>
-									Open host view (prototype)
+									Open host view
 								</a>
 							{/if}
 						</div>
@@ -852,23 +846,6 @@
 </div>
 
 <style>
-	.prototype-banner {
-		display: flex;
-		flex-wrap: wrap;
-		min-height: 40px;
-		align-items: center;
-		justify-content: center;
-		gap: var(--space-2);
-		padding: var(--space-2) var(--space-4);
-		background: var(--gold-tint);
-		font-size: var(--text-sm);
-		text-align: center;
-	}
-
-	.prototype-banner strong {
-		font-family: var(--font-display);
-	}
-
 	.flow-bg {
 		min-height: 100dvh;
 		background:

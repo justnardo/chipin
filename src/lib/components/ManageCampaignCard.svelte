@@ -296,8 +296,8 @@
 
 	{#if isBuiltinDemo}
 		<p class="muted-note">
-			Rainbow Community Centre is the built-in sample fundraiser. Start your own draft from
-			<strong>Start a ChipIn</strong> to test editing and deleting.
+			Start your own fundraiser from <strong>Start a ChipIn</strong> to edit details or manage status
+			here.
 		</p>
 	{:else}
 		<dl class="summary-grid">
