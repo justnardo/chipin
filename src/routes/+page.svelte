@@ -177,7 +177,7 @@
 			photo: 'kitchen' as PrototypePhotoId,
 			photoPos: 'center 55%',
 			badge: 'Step 1 · Host setup',
-			captionTitle: 'Fit out the Fox Hill community kitchen',
+			captionTitle: 'Hot meals for seniors & families in Eastern New Providence',
 			captionMeta: 'Bank of The Bahamas + RBC linked · BSD $3,500 goal'
 		},
 		{
@@ -187,7 +187,7 @@
 			photo: 'gathering' as PrototypePhotoId,
 			photoPos: 'center 42%',
 			badge: 'Step 2 · One-tap WhatsApp kit',
-			captionTitle: 'Netball kits for Marsh Harbour',
+			captionTitle: 'Youth basketball uniforms & travel for Abaco team',
 			captionMeta: '“Just sent $40 from my RBC — go team!” · Shared to 3 WhatsApp groups'
 		},
 		{
@@ -753,8 +753,8 @@
 				<h2 id="causes-heading">Fundraise for what matters most to your people.</h2>
 			</div>
 			<p>
-				From medical care abroad and parish roof repairs to reading rooms and storm cupboards — pick
-				a category to browse active causes across The Bahamas.
+				From medical care abroad and back-to-school drives to youth sports travel and family grocery
+				relief — pick a category to browse active causes across The Bahamas.
 			</p>
 		</div>
 
