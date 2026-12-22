@@ -26,6 +26,7 @@
 		hostSignOut,
 		hostUser,
 		isAdmin,
+		loadHostCampaign,
 		loadMyCampaigns,
 		loadMyTeamPages,
 		type CardCampaign
@@ -54,6 +55,8 @@
 	let protoCampaigns = $state<ProtoCampaignCard[]>([]);
 	let myPages = $state<Awaited<ReturnType<typeof loadMyTeamPages>>>([]);
 	let reviewer = $state(false);
+	let liveOverdue = $state({ count: 0, cents: 0 });
+	let livePendingCount = $state(0);
 
 	type Tone = 'active' | 'received' | 'pending' | 'paused' | 'disputed' | 'closed';
 
@@ -105,6 +108,31 @@
 		return goal > 0 ? Math.min(100, Math.round((received / goal) * 100)) : 0;
 	}
 
+	async function loadLiveReportStats(list: CardCampaign[]) {
+		const checkable = list.filter((c) => isPublic(c));
+		if (checkable.length === 0) {
+			liveOverdue = { count: 0, cents: 0 };
+			livePendingCount = 0;
+			return;
+		}
+		const results = await Promise.allSettled(checkable.map((c) => loadHostCampaign(c.slug)));
+		let overdueCount = 0;
+		let overdueCents = 0;
+		let pending = 0;
+		for (const res of results) {
+			if (res.status !== 'fulfilled' || res.value.state !== 'ok') continue;
+			const { campaign, reports } = res.value;
+			pending += reports.filter(
+				(r) => r.status === 'submitted' || r.status === 'clarification_requested'
+			).length;
+			const ov = countOverduePending(reports, campaign.receivingAccounts[0]?.bankId || 'other');
+			overdueCount += ov.count;
+			overdueCents += ov.cents;
+		}
+		liveOverdue = { count: overdueCount, cents: overdueCents };
+		livePendingCount = pending;
+	}
+
 	async function load() {
 		try {
 			const user = await hostUser();
@@ -115,6 +143,7 @@
 			const [mine, admin] = await Promise.all([loadMyCampaigns(), isAdmin()]);
 			campaigns = mine;
 			void loadMyTeamPages().then((p) => (myPages = p));
+			void loadLiveReportStats(mine);
 			reviewer = admin;
 			view = 'ready';
 			void refreshSession();
@@ -321,7 +350,11 @@
 							<a class="pill-primary" href={resolve('start')}>Start your first ChipIn</a>
 						</section>
 					{:else}
-						<OverdueNudgeBanner />
+						<OverdueNudgeBanner
+							overdueCount={liveOverdue.count}
+							overdueCents={liveOverdue.cents}
+							pendingCount={livePendingCount}
+						/>
 
 						<HostAnalyticsPanel campaigns={analyticsCampaigns} />
 
