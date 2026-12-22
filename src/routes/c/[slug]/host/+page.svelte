@@ -10,7 +10,7 @@
 	import ShareButtons from '#lib/components/ShareButtons.svelte';
 	import SupportWall from '#lib/components/SupportWall.svelte';
 	import UpdateFeed from '#lib/components/UpdateFeed.svelte';
-	import HostSignIn from '#lib/components/HostSignIn.svelte';
+	import HostAuthSplit from '#lib/components/HostAuthSplit.svelte';
 	import HostInsightsCard from '#lib/components/HostInsightsCard.svelte';
 	import ManageCampaignCard from '#lib/components/ManageCampaignCard.svelte';
 	import ScreenshotChecks from '#lib/components/ScreenshotChecks.svelte';
@@ -190,9 +190,7 @@
 				<p>Loading host dashboard…</p>
 			</div>
 		{:else if access === 'signed_out'}
-			<div class="signin-wrap">
-				<HostSignIn onsignedin={() => load(slug)} />
-			</div>
+			<HostAuthSplit onsignedin={() => load(slug)} />
 		{:else if access === 'error'}
 			<section class="state-card">
 				<h2>Could not load your dashboard</h2>
@@ -865,10 +863,6 @@
 		margin: 0;
 		color: var(--ink-60);
 		font-size: var(--text-sm);
-	}
-
-	.signin-wrap {
-		max-width: 560px;
 	}
 
 	/* ---- Pill Buttons ---- */
