@@ -67,11 +67,11 @@ function excerpt(raw: unknown, maxLen = 140): string {
 }
 
 function toAbsoluteImageUrl(rawUrl: unknown, origin: string): string {
-	if (typeof rawUrl !== 'string') return `${origin}/og-card.png`;
+	if (typeof rawUrl !== 'string') return `${origin}/og-share-card.jpg`;
 	const trimmed = rawUrl.trim();
 	if (/^https?:\/\//i.test(trimmed)) return trimmed;
 	if (trimmed.startsWith('/') && !trimmed.startsWith('//')) return `${origin}${trimmed}`;
-	return `${origin}/og-card.png`;
+	return `${origin}/og-share-card.jpg`;
 }
 
 function readSupabaseConfig(): { url: string; key: string } {
@@ -163,11 +163,11 @@ async function fetchCampaignOg(
 	const canonicalUrl = `${origin}/c/${encodeURIComponent(slug)}`;
 	const fallback: OgMeta = {
 		url: canonicalUrl,
-		title: 'ChipIn | Direct community fundraising for The Bahamas',
+		title: 'ChipIn — Raise Money Together in The Bahamas (0% Fee)',
 		description:
-			'Supporters send straight from their Bahamian bank to yours — 0% platform fee, no middleman.',
-		image: `${origin}/og-card.png`,
-		imageAlt: 'ChipIn — Direct community fundraising for The Bahamas'
+			'Supporters transfer straight from their Bahamian bank to yours — 0% platform fee, no middleman.',
+		image: `${origin}/og-share-card.jpg`,
+		imageAlt: 'ChipIn — Raise Money Together in The Bahamas (0% Fee)'
 	};
 
 	if (slug === 'rainbow') {
@@ -233,7 +233,7 @@ async function fetchTeamOg(slug: string, origin: string, fetchFn: typeof fetch):
 		title: 'Team fundraiser | ChipIn',
 		description:
 			'Supporters send straight from their Bahamian bank to the host — 0% platform fee on ChipIn.',
-		image: `${origin}/og-card.png`,
+		image: `${origin}/og-share-card.jpg`,
 		imageAlt: 'ChipIn team fundraiser'
 	};
 
@@ -279,8 +279,8 @@ async function fetchHostOg(hostId: string, origin: string, fetchFn: typeof fetch
 	const fallback: OgMeta = {
 		url: canonicalUrl,
 		title: 'Host profile | ChipIn',
-		description: 'Direct community fundraising in The Bahamas — 0% platform fee on ChipIn.',
-		image: `${origin}/og-card.png`,
+		description: 'Raise money together in The Bahamas — 0% platform fee on ChipIn.',
+		image: `${origin}/og-share-card.jpg`,
 		imageAlt: 'ChipIn host profile'
 	};
 
