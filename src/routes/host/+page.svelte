@@ -11,7 +11,7 @@
 	import HostAnalyticsPanel, {
 		type AnalyticsCampaignOption
 	} from '#lib/components/HostAnalyticsPanel.svelte';
-	import HostSignIn from '#lib/components/HostSignIn.svelte';
+	import HostAuthSplit from '#lib/components/HostAuthSplit.svelte';
 	import HostProfileCard from '#lib/components/HostProfileCard.svelte';
 	import HostVerification from '#lib/components/HostVerification.svelte';
 	import NotificationList from '#lib/components/NotificationList.svelte';
@@ -246,203 +246,203 @@
 
 <SiteHeader />
 
-<main class="host-page">
-	<section class="host-hero">
-		<div class="shell hero-row">
-			<div>
-				<p class="eyebrow">Host hub</p>
-				<h1>Your fundraisers</h1>
-				<p class="hero-lede">
-					Confirm incoming bank transfers, post updates for supporters, and share your link — 0%
-					platform fees, always.
-				</p>
-			</div>
-			<div class="hero-actions">
-				{#if live && reviewer}
-					<a class="pill-secondary" href={resolve('admin')}>Review queue</a>
-				{/if}
-				<a class="pill-primary" href={resolve('start')}>Start a ChipIn</a>
-			</div>
-		</div>
-	</section>
-
-	<div class="shell content">
-		{#if !live}
-			<OverdueNudgeBanner
-				overdueCount={totalOverdue.count}
-				overdueCents={totalOverdue.cents}
-				pendingCount={totalPendingProto}
-			/>
-
-			{#if analyticsCampaigns.length > 0}
-				<HostAnalyticsPanel campaigns={analyticsCampaigns} />
-			{/if}
-
-			<ul class="campaign-list">
-				{#each protoCampaigns as c (c.slug)}
-					<li class="campaign-card">
-						<div class="card-top">
-							<img class="thumb" src={c.coverImage} alt={c.coverAlt} width="96" height="72" />
-							<div class="card-title-block">
-								<div class="card-badges">
-									<StatusChip
-										label={c.isDemo ? 'Live' : 'Draft'}
-										tone={c.isDemo ? 'active' : 'pending'}
-									/>
-									<span class="meta-tag">{categoryLabel(c.category)} · {c.location}</span>
-								</div>
-								<h2>{c.title}</h2>
-							</div>
-							{#if c.pendingCount > 0}
-								<span class="pending-badge tabular">
-									{c.pendingCount} report{c.pendingCount === 1 ? '' : 's'} waiting
-								</span>
-							{/if}
-						</div>
-
-						<div class="progress-wrap">
-							<ProgressCoinBar received={c.received} goal={c.goal} showLabel={false} />
-							<p class="figures tabular">
-								<span>
-									<strong>{money.format(c.received)}</strong> confirmed of {money.format(c.goal)}
-								</span>
-								<span class="pct">{pct(c.received, c.goal)}%</span>
-							</p>
-						</div>
-
-						<div class="card-actions">
-							<a class="pill-primary sm" href={resolve('/c/[slug]/host', { slug: c.slug })}>
-								Open host dashboard →
-							</a>
-							<a class="pill-secondary sm" href={resolve('/c/[slug]', { slug: c.slug })}>
-								Campaign page
-							</a>
-							<a class="pill-ghost sm" href={resolve('/c/[slug]/chip-in', { slug: c.slug })}>
-								Chip-in flow
-							</a>
-						</div>
-					</li>
-				{/each}
-			</ul>
-		{:else if view === 'loading'}
-			<div class="state-card" role="status">
-				<p>Loading your fundraisers…</p>
-			</div>
-		{:else if view === 'signed_out'}
-			<div class="signin-wrap">
-				<HostSignIn onsignedin={load} />
-			</div>
-		{:else if view === 'error'}
-			<section class="state-card">
-				<h2>Could not load your campaigns</h2>
-				<p>Check your connection and reload the page.</p>
-			</section>
-		{:else}
-			<div class="live-grid">
-				<div class="live-main">
-					{#if campaigns.length === 0}
-						<section class="empty-card">
-							<h2>You haven’t started a ChipIn yet</h2>
-							<p>
-								Set up a free Bahamian fundraiser in five minutes. Supporters transfer directly to
-								your bank account.
-							</p>
-							<a class="pill-primary" href={resolve('start')}>Start your first ChipIn</a>
-						</section>
-					{:else}
-						<OverdueNudgeBanner
-							overdueCount={liveOverdue.count}
-							overdueCents={liveOverdue.cents}
-							pendingCount={livePendingCount}
-						/>
-
-						<HostAnalyticsPanel campaigns={analyticsCampaigns} />
-
-						<ul class="campaign-list">
-							{#each campaigns as c (c.slug)}
-								<li class="campaign-card">
-									<div class="card-top">
-										{#if c.coverImage}
-											<img
-												class="thumb"
-												src={c.coverImage}
-												alt={c.coverAlt}
-												width="96"
-												height="72"
-											/>
-										{/if}
-										<div class="card-title-block">
-											<div class="card-badges">
-												<StatusChip label={statusOf(c).label} tone={statusOf(c).tone} />
-												{#if c.role === 'cohost'}
-													<span class="cohost-pill">Co-host for {c.hostName}</span>
-												{/if}
-											</div>
-											<h2>{c.title}</h2>
-											<p class="status-note">{statusOf(c).note}</p>
-										</div>
-									</div>
-
-									{#if c.reviewNote}
-										<p class="review-note"><strong>Reviewer’s note:</strong> {c.reviewNote}</p>
-									{/if}
-
-									<div class="progress-wrap">
-										<ProgressCoinBar received={c.received} goal={c.goal} showLabel={false} />
-										<p class="figures tabular">
-											<span>
-												<strong>{money.format(c.received)}</strong> confirmed of {money.format(
-													c.goal
-												)}
-											</span>
-											<span class="pct">{pct(c.received, c.goal)}%</span>
-										</p>
-									</div>
-
-									<div class="card-actions">
-										<a class="pill-primary sm" href={resolve('/c/[slug]/host', { slug: c.slug })}>
-											Review reports →
-										</a>
-										{#if isPublic(c)}
-											<a class="pill-secondary sm" href={resolve('/c/[slug]', { slug: c.slug })}>
-												Campaign page
-											</a>
-										{/if}
-									</div>
-								</li>
-							{/each}
-						</ul>
+<main class="host-page" class:auth-mode={live && view === 'signed_out'}>
+	{#if live && view === 'signed_out'}
+		<HostAuthSplit onsignedin={load} />
+	{:else}
+		<section class="host-hero">
+			<div class="shell hero-row">
+				<div>
+					<p class="eyebrow">Host hub</p>
+					<h1>Your fundraisers</h1>
+					<p class="hero-lede">
+						Confirm incoming bank transfers, post updates for supporters, and share your link — 0%
+						platform fees, always.
+					</p>
+				</div>
+				<div class="hero-actions">
+					{#if live && reviewer}
+						<a class="pill-secondary" href={resolve('admin')}>Review queue</a>
 					{/if}
+					<a class="pill-primary" href={resolve('start')}>Start a ChipIn</a>
+				</div>
+			</div>
+		</section>
 
-					{#if myPages.length > 0}
-						<section class="team-card" aria-labelledby="team-heading">
-							<p class="eyebrow">Supporter pages</p>
-							<h2 id="team-heading">Your team pages</h2>
-							<ul>
-								{#each myPages as p (p.slug)}
-									<li>
-										<a href={resolve('/t/[slug]', { slug: p.slug })}>{p.title}</a>
-										<span>
-											for {p.campaignTitle} · {formatGoal(p.raisedCents)} of {formatGoal(
-												p.goalCents
-											)}{p.hidden ? ' · hidden by the host' : ''}
-										</span>
+		<div class="shell content">
+			{#if !live}
+				<OverdueNudgeBanner
+					overdueCount={totalOverdue.count}
+					overdueCents={totalOverdue.cents}
+					pendingCount={totalPendingProto}
+				/>
+
+				{#if analyticsCampaigns.length > 0}
+					<HostAnalyticsPanel campaigns={analyticsCampaigns} />
+				{/if}
+
+				<ul class="campaign-list">
+					{#each protoCampaigns as c (c.slug)}
+						<li class="campaign-card">
+							<div class="card-top">
+								<img class="thumb" src={c.coverImage} alt={c.coverAlt} width="96" height="72" />
+								<div class="card-title-block">
+									<div class="card-badges">
+										<StatusChip
+											label={c.isDemo ? 'Live' : 'Draft'}
+											tone={c.isDemo ? 'active' : 'pending'}
+										/>
+										<span class="meta-tag">{categoryLabel(c.category)} · {c.location}</span>
+									</div>
+									<h2>{c.title}</h2>
+								</div>
+								{#if c.pendingCount > 0}
+									<span class="pending-badge tabular">
+										{c.pendingCount} report{c.pendingCount === 1 ? '' : 's'} waiting
+									</span>
+								{/if}
+							</div>
+
+							<div class="progress-wrap">
+								<ProgressCoinBar received={c.received} goal={c.goal} showLabel={false} />
+								<p class="figures tabular">
+									<span>
+										<strong>{money.format(c.received)}</strong> confirmed of {money.format(c.goal)}
+									</span>
+									<span class="pct">{pct(c.received, c.goal)}%</span>
+								</p>
+							</div>
+
+							<div class="card-actions">
+								<a class="pill-primary sm" href={resolve('/c/[slug]/host', { slug: c.slug })}>
+									Open host dashboard →
+								</a>
+								<a class="pill-secondary sm" href={resolve('/c/[slug]', { slug: c.slug })}>
+									Campaign page
+								</a>
+								<a class="pill-ghost sm" href={resolve('/c/[slug]/chip-in', { slug: c.slug })}>
+									Chip-in flow
+								</a>
+							</div>
+						</li>
+					{/each}
+				</ul>
+			{:else if view === 'loading'}
+				<div class="state-card" role="status">
+					<p>Loading your fundraisers…</p>
+				</div>
+			{:else if view === 'error'}
+				<section class="state-card">
+					<h2>Could not load your campaigns</h2>
+					<p>Check your connection and reload the page.</p>
+				</section>
+			{:else}
+				<div class="live-grid">
+					<div class="live-main">
+						{#if campaigns.length === 0}
+							<section class="empty-card">
+								<h2>You haven’t started a ChipIn yet</h2>
+								<p>
+									Set up a free Bahamian fundraiser in five minutes. Supporters transfer directly to
+									your bank account.
+								</p>
+								<a class="pill-primary" href={resolve('start')}>Start your first ChipIn</a>
+							</section>
+						{:else}
+							<OverdueNudgeBanner
+								overdueCount={liveOverdue.count}
+								overdueCents={liveOverdue.cents}
+								pendingCount={livePendingCount}
+							/>
+
+							<HostAnalyticsPanel campaigns={analyticsCampaigns} />
+
+							<ul class="campaign-list">
+								{#each campaigns as c (c.slug)}
+									<li class="campaign-card">
+										<div class="card-top">
+											{#if c.coverImage}
+												<img
+													class="thumb"
+													src={c.coverImage}
+													alt={c.coverAlt}
+													width="96"
+													height="72"
+												/>
+											{/if}
+											<div class="card-title-block">
+												<div class="card-badges">
+													<StatusChip label={statusOf(c).label} tone={statusOf(c).tone} />
+													{#if c.role === 'cohost'}
+														<span class="cohost-pill">Co-host for {c.hostName}</span>
+													{/if}
+												</div>
+												<h2>{c.title}</h2>
+												<p class="status-note">{statusOf(c).note}</p>
+											</div>
+										</div>
+
+										{#if c.reviewNote}
+											<p class="review-note"><strong>Reviewer’s note:</strong> {c.reviewNote}</p>
+										{/if}
+
+										<div class="progress-wrap">
+											<ProgressCoinBar received={c.received} goal={c.goal} showLabel={false} />
+											<p class="figures tabular">
+												<span>
+													<strong>{money.format(c.received)}</strong> confirmed of {money.format(
+														c.goal
+													)}
+												</span>
+												<span class="pct">{pct(c.received, c.goal)}%</span>
+											</p>
+										</div>
+
+										<div class="card-actions">
+											<a class="pill-primary sm" href={resolve('/c/[slug]/host', { slug: c.slug })}>
+												Review reports →
+											</a>
+											{#if isPublic(c)}
+												<a class="pill-secondary sm" href={resolve('/c/[slug]', { slug: c.slug })}>
+													Campaign page
+												</a>
+											{/if}
+										</div>
 									</li>
 								{/each}
 							</ul>
-						</section>
-					{/if}
-				</div>
+						{/if}
 
-				<aside class="live-side">
-					<HostProfileCard />
-					<NotificationList />
-					<HostVerification />
-					<button type="button" class="signout-btn" onclick={signOut}>Sign out</button>
-				</aside>
-			</div>
-		{/if}
-	</div>
+						{#if myPages.length > 0}
+							<section class="team-card" aria-labelledby="team-heading">
+								<p class="eyebrow">Supporter pages</p>
+								<h2 id="team-heading">Your team pages</h2>
+								<ul>
+									{#each myPages as p (p.slug)}
+										<li>
+											<a href={resolve('/t/[slug]', { slug: p.slug })}>{p.title}</a>
+											<span>
+												for {p.campaignTitle} · {formatGoal(p.raisedCents)} of {formatGoal(
+													p.goalCents
+												)}{p.hidden ? ' · hidden by the host' : ''}
+											</span>
+										</li>
+									{/each}
+								</ul>
+							</section>
+						{/if}
+					</div>
+
+					<aside class="live-side">
+						<HostProfileCard />
+						<NotificationList />
+						<HostVerification />
+						<button type="button" class="signout-btn" onclick={signOut}>Sign out</button>
+					</aside>
+				</div>
+			{/if}
+		</div>
+	{/if}
 </main>
 
 <SiteFooter />
@@ -451,6 +451,10 @@
 	.host-page {
 		background: var(--paper);
 		padding-bottom: clamp(48px, 6vw, 80px);
+	}
+
+	.host-page.auth-mode {
+		padding-bottom: 0;
 	}
 
 	/* ---- Hero ---- */
@@ -723,10 +727,6 @@
 	.team-card li span {
 		color: var(--ink-60);
 		font-size: var(--text-xs);
-	}
-
-	.signin-wrap {
-		max-width: 560px;
 	}
 
 	/* ---- Pill Buttons ---- */
