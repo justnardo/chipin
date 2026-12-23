@@ -99,6 +99,10 @@
 					Donate straight from your own Bahamian bank — ChipIn never accesses, connects to, or
 					touches your bank account. Digital wallets &amp; local credit unions coming soon.
 				</p>
+				<div class="trust-foot">
+					<span>100% direct to host</span>
+					<a class="trust-link" href={resolve('trust')}>How trust works →</a>
+				</div>
 			</div>
 		</div>
 
@@ -260,8 +264,9 @@
 	.trust-card {
 		display: grid;
 		align-content: start;
-		gap: 10px;
-		padding: 20px 22px;
+		align-self: start;
+		gap: 12px;
+		padding: 22px 24px;
 		border: 1px solid rgb(20 190 178 / 24%);
 		border-radius: var(--radius-lg);
 		background: linear-gradient(180deg, rgb(251 247 238 / 7%) 0%, rgb(251 247 238 / 3%) 100%);
@@ -322,6 +327,32 @@
 		color: var(--on-ink-soft);
 		font-size: var(--text-xs);
 		line-height: 1.6;
+	}
+
+	.trust-foot {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px 12px;
+		margin-top: 2px;
+		padding-top: 12px;
+		border-top: 1px solid rgb(251 247 238 / 10%);
+		color: rgb(251 247 238 / 60%);
+		font-size: 0.72rem;
+		font-weight: 700;
+	}
+
+	.site-footer a.trust-link {
+		color: var(--gold);
+		text-decoration: none;
+		font-weight: 800;
+	}
+
+	.site-footer a.trust-link:hover {
+		color: #f8be3a;
+		text-decoration: underline;
+		text-underline-offset: 3px;
 	}
 
 	/* ---- Legal Base -------------------------------------------------------- */
