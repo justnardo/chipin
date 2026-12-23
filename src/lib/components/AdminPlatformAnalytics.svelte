@@ -12,7 +12,7 @@
 	import type { AdminPlatformOverview, AdminPlatformTrends } from '#lib/backend/adminAnalytics.ts';
 	import { CAMPAIGN_ISLANDS, type CampaignIsland } from '#lib/prototype/campaigns.ts';
 	import { formatBsd } from '#lib/prototype/reports.ts';
-	import { compactNumber, groupStatuses, periodChange } from '#lib/adminCharts.ts';
+	import { compactNumber, groupStatuses, periodChange, stepRate } from '#lib/adminCharts.ts';
 	import Sparkline from '#lib/components/admin/Sparkline.svelte';
 	import TrendChart from '#lib/components/admin/TrendChart.svelte';
 	import FunnelChart from '#lib/components/admin/FunnelChart.svelte';
@@ -121,24 +121,31 @@
 			: []
 	);
 
-	const funnelSteps = $derived(
-		trends
-			? [
-					{ label: 'Viewed a campaign', hint: 'Campaign page visits', value: trends.funnel.views },
-					{ label: 'Shared it', hint: 'Share button taps', value: trends.funnel.shares },
-					{
-						label: 'Reported a gift',
-						hint: 'Donor said they sent money',
-						value: trends.funnel.reports
-					},
-					{
-						label: 'Host confirmed',
-						hint: 'Host saw it in their bank',
-						value: trends.funnel.confirmed
-					}
-				]
-			: []
-	);
+	const funnelSteps = $derived.by(() => {
+		if (!trends) return [];
+		const f = trends.funnel;
+		const per100 = f.views > 0 ? (f.reports / f.views) * 100 : null;
+		const confirmedRate = stepRate(f.confirmed, f.reports);
+		return [
+			{ label: 'Viewed a campaign', hint: 'Campaign page visits', value: f.views },
+			{ label: 'Shared it', hint: 'Share button taps, counted on their own', value: f.shares },
+			{
+				label: 'Reported a gift',
+				hint: 'Donor said they sent money',
+				value: f.reports,
+				rate:
+					per100 === null
+						? undefined
+						: `${per100 < 10 ? per100.toFixed(1) : Math.round(per100)} per 100 views`
+			},
+			{
+				label: 'Host confirmed',
+				hint: 'Host saw it in their bank',
+				value: f.confirmed,
+				rate: confirmedRate === null ? undefined : `${confirmedRate}% of reported gifts`
+			}
+		];
+	});
 
 	const statusGroups = $derived(groupStatuses(trends?.statusBreakdown ?? []));
 
@@ -310,7 +317,9 @@
 			<div class="split-bars">
 				<section class="panel" aria-labelledby="funnel-h">
 					<h3 id="funnel-h">From looking to giving</h3>
-					<p class="panel-sub">Last {range} days. Shows where people stop along the way.</p>
+					<p class="panel-sub">
+						Last {range} days. Each stage is counted on its own; a donor can give without sharing.
+					</p>
 					<FunnelChart steps={funnelSteps} />
 				</section>
 				<section class="panel" aria-labelledby="status-h">

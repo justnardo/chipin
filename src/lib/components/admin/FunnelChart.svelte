@@ -1,11 +1,15 @@
 <script lang="ts">
-	/** How visitors move from looking, to sharing, to giving, to a host-confirmed gift. */
-	import { compactNumber, stepRate } from '#lib/adminCharts.ts';
+	/**
+	 * Activity at each stage. The counts are independent totals (a donor can give
+	 * without sharing), so a rate is shown only where the caller passes one that
+	 * compares genuinely related numbers.
+	 */
+	import { compactNumber } from '#lib/adminCharts.ts';
 
 	let {
 		steps
 	}: {
-		steps: { label: string; hint: string; value: number }[];
+		steps: { label: string; hint: string; value: number; rate?: string }[];
 	} = $props();
 
 	const max = $derived(Math.max(1, ...steps.map((s) => s.value)));
@@ -13,7 +17,6 @@
 
 <ol class="funnel">
 	{#each steps as step, i (step.label)}
-		{@const rate = i > 0 ? stepRate(step.value, steps[i - 1].value) : null}
 		<li>
 			<div class="row-head">
 				<span class="name">{step.label}</span>
@@ -27,7 +30,7 @@
 				></div>
 			</div>
 			<p class="hint">
-				{step.hint}{#if rate !== null}&nbsp;· <strong class="tabular">{rate}%</strong> of the step before{/if}
+				{step.hint}{#if step.rate}&nbsp;· <strong class="tabular">{step.rate}</strong>{/if}
 			</p>
 		</li>
 	{/each}
