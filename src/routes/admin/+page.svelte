@@ -11,10 +11,15 @@
 	 */
 	import { browser } from '$app/env';
 	import { resolve } from '$app/paths';
+	import AdminPlatformAnalytics from '#lib/components/AdminPlatformAnalytics.svelte';
 	import BankMark from '#lib/components/BankMark.svelte';
 	import Field from '#lib/components/Field.svelte';
 	import HostSignIn from '#lib/components/HostSignIn.svelte';
 	import ReviewerMfa from '#lib/components/ReviewerMfa.svelte';
+	import {
+		fetchAdminPlatformOverview,
+		type AdminPlatformOverview
+	} from '#lib/backend/adminAnalytics.ts';
 	import { reviewerMfaState } from '#lib/backend/mfa.ts';
 	import { supabase } from '#lib/backend/client.ts';
 	import SiteFooter from '#lib/components/SiteFooter.svelte';
@@ -51,8 +56,11 @@
 	let campaignBankMatched = $state<Record<string, boolean>>({});
 	let busy = $state<string | null>(null);
 
-	type Tab = 'campaigns' | 'reports' | 'ids';
-	let tab = $state<Tab>('campaigns');
+	type Tab = 'overview' | 'campaigns' | 'reports' | 'ids';
+	let tab = $state<Tab>('overview');
+	let overview = $state<AdminPlatformOverview | null>(null);
+	let overviewLoading = $state(false);
+	let overviewError = $state('');
 	let reports = $state<CampaignReportRow[]>([]);
 	let checks = $state<VerificationReviewRow[]>([]);
 	/** Short-lived photo links, fetched only when a reviewer opens a check. */
@@ -156,6 +164,14 @@
 		checks = checks.filter((x) => x.id !== c.id);
 	}
 
+	async function loadOverview() {
+		overviewLoading = true;
+		const res = await fetchAdminPlatformOverview(supabase());
+		overview = res.data;
+		overviewError = res.error;
+		overviewLoading = false;
+	}
+
 	async function load() {
 		try {
 			const user = await hostUser();
@@ -177,7 +193,7 @@
 			}
 			queue = await loadReviewQueue();
 			syncCampaignBankMatches(queue);
-			await loadSafety();
+			await Promise.all([loadSafety(), loadOverview()]);
 			view = 'ready';
 		} catch {
 			view = 'error';
@@ -227,11 +243,12 @@
 			return;
 		}
 		queue = queue.filter((q) => q.id !== c.id);
+		void loadOverview();
 	}
 </script>
 
 <svelte:head>
-	<title>Review queue | ChipIn</title>
+	<title>Admin dashboard | ChipIn</title>
 	<meta name="robots" content="noindex,nofollow" />
 </svelte:head>
 
@@ -244,30 +261,38 @@
 		<HostSignIn onsignedin={load} />
 	{:else if view === 'not_admin'}
 		<section class="card">
-			<h1>Review queue</h1>
-			<p>This page is for ChipIn reviewers.</p>
+			<h1>Admin dashboard</h1>
+			<p>This page is for ChipIn reviewers and super admins.</p>
 			<a class="ghost" href={resolve('host')}>Your campaigns</a>
 		</section>
 	{:else if view === 'mfa'}
 		<ReviewerMfa onready={load} />
 	{:else if view === 'error'}
 		<section class="card">
-			<p>Could not load the queue. Check your connection and reload.</p>
+			<p>Could not load the admin dashboard. Check your connection and reload.</p>
 		</section>
 	{:else}
 		<div>
-			<p class="eyebrow">Reviewers</p>
-			<h1>Review queue</h1>
+			<p class="eyebrow">Super Admin</p>
+			<h1>Admin &amp; review hub</h1>
 		</div>
 
-		<div class="tabs" role="tablist" aria-label="Review queues">
+		<div class="tabs" role="tablist" aria-label="Admin sections">
+			<button
+				type="button"
+				role="tab"
+				aria-selected={tab === 'overview'}
+				onclick={() => (tab = 'overview')}
+			>
+				Platform overview
+			</button>
 			<button
 				type="button"
 				role="tab"
 				aria-selected={tab === 'campaigns'}
 				onclick={() => (tab = 'campaigns')}
 			>
-				Campaigns <span class="count">{queue.length}</span>
+				Campaigns <span class="count" class:hot={queue.length > 0}>{queue.length}</span>
 			</button>
 			<button
 				type="button"
@@ -284,7 +309,14 @@
 			</button>
 		</div>
 
-		{#if tab === 'reports'}
+		{#if tab === 'overview'}
+			<AdminPlatformAnalytics
+				{overview}
+				loading={overviewLoading}
+				error={overviewError}
+				onrefresh={loadOverview}
+			/>
+		{:else if tab === 'reports'}
 			<p class="lede">
 				Campaigns people have reported. Three reports from different people in a week pause a
 				campaign automatically. Every decision here is kept in the safety log.
