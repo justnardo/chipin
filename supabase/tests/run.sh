@@ -24,4 +24,5 @@ done
 "${PSQL[@]}" -d "$DB" -f tests/team_test.sql 2>&1 >/dev/null | sed 's/^psql:[^:]*:[0-9]*: NOTICE:  /  /'
 "${PSQL[@]}" -d "$DB" -f tests/profile_plus_test.sql 2>&1 >/dev/null | sed 's/^psql:[^:]*:[0-9]*: NOTICE:  /  /'
 "${PSQL[@]}" -d "$DB" -f tests/reveal_purge_test.sql 2>&1 >/dev/null | sed 's/^psql:[^:]*:[0-9]*: NOTICE:  /  /'
+"${PSQL[@]}" -d "$DB" -f tests/admin_trends_test.sql 2>&1 >/dev/null | sed 's/^psql:[^:]*:[0-9]*: NOTICE:  /  /'
 bash tests/race_test.sh

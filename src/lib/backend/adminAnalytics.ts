@@ -106,3 +106,99 @@ export async function fetchAdminPlatformOverview(
 		error: ''
 	};
 }
+
+export type AdminTrendDay = {
+	day: string;
+	signups: number;
+	campaigns: number;
+	published: number;
+	reports: number;
+	reportedCents: number;
+	views: number;
+	shares: number;
+	follows: number;
+};
+
+export type AdminPlatformTrends = {
+	days: number;
+	from: string;
+	to: string;
+	series: AdminTrendDay[];
+	previous: {
+		signups: number;
+		campaigns: number;
+		reports: number;
+		reportedCents: number;
+		views: number;
+		shares: number;
+	};
+	funnel: { views: number; shares: number; reports: number; confirmed: number };
+	statusBreakdown: { status: string; count: number }[];
+	people: {
+		activeAccounts7d: number;
+		hosts: number;
+		hostsWithCampaign: number;
+		confirmedFollowers: number;
+	};
+};
+
+const num = (v: unknown): number =>
+	typeof v === 'number' && Number.isFinite(v) ? v : Number(v) || 0;
+
+/** Daily activity for the dashboard charts. Owner + authenticator session only (enforced in SQL). */
+export async function fetchAdminPlatformTrends(
+	db: SupabaseClient,
+	days: number
+): Promise<{ data: AdminPlatformTrends | null; error: string }> {
+	const { data, error } = await db.rpc('admin_platform_trends', { p_days: days });
+	if (error || !data || typeof data !== 'object') {
+		return { data: null, error: error?.message || 'Trends are not available yet.' };
+	}
+	const raw = data as Partial<AdminPlatformTrends>;
+	const series = Array.isArray(raw.series) ? raw.series : [];
+	const prev = (raw.previous ?? {}) as Partial<AdminPlatformTrends['previous']>;
+	const funnel = (raw.funnel ?? {}) as Partial<AdminPlatformTrends['funnel']>;
+	const people = (raw.people ?? {}) as Partial<AdminPlatformTrends['people']>;
+	return {
+		data: {
+			days: num(raw.days) || days,
+			from: String(raw.from ?? ''),
+			to: String(raw.to ?? ''),
+			series: series.map((d) => ({
+				day: String(d.day),
+				signups: num(d.signups),
+				campaigns: num(d.campaigns),
+				published: num(d.published),
+				reports: num(d.reports),
+				reportedCents: num(d.reportedCents),
+				views: num(d.views),
+				shares: num(d.shares),
+				follows: num(d.follows)
+			})),
+			previous: {
+				signups: num(prev.signups),
+				campaigns: num(prev.campaigns),
+				reports: num(prev.reports),
+				reportedCents: num(prev.reportedCents),
+				views: num(prev.views),
+				shares: num(prev.shares)
+			},
+			funnel: {
+				views: num(funnel.views),
+				shares: num(funnel.shares),
+				reports: num(funnel.reports),
+				confirmed: num(funnel.confirmed)
+			},
+			statusBreakdown: Array.isArray(raw.statusBreakdown)
+				? raw.statusBreakdown.map((s) => ({ status: String(s.status), count: num(s.count) }))
+				: [],
+			people: {
+				activeAccounts7d: num(people.activeAccounts7d),
+				hosts: num(people.hosts),
+				hostsWithCampaign: num(people.hostsWithCampaign),
+				confirmedFollowers: num(people.confirmedFollowers)
+			}
+		},
+		error: ''
+	};
+}

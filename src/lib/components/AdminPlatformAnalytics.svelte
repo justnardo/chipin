@@ -1,28 +1,56 @@
 <script lang="ts">
 	/**
-	 * Super Admin Platform Analytics & Live Activity Feed inside /admin.
+	 * Super Admin platform analytics inside /admin: headline numbers with trend
+	 * lines, daily activity, the look → share → give funnel, where campaigns
+	 * sit, island and cause breakdowns, and the live activity feed.
 	 *
-	 * Displays platform-wide KPIs, island & category breakdowns, recent signups,
-	 * recent campaigns, and recent transfer reports, plus a quick link to Vercel
-	 * Web Analytics for anonymous visitor traffic.
+	 * Every number comes from owner-only RPCs that also need an authenticator
+	 * session (public.is_admin()), so nobody else can load this data.
 	 */
 	import { resolve } from '$app/paths';
 	import { categoryLabel } from '#lib/categories.ts';
-	import type { AdminPlatformOverview } from '#lib/backend/adminAnalytics.ts';
+	import type { AdminPlatformOverview, AdminPlatformTrends } from '#lib/backend/adminAnalytics.ts';
 	import { CAMPAIGN_ISLANDS, type CampaignIsland } from '#lib/prototype/campaigns.ts';
 	import { formatBsd } from '#lib/prototype/reports.ts';
+	import { compactNumber, groupStatuses, periodChange, stepRate } from '#lib/adminCharts.ts';
+	import Sparkline from '#lib/components/admin/Sparkline.svelte';
+	import TrendChart from '#lib/components/admin/TrendChart.svelte';
+	import FunnelChart from '#lib/components/admin/FunnelChart.svelte';
+	import StatusBar from '#lib/components/admin/StatusBar.svelte';
 
 	let {
 		overview,
+		trends = null,
+		range = 30,
 		loading = false,
 		error = '',
-		onrefresh
+		trendsError = '',
+		onrefresh,
+		onrange
 	}: {
 		overview: AdminPlatformOverview | null;
+		trends?: AdminPlatformTrends | null;
+		range?: number;
 		loading?: boolean;
 		error?: string;
+		trendsError?: string;
 		onrefresh?: () => void | Promise<void>;
+		onrange?: (days: number) => void;
 	} = $props();
+
+	const RANGES = [7, 30, 90];
+
+	type Metric = 'views' | 'shares' | 'signups' | 'reports' | 'reportedCents' | 'campaigns';
+	const METRICS: { key: Metric; label: string; tab: string; money?: boolean }[] = [
+		{ key: 'views', label: 'Page views', tab: 'Views' },
+		{ key: 'shares', label: 'Shares', tab: 'Shares' },
+		{ key: 'signups', label: 'New accounts', tab: 'Signups' },
+		{ key: 'campaigns', label: 'Campaigns started', tab: 'Campaigns' },
+		{ key: 'reports', label: 'Gifts reported', tab: 'Gifts' },
+		{ key: 'reportedCents', label: 'BSD reported', tab: 'BSD', money: true }
+	];
+	let metric = $state<Metric>('views');
+	const metricInfo = $derived(METRICS.find((m) => m.key === metric) ?? METRICS[0]);
 
 	function islandName(code: string): string {
 		return CAMPAIGN_ISLANDS[code as CampaignIsland] ?? code;
@@ -42,28 +70,116 @@
 		return status.replace(/_/g, ' ');
 	}
 
+	function money(cents: number): string {
+		return formatBsd(Math.round(cents));
+	}
+
+	const series = $derived(trends?.series ?? []);
+	function sum(key: Metric): number {
+		return series.reduce((a, d) => a + (d[key] ?? 0), 0);
+	}
+	function col(key: Metric): number[] {
+		return series.map((d) => d[key] ?? 0);
+	}
+
+	const kpis = $derived(
+		trends
+			? [
+					{
+						key: 'signups',
+						label: 'New accounts',
+						value: compactNumber(sum('signups')),
+						change: periodChange(sum('signups'), trends.previous.signups),
+						spark: col('signups'),
+						sub: `${compactNumber(overview?.totals.totalUsers ?? 0)} accounts in total`
+					},
+					{
+						key: 'views',
+						label: 'Page views',
+						value: compactNumber(sum('views')),
+						change: periodChange(sum('views'), trends.previous.views),
+						spark: col('views'),
+						sub: 'Counted without cookies or visitor IDs'
+					},
+					{
+						key: 'shares',
+						label: 'Shares',
+						value: compactNumber(sum('shares')),
+						change: periodChange(sum('shares'), trends.previous.shares),
+						spark: col('shares'),
+						sub: 'WhatsApp, Facebook and copy-link'
+					},
+					{
+						key: 'reports',
+						label: 'Gifts reported',
+						value: compactNumber(sum('reports')),
+						change: periodChange(sum('reports'), trends.previous.reports),
+						spark: col('reports'),
+						sub: `${money(sum('reportedCents'))} reported by donors`
+					}
+				]
+			: []
+	);
+
+	const funnelSteps = $derived.by(() => {
+		if (!trends) return [];
+		const f = trends.funnel;
+		const per100 = f.views > 0 ? (f.reports / f.views) * 100 : null;
+		const confirmedRate = stepRate(f.confirmed, f.reports);
+		return [
+			{ label: 'Viewed a campaign', hint: 'Campaign page visits', value: f.views },
+			{ label: 'Shared it', hint: 'Share button taps, counted on their own', value: f.shares },
+			{
+				label: 'Reported a gift',
+				hint: 'Donor said they sent money',
+				value: f.reports,
+				rate:
+					per100 === null
+						? undefined
+						: `${per100 < 10 ? per100.toFixed(1) : Math.round(per100)} per 100 views`
+			},
+			{
+				label: 'Host confirmed',
+				hint: 'Host saw it in their bank',
+				value: f.confirmed,
+				rate: confirmedRate === null ? undefined : `${confirmedRate}% of reported gifts`
+			}
+		];
+	});
+
+	const statusGroups = $derived(groupStatuses(trends?.statusBreakdown ?? []));
+
 	const maxIslandCount = $derived(
 		Math.max(1, ...(overview?.byIsland.map((r) => r.campaigns) ?? [1]))
 	);
 	const maxCategoryCount = $derived(
 		Math.max(1, ...(overview?.byCategory.map((r) => r.campaigns) ?? [1]))
 	);
+
+	function changeText(c: { pct: number | null; direction: string }): string {
+		if (c.direction === 'flat') return c.pct === null ? 'None yet' : 'No change';
+		if (c.pct === null) return c.direction === 'up' ? 'New' : 'Down';
+		return `${c.pct > 0 ? '+' : ''}${c.pct}%`;
+	}
 </script>
 
-<section class="analytics-wrap" aria-label="Super Admin platform analytics">
+<section
+	class="analytics-wrap"
+	class:refreshing={loading}
+	aria-label="Super Admin platform analytics"
+>
 	<header class="analytics-head">
 		<div>
-			<p class="eyebrow">Super Admin · Platform pulse</p>
-			<h2>ChipIn Overview &amp; Live Activity</h2>
+			<p class="eyebrow"><span class="lock" aria-hidden="true">●</span> Only visible to you</p>
+			<h2>How people use ChipIn</h2>
 			<p class="sub">
-				Real-time host signups, campaign volume, confirmed BSD totals, and engagement across The
-				Bahamas.
+				Signups, campaign visits, shares and gifts across The Bahamas, updated whenever you refresh.
 			</p>
 		</div>
 		<div class="head-actions">
 			{#if onrefresh}
 				<button type="button" class="btn-outline" onclick={onrefresh} disabled={loading}>
-					{loading ? 'Refreshing…' : 'Refresh stats'}
+					{loading ? 'Refreshing…' : 'Refresh'}
 				</button>
 			{/if}
 			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- external Vercel Analytics dashboard -->
@@ -73,68 +189,146 @@
 				target="_blank"
 				rel="noopener noreferrer"
 			>
-				Vercel Web Traffic ↗
+				Whole-site traffic ↗
 			</a>
 		</div>
 	</header>
 
 	{#if error && !overview}
-		<div class="notice-card">
-			<h3>Run the Super Admin SQL migration to activate live metrics</h3>
-			<p>
-				Paste <code>supabase/migrations/20261223000023_super_admin_analytics_and_alerts.sql</code>
-				into your Supabase SQL Editor, then click <strong>Refresh stats</strong>.
-			</p>
+		<div class="notice-card" role="alert">
+			<h3>Couldn't load the platform numbers</h3>
+			<p>Check your connection and try again. If it keeps happening, sign out and back in.</p>
+			{#if onrefresh}
+				<button type="button" class="btn-outline fit" onclick={onrefresh}>Try again</button>
+			{/if}
 			<p class="err-detail">{error}</p>
 		</div>
 	{:else if overview}
-		<div class="kpi-grid">
-			<article class="kpi-card">
-				<p class="kpi-label">Signed-up accounts</p>
-				<p class="kpi-val tabular">{overview.totals.totalUsers.toLocaleString('en-US')}</p>
-				<p class="kpi-sub">
-					<span class="pill-aqua">+{overview.totals.newUsers7d} last 7 days</span>
-				</p>
-			</article>
+		{#if onrange}
+			<div class="range" role="group" aria-label="Time period">
+				<span class="range-label">Showing the last</span>
+				{#each RANGES as d (d)}
+					<button
+						type="button"
+						class:on={range === d}
+						aria-pressed={range === d}
+						onclick={() => onrange?.(d)}
+						disabled={loading}>{d} days</button
+					>
+				{/each}
+				{#if trends}
+					<span class="range-note">compared with the {range} days before</span>
+				{/if}
+			</div>
+		{/if}
 
-			<article class="kpi-card">
-				<p class="kpi-label">Campaigns</p>
-				<p class="kpi-val tabular">{overview.totals.totalCampaigns.toLocaleString('en-US')}</p>
-				<p class="kpi-sub">
-					{overview.totals.activeCampaigns} live · {overview.totals.pendingReviewCampaigns} waiting review
-				</p>
-			</article>
+		{#if trends}
+			<div class="kpi-grid">
+				{#each kpis as k (k.key)}
+					<article class="kpi-card">
+						<p class="kpi-label">{k.label}</p>
+						<div class="kpi-row">
+							<p class="kpi-val tabular">{k.value}</p>
+							<span
+								class="delta"
+								class:up={k.change.direction === 'up'}
+								class:down={k.change.direction === 'down'}
+							>
+								<span aria-hidden="true"
+									>{k.change.direction === 'up'
+										? '▲'
+										: k.change.direction === 'down'
+											? '▼'
+											: '•'}</span
+								>
+								{changeText(k.change)}
+							</span>
+						</div>
+						<Sparkline values={k.spark} />
+						<p class="kpi-sub">{k.sub}</p>
+					</article>
+				{/each}
+			</div>
+		{:else if trendsError}
+			<div class="notice-card slim">
+				<p>Daily charts aren't switched on yet. The totals below are live.</p>
+			</div>
+		{/if}
 
-			<article class="kpi-card highlight">
-				<p class="kpi-label">Host-confirmed total</p>
-				<p class="kpi-val tabular">{formatBsd(overview.totals.totalConfirmedCents)}</p>
-				<p class="kpi-sub">
-					{overview.totals.confirmedReports} confirmed {overview.totals.confirmedReports === 1
-						? 'transfer'
-						: 'transfers'}
-				</p>
-			</article>
-
-			<article class="kpi-card">
-				<p class="kpi-label">Donor-reported total</p>
-				<p class="kpi-val tabular">{formatBsd(overview.totals.totalReportedCents)}</p>
-				<p class="kpi-sub">
-					{overview.totals.pendingReports} awaiting host confirmation
-				</p>
-			</article>
-
-			<article class="kpi-card">
-				<p class="kpi-label">Campaign page views</p>
-				<p class="kpi-val tabular">{overview.totals.totalViews.toLocaleString('en-US')}</p>
-				<p class="kpi-sub">Privacy-safe views across all fundraisers</p>
-			</article>
-
-			<article class="kpi-card">
-				<p class="kpi-label">Share clicks</p>
-				<p class="kpi-val tabular">{overview.totals.totalShares.toLocaleString('en-US')}</p>
-				<p class="kpi-sub">WhatsApp, Facebook &amp; copy-link shares</p>
-			</article>
+		<div class="pulse" aria-label="Right now">
+			<div>
+				<span class="pulse-val tabular">{compactNumber(overview.totals.totalUsers)}</span>
+				<span class="pulse-label">accounts</span>
+			</div>
+			{#if trends}
+				<div>
+					<span class="pulse-val tabular">{compactNumber(trends.people.activeAccounts7d)}</span>
+					<span class="pulse-label">signed in this week</span>
+				</div>
+				<div>
+					<span class="pulse-val tabular"
+						>{trends.people.hostsWithCampaign}<span class="of">/{trends.people.hosts}</span></span
+					>
+					<span class="pulse-label">hosts with a campaign</span>
+				</div>
+			{/if}
+			<div>
+				<span class="pulse-val tabular">{overview.totals.activeCampaigns}</span>
+				<span class="pulse-label">live campaigns</span>
+			</div>
+			<div>
+				<span class="pulse-val tabular">{overview.totals.pendingReviewCampaigns}</span>
+				<span class="pulse-label">waiting for review</span>
+			</div>
+			<div class="gold">
+				<span class="pulse-val tabular">{formatBsd(overview.totals.totalConfirmedCents)}</span>
+				<span class="pulse-label">confirmed by hosts</span>
+			</div>
+			{#if trends}
+				<div>
+					<span class="pulse-val tabular">{compactNumber(trends.people.confirmedFollowers)}</span>
+					<span class="pulse-label">host followers</span>
+				</div>
+			{/if}
 		</div>
+
+		{#if trends}
+			<section class="panel" aria-labelledby="activity-h">
+				<div class="panel-head">
+					<h3 id="activity-h">Activity, day by day</h3>
+					<div class="metric-tabs" role="tablist" aria-label="Measure">
+						{#each METRICS as m (m.key)}
+							<button
+								type="button"
+								role="tab"
+								aria-selected={metric === m.key}
+								onclick={() => (metric = m.key)}>{m.tab}</button
+							>
+						{/each}
+					</div>
+				</div>
+				<TrendChart
+					points={series.map((d) => ({ day: d.day, value: d[metric] }))}
+					label={metricInfo.label}
+					format={metricInfo.money ? money : (v: number) => compactNumber(v)}
+				/>
+			</section>
+
+			<div class="split-bars">
+				<section class="panel" aria-labelledby="funnel-h">
+					<h3 id="funnel-h">From looking to giving</h3>
+					<p class="panel-sub">
+						Last {range} days. Each stage is counted on its own; a donor can give without sharing.
+					</p>
+					<FunnelChart steps={funnelSteps} />
+				</section>
+				<section class="panel" aria-labelledby="status-h">
+					<h3 id="status-h">Where campaigns are</h3>
+					<p class="panel-sub">Every campaign on ChipIn, by its status today.</p>
+					<StatusBar groups={statusGroups} />
+				</section>
+			</div>
+		{/if}
 
 		<div class="split-bars">
 			<section class="panel" aria-labelledby="by-island-h">
@@ -353,7 +547,7 @@
 
 	.kpi-grid {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+		grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
 		gap: var(--space-3);
 	}
 
@@ -365,11 +559,6 @@
 		border-radius: var(--radius-md);
 		background: var(--surface);
 		box-shadow: var(--shadow-sm);
-	}
-
-	.kpi-card.highlight {
-		border-color: #b8dfda;
-		background: linear-gradient(145deg, #f0fbf9 0%, #fffaf0 100%);
 	}
 
 	.kpi-label {
@@ -395,15 +584,6 @@
 		color: var(--ink-60);
 		font-size: var(--text-xs);
 		line-height: 1.4;
-	}
-
-	.pill-aqua {
-		display: inline-block;
-		padding: 2px 8px;
-		border-radius: var(--radius-full);
-		background: var(--aqua-tint);
-		color: var(--aqua-deep);
-		font-weight: 700;
 	}
 
 	.split-bars {
@@ -553,5 +733,279 @@
 		font-size: 0.68rem;
 		font-weight: 700;
 		text-transform: capitalize;
+	}
+
+	.analytics-wrap.refreshing .kpi-grid,
+	.analytics-wrap.refreshing .panel,
+	.analytics-wrap.refreshing .pulse {
+		opacity: 0.6;
+		transition: opacity var(--dur-base) var(--ease);
+	}
+
+	.fit {
+		width: fit-content;
+	}
+
+	.notice-card.slim {
+		padding: var(--space-3) var(--space-4);
+	}
+
+	.range {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px;
+	}
+
+	.range-label,
+	.range-note {
+		color: var(--ink-60);
+		font-size: var(--text-xs);
+		font-weight: 700;
+	}
+
+	.range button {
+		min-height: 36px;
+		padding: 0 14px;
+		border: 1px solid var(--border);
+		border-radius: var(--radius-full);
+		background: var(--surface);
+		color: var(--ink);
+		font-family: var(--font-body);
+		font-size: var(--text-xs);
+		font-weight: 800;
+		cursor: pointer;
+	}
+
+	.range button:hover:not(:disabled):not(.on) {
+		border-color: var(--aqua);
+		background: var(--aqua-tint);
+		color: var(--aqua-deep);
+	}
+
+	.range button.on {
+		border-color: var(--ink);
+		background: var(--ink);
+		color: white;
+	}
+
+	.kpi-row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 6px;
+	}
+
+	.delta {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		padding: 2px 8px;
+		border-radius: var(--radius-full);
+		background: var(--paper-2);
+		color: var(--ink-60);
+		font-size: 0.7rem;
+		font-weight: 800;
+		white-space: nowrap;
+	}
+
+	.delta.up {
+		background: var(--aqua-tint);
+		color: var(--aqua-deep);
+	}
+
+	.delta.down {
+		background: var(--gold-tint);
+		color: var(--status-pending);
+	}
+
+	.delta span {
+		font-size: 0.6rem;
+	}
+
+	.pulse {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 1px;
+		overflow: hidden;
+		border-radius: var(--radius-lg);
+		background: var(--line);
+		box-shadow: var(--shadow-sm);
+	}
+
+	.pulse > div {
+		display: grid;
+		flex: 1 1 140px;
+		gap: 2px;
+		padding: var(--space-3) var(--space-4);
+		background: var(--ink);
+	}
+
+	.pulse > div.gold .pulse-val {
+		color: var(--gold);
+	}
+
+	.pulse-val {
+		color: white;
+		font-family: var(--font-display);
+		font-size: var(--text-lg);
+		font-weight: 800;
+		line-height: 1.15;
+	}
+
+	.pulse-val .of {
+		color: var(--on-ink-soft);
+		font-size: var(--text-sm);
+	}
+
+	.pulse-label {
+		color: var(--on-ink-soft);
+		font-size: var(--text-xs);
+	}
+
+	.panel-head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-3);
+	}
+
+	.panel-sub {
+		margin: -6px 0 var(--space-2);
+		color: var(--ink-60);
+		font-size: var(--text-xs);
+	}
+
+	.lock {
+		display: inline-block;
+		margin-right: 2px;
+		color: var(--aqua);
+		font-size: 0.6rem;
+		vertical-align: 1px;
+	}
+
+	.metric-tabs {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px;
+		padding: 3px;
+		border-radius: var(--radius-full);
+		background: var(--paper-2);
+	}
+
+	.metric-tabs button {
+		min-height: 32px;
+		padding: 0 12px;
+		border: 0;
+		border-radius: var(--radius-full);
+		background: transparent;
+		color: var(--ink-60);
+		font-family: var(--font-body);
+		font-size: var(--text-xs);
+		font-weight: 800;
+		cursor: pointer;
+	}
+
+	.metric-tabs button:hover:not([aria-selected='true']) {
+		color: var(--aqua-deep);
+	}
+
+	.metric-tabs button[aria-selected='true'] {
+		background: var(--surface);
+		color: var(--ink);
+		box-shadow: var(--shadow-sm);
+	}
+
+	@media (max-width: 640px) {
+		.analytics-wrap {
+			gap: var(--space-4);
+		}
+
+		.analytics-head {
+			align-items: stretch;
+		}
+
+		.head-actions {
+			display: grid;
+			grid-template-columns: 1fr 1fr;
+			width: 100%;
+		}
+
+		.kpi-grid {
+			grid-template-columns: 1fr 1fr;
+			gap: var(--space-2);
+		}
+
+		.kpi-card {
+			gap: 4px;
+			padding: var(--space-3);
+		}
+
+		.kpi-val {
+			font-size: 1.45rem;
+		}
+
+		.kpi-sub {
+			font-size: 0.7rem;
+		}
+
+		.pulse > div {
+			flex-basis: 45%;
+			padding: var(--space-3);
+		}
+
+		.panel,
+		.notice-card {
+			padding: var(--space-4);
+			border-radius: var(--radius-md);
+		}
+
+		.panel-head {
+			display: grid;
+			justify-content: stretch;
+		}
+
+		/* Measures scroll sideways in one row rather than stacking. */
+		.metric-tabs {
+			display: grid;
+			grid-template-columns: repeat(3, 1fr);
+			width: 100%;
+			border-radius: var(--radius-md);
+		}
+
+		.metric-tabs button {
+			border-radius: var(--radius-sm);
+		}
+
+		.range {
+			gap: 6px;
+		}
+
+		.range-label {
+			flex-basis: 100%;
+		}
+
+		.range button {
+			flex: 1 1 0;
+			padding: 0 10px;
+		}
+
+		.range-note {
+			display: none;
+		}
+
+		.split-bars,
+		.feed-grid {
+			grid-template-columns: 1fr;
+			gap: var(--space-3);
+		}
+	}
+
+	@media (max-width: 360px) {
+		.kpi-grid {
+			grid-template-columns: 1fr;
+		}
 	}
 </style>
