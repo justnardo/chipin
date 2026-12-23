@@ -17,7 +17,8 @@ grant usage on schema public, auth, storage, extensions to anon, authenticated, 
 
 create table auth.users (
 	id uuid primary key default gen_random_uuid(),
-	email text unique
+	email text unique,
+	created_at timestamptz not null default now()
 );
 
 create function auth.uid() returns uuid language sql stable as $$
