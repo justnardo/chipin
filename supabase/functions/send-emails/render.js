@@ -56,7 +56,9 @@ const KINDS = {
 		tone: 'warn',
 		amountLabel: 'waiting',
 		progress: true
-	}
+	},
+	admin_new_signup: { eyebrow: 'New signup', tone: 'aqua' },
+	admin_campaign_published: { eyebrow: 'Campaign live', tone: 'gold', progress: true, share: true }
 };
 
 const TONES = {

@@ -71,6 +71,29 @@ describe('send-emails renderer', () => {
 		});
 		expect(digest).toContain('Daily digest');
 		expect(digest).toContain('$350.00');
+
+		const signup = renderHtml({
+			kind: 'admin_new_signup',
+			subject: 'New ChipIn signup: host@example.com',
+			text_body: 'host@example.com just created a ChipIn account.',
+			cta_label: 'Open Admin Overview',
+			cta_url: 'https://chipin242.com/admin'
+		});
+		expect(signup).toContain('New signup');
+
+		const published = renderHtml({
+			kind: 'admin_campaign_published',
+			subject: 'Campaign published: "Youth Choir"',
+			text_body: 'Youth Choir is now live on ChipIn.',
+			cta_label: 'View live campaign',
+			cta_url: 'https://chipin242.com/c/youth-choir',
+			data: {
+				campaign_title: 'Youth Choir',
+				raised_cents: 0,
+				goal_cents: 500_000
+			}
+		});
+		expect(published).toContain('Campaign live');
 	});
 
 	it('drops unsafe or lookalike external CTA URLs', () => {
