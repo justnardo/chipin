@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import QRCode from 'qrcode';
 import { ChipInError, toChipInError } from './errors';
 
 type Db = SupabaseClient;
@@ -16,10 +17,38 @@ export async function reviewerMfaState(db: Db): Promise<MfaState> {
 export async function startTotpEnroll(
 	db: Db
 ): Promise<{ factorId: string; qr: string; secret: string }> {
-	const { data, error } = await db.auth.mfa.enroll({ factorType: 'totp' });
+	// Remove any abandoned unverified TOTP factors so re-opening setup never fails with 422.
+	const existing = await db.auth.mfa.listFactors();
+	if (!existing.error && existing.data) {
+		const stale = existing.data.all.filter(
+			(f) => f.factor_type === 'totp' && f.status === 'unverified'
+		);
+		for (const f of stale) {
+			await db.auth.mfa.unenroll({ factorId: f.id });
+		}
+	}
+
+	const { data, error } = await db.auth.mfa.enroll({
+		factorType: 'totp',
+		friendlyName: `ChipIn Admin ${Date.now().toString().slice(-4)}`
+	});
 	if (error || !data)
 		throw new ChipInError('mfa_enroll_failed', 'Could not start authenticator setup.');
-	return { factorId: data.id, qr: data.totp.qr_code, secret: data.totp.secret };
+
+	let qr = data.totp.qr_code;
+	if (data.totp.uri) {
+		try {
+			qr = await QRCode.toDataURL(data.totp.uri, {
+				width: 220,
+				margin: 1,
+				color: { dark: '#0c1b1a', light: '#ffffff' }
+			});
+		} catch {
+			// Fall back to Supabase's inline SVG data URI.
+		}
+	}
+
+	return { factorId: data.id, qr, secret: data.totp.secret };
 }
 
 export async function verifyTotp(db: Db, factorId: string, code: string): Promise<void> {
