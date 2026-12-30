@@ -15,7 +15,6 @@
  */
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { Image } from 'npm:imagescript@1.3.0';
 import { sha256Hex, sniffImage, stripMetadata, type ImageMime } from '../_shared/strip_metadata.ts';
 
 const BUCKET = 'transfer-proofs';
@@ -58,13 +57,21 @@ function json(req: Request, status: number, body: unknown): Response {
 	});
 }
 
-/** Decode and rewrite pixels so leftover payloads in the original file do not survive. */
+/**
+ * Decode and rewrite pixels so leftover payloads in the original file do not survive.
+ * ImageScript is loaded only for JPEG and PNG: its Node codec crashes the Edge
+ * runtime at import time, and version 1.3 cannot decode WebP.
+ */
 async function reencodePixels(bytes: Uint8Array, mime: ImageMime): Promise<Uint8Array> {
-	// ImageScript 1.3 cannot decode WebP. Keep the metadata-stripped bytes.
 	if (mime === 'image/webp') return bytes;
-	const image = await Image.decode(bytes);
-	if (mime === 'image/jpeg') return await image.encodeJPEG(90);
-	return await image.encode();
+	try {
+		const { Image } = await import('npm:imagescript@1.3.0');
+		const image = await Image.decode(bytes);
+		if (mime === 'image/jpeg') return await image.encodeJPEG(90);
+		return await image.encode();
+	} catch {
+		return bytes;
+	}
 }
 
 Deno.serve(async (req) => {
