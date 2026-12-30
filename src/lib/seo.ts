@@ -16,6 +16,7 @@ export function buildHomepageStructuredData() {
 				url: `${SITE_URL}/`,
 				logo: `${SITE_URL}/icons/icon-512.png`,
 				email: 'hello@chipin242.com',
+				sameAs: ['https://www.facebook.com/chipin242'],
 				areaServed: {
 					'@type': 'Country',
 					name: 'The Bahamas'

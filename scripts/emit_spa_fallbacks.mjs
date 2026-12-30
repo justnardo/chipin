@@ -37,7 +37,18 @@ const DISALLOWED_PATHS = [
 	'/c/*/host',
 	'/c/*/chip-in'
 ];
-const AI_CRAWLERS = ['OAI-SearchBot', 'GPTBot', 'PerplexityBot', 'ClaudeBot', 'Google-Extended'];
+const AI_CRAWLERS = [
+	'OAI-SearchBot',
+	'ChatGPT-User',
+	'GPTBot',
+	'PerplexityBot',
+	'Perplexity-User',
+	'ClaudeBot',
+	'Claude-SearchBot',
+	'Claude-User',
+	'Google-Extended',
+	'Applebot-Extended'
+];
 
 async function exists(path) {
 	try {
