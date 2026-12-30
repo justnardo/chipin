@@ -15,7 +15,18 @@ const PRIVATE_PATHS = [
 
 const SEARCH_DISALLOWED = [...PRIVATE_PATHS, '/c/rainbow'];
 
-const AI_CRAWLERS = ['OAI-SearchBot', 'GPTBot', 'PerplexityBot', 'ClaudeBot', 'Google-Extended'];
+const AI_CRAWLERS = [
+	'OAI-SearchBot',
+	'ChatGPT-User',
+	'GPTBot',
+	'PerplexityBot',
+	'Perplexity-User',
+	'ClaudeBot',
+	'Claude-SearchBot',
+	'Claude-User',
+	'Google-Extended',
+	'Applebot-Extended'
+];
 const SOCIAL_SCRAPERS = ['facebookexternalhit', 'Facebot', 'meta-externalagent', 'WhatsApp'];
 
 function buildSocialSections(): string[] {

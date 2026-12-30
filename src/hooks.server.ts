@@ -1,5 +1,10 @@
 import type { Handle } from '@sveltejs/kit/hooks';
-import { isShareableOgPath, renderSocialPreview } from '#lib/server/og.ts';
+import {
+	injectHeadTags,
+	isShareableOgPath,
+	renderSocialPreview,
+	shareableHeadTags
+} from '#lib/server/og.ts';
 
 /**
  * Headers that must be true of every HTML and API response on the live host.
@@ -8,7 +13,20 @@ import { isShareableOgPath, renderSocialPreview } from '#lib/server/og.ts';
  */
 export const handle: Handle = async ({ event, resolve }) => {
 	const ogResponse = await renderSocialPreview(event.request, event.url, event.fetch);
-	const response = ogResponse ?? (await resolve(event));
+	let response: Response;
+	if (ogResponse) {
+		response = ogResponse;
+	} else {
+		// Campaign, team and host pages render in the browser, so give everyone
+		// (people, Google, AI answer engines) the page's own title, description and
+		// canonical in the first HTML response.
+		const headTags =
+			event.request.method === 'GET' ? await shareableHeadTags(event.url, event.fetch) : null;
+		response = await resolve(
+			event,
+			headTags ? { transformPageChunk: ({ html }) => injectHeadTags(html, headTags) } : undefined
+		);
+	}
 	const headers = new Headers(response.headers);
 	headers.set('Referrer-Policy', 'no-referrer');
 	headers.set('X-Content-Type-Options', 'nosniff');
