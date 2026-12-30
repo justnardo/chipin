@@ -90,6 +90,24 @@ function buildLiveRobotsTxt() {
 	);
 }
 
+const STATIC_SITEMAP_PAGES = [
+	['/', 'weekly', '1.0'],
+	['/discover', 'daily', '0.9'],
+	['/start', 'monthly', '0.8'],
+	['/trust', 'monthly', '0.8'],
+	['/contact', 'monthly', '0.5'],
+	['/terms', 'yearly', '0.3'],
+	['/privacy', 'yearly', '0.3']
+];
+
+function buildStaticSitemap() {
+	const urls = STATIC_SITEMAP_PAGES.map(
+		([path, freq, priority]) =>
+			`\t<url>\n\t\t<loc>${SITE_URL}${path}</loc>\n\t\t<changefreq>${freq}</changefreq>\n\t\t<priority>${priority}</priority>\n\t</url>`
+	);
+	return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`;
+}
+
 async function buildHomepageHeadTags() {
 	const rawFaqs = await readFile(join(rootDir, 'src', 'lib', 'faqs.json'), 'utf8');
 	const faqs = JSON.parse(rawFaqs);
@@ -173,6 +191,11 @@ async function main() {
 			`[spa] skip static fallbacks: no build/ directory (robots=${isLiveBuild ? 'live' : 'prototype'} via SvelteKit route)`
 		);
 		return;
+	}
+
+	// Vercel serves a live /sitemap.xml; static hosts get the fixed public pages.
+	if (!(await exists(join(buildDir, 'sitemap.xml')))) {
+		await writeFile(join(buildDir, 'sitemap.xml'), buildStaticSitemap());
 	}
 
 	await writeFile(

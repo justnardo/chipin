@@ -52,10 +52,9 @@ describe('page head tags for search and AI crawlers', () => {
 			new URL('https://chipin242.com/c/st-jude-roof'),
 			jsonFetch([row])
 		);
-		expect(tags).toContain('<title>Help Rebuild St. Jude Roof | ChipIn</title>');
-		expect(tags).toContain(
-			'<link rel="canonical" href="https://www.chipin242.com/c/st-jude-roof" />'
-		);
+		expect(tags).toContain('Help Rebuild St. Jude Roof | ChipIn</title>');
+		expect(tags).toContain('data-ssr-head="/c/st-jude-roof"');
+		expect(tags).toContain('rel="canonical" href="https://www.chipin242.com/c/st-jude-roof" />');
 		expect(tags).toContain('application/ld+json');
 		expect(tags).not.toContain('noindex');
 	});
@@ -65,7 +64,7 @@ describe('page head tags for search and AI crawlers', () => {
 			new URL('https://www.chipin242.com/c/does-not-exist'),
 			jsonFetch([])
 		);
-		expect(tags).toContain('<meta name="robots" content="noindex" />');
+		expect(tags).toContain('name="robots" content="noindex" />');
 		expect(tags).not.toContain('application/ld+json');
 	});
 
@@ -115,5 +114,12 @@ describe('when Supabase cannot be reached', () => {
 			if (prevKey === undefined) delete process.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 			else process.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY = prevKey;
 		}
+	});
+});
+
+describe('injected tag safety', () => {
+	it('keeps $-sequences in page text literal', () => {
+		const out = injectHeadTags('<html><head></head></html>', "<title>Raise $& now $' $`</title>");
+		expect(out).toContain("<title>Raise $& now $' $`</title>");
 	});
 });

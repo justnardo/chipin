@@ -22,6 +22,13 @@
 		for (const el of document.head.querySelectorAll('[data-home-aeo]')) {
 			el.remove();
 		}
+
+		// Server-injected campaign/team/host tags describe only the page they came
+		// with; drop them once the visitor navigates somewhere else in the app.
+		const here = path.replace(/\/+$/, '') || '/';
+		for (const el of document.head.querySelectorAll('[data-ssr-head]')) {
+			if (el.getAttribute('data-ssr-head') !== here) el.remove();
+		}
 	});
 </script>
 

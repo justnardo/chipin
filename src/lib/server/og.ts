@@ -448,7 +448,9 @@ export async function shareableHeadTags(
 			})}</script>`
 		);
 	}
-	return tags.join('\n\t\t');
+	// Marked with the page path so the browser can drop them after navigating away.
+	const marker = ` data-ssr-head="${escapeHtml(url.pathname.replace(/\/+$/, '') || '/')}"`;
+	return tags.map((tag) => tag.replace(/^<(\w+)/, `<$1${marker}`)).join('\n\t\t');
 }
 
 const DEFAULT_SOCIAL_RE = /<!-- social-defaults -->[\s\S]*?<!-- \/social-defaults -->/;
@@ -456,5 +458,6 @@ const DEFAULT_SOCIAL_RE = /<!-- social-defaults -->[\s\S]*?<!-- \/social-default
 /** Swap the shell's generic social tags for page-specific ones. */
 export function injectHeadTags(html: string, tags: string): string {
 	const withoutDefaults = DEFAULT_SOCIAL_RE.test(html) ? html.replace(DEFAULT_SOCIAL_RE, '') : html;
-	return withoutDefaults.replace('</head>', `\t${tags}\n\t</head>`);
+	// A replacer function, so `$&`-style sequences in campaign text stay literal.
+	return withoutDefaults.replace('</head>', () => `\t${tags}\n\t</head>`);
 }
